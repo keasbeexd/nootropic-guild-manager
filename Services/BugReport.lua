@@ -13,8 +13,9 @@
                 Addon's options are on, other addons loaded, and the recent
                 blocks and errors, in a box to copy.
 
-    Kept on this computer only (Settings().bugLog, the newest 15, for 14
-    days), never sent anywhere. No names of guildmates, guild or character.
+    Kept on this computer only (Settings().bugLog, the newest 5, for 14
+    days, only this version's: updating clears the older version's, whose
+    builds are gone; /ngm bug clear empties it), never sent anywhere. No names of guildmates, guild or character.
     /ngm bug log tries to turn on the game's own taint log for more detail
     (the game may not let addons: then it says how).
 ]]
@@ -22,7 +23,7 @@ local _, ns = ...
 local B = {}
 ns.BugReport = B
 
-local KEEP, MAX = 14 * 86400, 15
+local KEEP, MAX = 14 * 86400, 5
 local ADDON = "NootropicGuildManager"
 
 local function Log()
@@ -30,9 +31,17 @@ local function Log()
     st.bugLog = st.bugLog or {}
     local now = time()
     for i = #st.bugLog, 1, -1 do
-        if (st.bugLog[i].t or 0) < now - KEEP then table.remove(st.bugLog, i) end
+        local e = st.bugLog[i]
+        -- too old, or from an older version (its builds are gone)
+        if (e.t or 0) < now - KEEP or (ns.version and e.version and e.version ~= ns.version) then table.remove(st.bugLog, i) end
     end
     return st.bugLog
+end
+
+-- /ngm bug clear: empties the report's list.
+function B:Clear()
+    ns.DB:Settings().bugLog = {}
+    ns:Print("Bug report cleared. New problems show up in |cffffffff/ngm bug|r as they happen.")
 end
 
 -- The Blizzard windows open right now (where it happened)

@@ -72,10 +72,10 @@ local function Pages()
     list[#list + 1] = { key = "sharing", icon = "Interface\\Icons\\INV_Letter_15", title = "What You Share",
         text = "Two things only your copy of the NGM Addon knows: your recipes and when you usually play. Keep them to yourself if you like; change it any time in Options > Sharing." }
     list[#list + 1] = { key = "profile", icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Your Profile",
-        text = "A few basics guildmates see on your profile. All optional; you can edit them later from your profile's Edit button." }
+        text = "A few basics guildmates see on your profile." }
     if ns.DB:IsGuildMaster() then
         list[#list + 1] = { key = "perms", icon = "Interface\\Icons\\INV_Crown_01", title = "Permissions (Guild Master)",
-            text = "Choose which ranks may do each of these. \"Officers\" means the ranks the game marks Officer (Guild Control). You can change this any time in Options > Officers." }
+            text = "Choose which ranks may do each of these. \"Officers\" means the ranks the game marks Officer (Guild Control). You can change this any time in Options > Permissions." }
     end
     list[#list + 1] = { key = "done", icon = D.LOGO, full = true, title = "You're All Set",
         text = "Open the NGM Addon any time from the minimap button. Options has everything from this tour.\n\n"
@@ -84,7 +84,8 @@ local function Pages()
             .. "- Events with sign-ups, listed in the NGM Addon too\n"
             .. "- Mains and alts, and who plays Tank, Healer or DPS\n"
             .. "- Discord names on guildmates' profiles\n"
-            .. "- The Hall of Fame for the whole guild" }
+            .. "- The Hall of Fame for the whole guild\n\n"
+            .. (GRAY .. "Finish reloads the game to save your setup (and send it to NGM Peon with NGM Desktop).|r") }
     return list
 end
 
@@ -185,13 +186,12 @@ function WL:Build()
     self.next = W.Button(f, "Next", 110, 24)
     self.next:SetPoint("BOTTOMRIGHT", -16, 14)
     self.next:SetScript("OnClick", function()
-        if WL.index >= #WL.pages then f:Hide() else WL:Go(WL.index + 1) end
+        if WL.index >= #WL.pages then WL:Finish() else WL:Go(WL.index + 1) end
     end)
     self.skip = CreateFrame("Button", nil, f)
-    self.skip:SetSize(90, 20)
-    self.skip:SetPoint("RIGHT", self.next, "LEFT", -12, 0)
+    self.skip:SetSize(90, 16)
     self.skip.Text = self.skip:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
-    self.skip.Text:SetPoint("RIGHT")
+    self.skip.Text:SetPoint("CENTER")
     self.skip.Text:SetText("Skip the tour")
     self.skip:SetScript("OnClick", function() f:Hide() end)
     self.skip:SetScript("OnEnter", function(b) b.Text:SetTextColor(1, 1, 1) end)
@@ -200,7 +200,9 @@ function WL:Build()
     self.dots = {}
     self.dotBar = CreateFrame("Frame", nil, f)
     self.dotBar:SetSize(10, 10)
-    self.dotBar:SetPoint("BOTTOM", 0, 22)
+    self.dotBar:SetPoint("BOTTOM", 0, 34)
+    -- "Skip the tour" centered under the page dots
+    self.skip:SetPoint("TOP", self.dotBar, "BOTTOM", 0, -4)
 
     ns:On("GUILD_SETTINGS_CHANGED", function() if f:IsShown() then WL:RefreshPerms() end end)
 end
@@ -262,26 +264,40 @@ function WL:BuildProfile(f)
     p.locked:SetJustifyH("LEFT")
 end
 
--- Guild Master page: one row per permission
+-- Guild Master page: one row per permission, grouped as in Options, in a
+-- scroll box between the text and the footer (there are more rows than fit)
+local PERM_ROW, PERM_GROUP = 30, 24
 function WL:BuildPerms(f)
-    local p = CreateFrame("Frame", nil, f)
-    p:SetSize(BODY_W, 220)
+    local p = W.TryCreate("ScrollFrame", "NootropicGMWelcomePerms", f, "ScrollFrameTemplate", "UIPanelScrollFrameTemplate")
+    p:EnableMouseWheel(true)
     self.extras.perms = p
+    local content = CreateFrame("Frame", nil, p)
+    p:SetScrollChild(content)
     p.rows = {}
-    local y = 0
+    local w = BODY_W - 26 -- room for the scroll bar
+    local y, group = 0, nil
     for _, perm in ipairs(ns.DB.PERMS) do
-        local label = p:CreateFontString(nil, "OVERLAY", "NGMFontText")
+        if perm.group ~= group then
+            group = perm.group
+            if y < 0 then y = y - 6 end
+            local g = content:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
+            g:SetPoint("TOPLEFT", 0, y - 4)
+            g:SetText(ns.Theme.Upper(group))
+            y = y - PERM_GROUP
+        end
+        local label = content:CreateFontString(nil, "OVERLAY", "NGMFontText")
         label:SetPoint("TOPLEFT", 0, y - 4)
-        label:SetWidth(200)
+        label:SetWidth(w - 216)
         label:SetJustifyH("LEFT")
         label:SetText(perm.label)
-        local btn = W.Button(p, "", 210, 22)
-        btn:SetPoint("TOPLEFT", 210, y)
+        local btn = W.Button(content, "", 206, 22)
+        btn:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
         btn:SetScript("OnClick", function(b) ns.Options:PermMenu(b, perm.key) end)
         W.Tooltip(btn, perm.label, perm.hint)
         p.rows[#p.rows + 1] = { key = perm.key, btn = btn }
-        y = y - 32
+        y = y - math.max(PERM_ROW, math.ceil(label:GetStringHeight()) + 10)
     end
+    content:SetSize(w, -y)
 end
 
 function WL:RefreshPerms()
@@ -299,7 +315,10 @@ function WL:RefreshProfile()
     local me = ns.PlayerFullName()
     local canContact = ns.DB:Guild() and ns.Profile:CanEditContact(me)
     local canRoles = ns.DB:Guild() and ns.Sync:CanWrite("RL:" .. me)
-    p.discord:SetText(ns.Profile:Contact(me) or "")
+    local discord = ns.Profile:Contact(me)
+    local linked = ns.DB:Guild() and ns.Profile:LinkedToPeon(me)
+    -- linked to NGM Peon: shown as @username, as guildmates see it
+    p.discord:SetText(discord and (linked and ns.Profile.DiscordLabel(discord) or discord) or "")
     p.discord:SetEnabled(canContact and true or false)
     local m = ns.DB:GetMember(me)
     local have = {}
@@ -308,15 +327,26 @@ function WL:RefreshProfile()
         cb:SetChecked(have[cb.key] or false)
         cb:SetEnabled(canRoles and true or false)
     end
+    -- one line per fact, each only as true as it is for you
+    local lines = {}
     if not IsInGuild() then
-        p.locked:SetText("Join a guild to fill these in: they're shared with your guild.")
-    elseif ns.Profile:LinkedToPeon(me) and canRoles then
-        p.locked:SetText(GRAY .. "Your Discord name comes from Discord (you're linked to NGM Peon). Saved when you move on.|r")
-    elseif not (canContact and canRoles) then
-        p.locked:SetText("Your rank can't edit its own profile (the Guild Master's choice). An officer can fill these in for you.")
+        lines[1] = "Join a guild to fill these in: they're shared with your guild."
     else
-        p.locked:SetText(GRAY .. "Saved when you move on. Guildmates see these on your profile.|r")
+        if linked and discord then
+            lines[#lines + 1] = "Discord name: set by NGM Peon from your linked Discord account, and kept up to date by it: if you change your Discord username, it changes here too. It can't be edited in game."
+        elseif linked then
+            lines[#lines + 1] = "Discord name: you're linked to NGM Peon, so it comes from your Discord account (your @username). It shows here with NGM Peon's next news and stays up to date by itself."
+        elseif not canContact then
+            lines[#lines + 1] = "Discord name: your rank can't change it (the Guild Master's Permissions). An officer can."
+        end
+        if not canRoles then
+            lines[#lines + 1] = "Roles: your rank can't change them (the Guild Master's Permissions). An officer can."
+        end
+        if canContact or canRoles then
+            lines[#lines + 1] = GRAY .. "Optional. Saved when you move on; change them later with your profile's Edit button.|r"
+        end
     end
+    p.locked:SetText(table.concat(lines, "\n"))
 end
 
 function WL:SaveProfile()
@@ -357,6 +387,10 @@ function WL:Go(i)
     if extra then
         extra:ClearAllPoints()
         extra:SetPoint("TOPLEFT", self.text, "BOTTOMLEFT", 0, -16)
+        if page.key == "perms" then
+            extra:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -40, 52)
+            if extra.SetVerticalScroll then extra:SetVerticalScroll(0) end
+        end
         if page.key == "sharing" then self:RefreshSharing()
         elseif page.key == "profile" then self:RefreshProfile()
         elseif page.key == "perms" then self:RefreshPerms() end
@@ -379,6 +413,30 @@ function WL:Go(i)
         dot:Show()
     end
     for n = #self.pages + 1, #self.dots do self.dots[n]:Hide() end
+end
+
+-- Finish: everything is saved, then the game reloads, which writes it to
+-- disk (so nothing set up here is lost) and NGM Desktop, if installed, sends
+-- it to NGM Peon right away. Skip and the close button don't reload.
+-- The reload runs straight from the click, as the main window's Reload and
+-- Sync does: hiding the window first (its OnHide, the gamepad hooks) left
+-- the game refusing it (3.2.2-test6, /ngm bug: blocked). So save first,
+-- reload, and only close the window if it didn't.
+function WL:Finish()
+    self:SaveProfile()
+    ns.DB:Settings().welcomeDone = true
+    if not (InCombatLockdown and InCombatLockdown()) then
+        if ns.DiscordCode and ns.DiscordCode:DesktopInstalled() then
+            ns.DiscordCode:ReloadAndSync()
+        else
+            ns:Print("Reloading to save your setup.")
+            local reload = (C_UI and C_UI.Reload) or ReloadUI
+            if reload then pcall(reload) end
+        end
+    end
+    -- still here: in combat, or the game didn't reload
+    self.frame:Hide()
+    ns:Print("Saved. Type |cffffffff/reload|r " .. ((InCombatLockdown and InCombatLockdown()) and "after the fight " or "") .. "to send it on.")
 end
 
 function WL:Open()

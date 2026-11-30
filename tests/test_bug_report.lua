@@ -48,19 +48,19 @@ debugstack = function() return '[string "@Interface/AddOns/NootropicGuildManager
 handlers.ADDON_ACTION_FORBIDDEN(nil, "NootropicGuildManager", "UNKNOWN()")
 assert(settings.bugLog[1].what == "UNKNOWN() at Blizzard_Communities/GuildInfo.lua:62", settings.bugLog[1].what)
 debugstack = nil
--- a new version gets its own line, not an old version's count
-ns.version = "3.1.2"
-handlers.ADDON_ACTION_BLOCKED(nil, "NootropicGuildManager", "C_GuildInfo.SetNote()")
-assert(settings.bugLog[1].version == "3.1.2" and (settings.bugLog[1].n or 1) == 1, "its own line")
-ns.version = "3.1.1"
-
 local text = B:Text()
 assert(text:find("NGM Addon 3.1.1", 1, true) and text:find("C_GuildInfo.SetNote() x2", 1, true), text)
 assert(text:find("Other addons: Details", 1, true), "other addons by name")
 assert(not text:find("Secret Name", 1, true), "no character names")
 
+-- a new version: the older version's entries go (its builds are gone)
+ns.version = "3.1.2"
+handlers.ADDON_ACTION_BLOCKED(nil, "NootropicGuildManager", "C_GuildInfo.SetNote()")
+assert(#settings.bugLog == 1 and settings.bugLog[1].version == "3.1.2" and (settings.bugLog[1].n or 1) == 1, "only this version's")
+B:Clear()
+assert(#settings.bugLog == 0, "/ngm bug clear")
 for i = 1, 20 do B:Note("error", "boom " .. i) end
-assert(#settings.bugLog == 15, "the newest 15")
+assert(#settings.bugLog == 5, "the newest 5")
 clock = clock + 15 * 86400
 B:Note("error", "new")
 assert(#settings.bugLog == 1, "older than 14 days: gone")
