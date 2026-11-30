@@ -16,8 +16,9 @@
     NGM Desktop isn't a step: a short note under the steps says it's there
     to help the guild sync faster.
 
-    Opens by itself a little after every login and /reload while linking or
-    Discord in WoW is still to do (NGM Desktop users too). Not Now closes it
+    Also a page of the Welcome tour (UI/Welcome.lua). Opens by itself a
+    little after every login and /reload, once the tour is done, while
+    linking or Discord in WoW is still to do (NGM Desktop users too). Not Now closes it
     until the next one; Don't Show Again until the next version of the NGM
     Addon (connectOff holds the version it was chosen on). /ngm connect and
     Options open it any time.
@@ -96,10 +97,16 @@ function CG:Steps()
     return steps
 end
 
--- Worth opening by itself: with NGM Peon, linking or Discord in WoW still to do
-function CG:Needed()
+-- For this guild at all: it uses NGM Peon, and Get Connected isn't off
+function CG:Available()
     if not (ns.Sync.PeonGuild and ns.Sync:PeonGuild()) then return false end
     if ns.DB.FeatureOn and not ns.DB:FeatureOn("connect") then return false end -- off for the guild
+    return true
+end
+
+-- Worth opening by itself: with NGM Peon, linking or Discord in WoW still to do
+function CG:Needed()
+    if not self:Available() then return false end
     for _, s in ipairs(self:Steps()) do
         if s.state == "todo" then return true end
     end

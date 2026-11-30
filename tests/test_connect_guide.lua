@@ -58,4 +58,27 @@ ns.Print = function(_, m) said = m end
 InCombatLockdown = function() return false end
 CG:Open()
 assert(said and said:find("guilds using NGM Peon", 1, true) and not CG.frame, said)
+-- the Welcome tour's Get Connected page: only with NGM Peon, and not when the Guild Master turned it off
+assert(not CG:Available(), "no NGM Peon: no page")
+peon = true
+assert(CG:Available())
+ns.DB.FeatureOn = function(_, k) return k ~= "connect" end
+assert(not CG:Available() and not CG:Needed(), "Get Connected off for the guild")
+ns.DB.FeatureOn = nil
+-- by itself only once the tour is done, and not while it's showing
+local opened, later = 0, nil
+C_Timer = { After = function(_, fn) later = fn end }
+CG.Needed = function() return true end
+CG.Open = function() opened = opened + 1 end
+settings.connectOff = nil
+settings.welcomeDone = nil
+CG:Init() later()
+assert(opened == 0, "tour not done: waits")
+settings.welcomeDone = true
+ns.Welcome = { frame = { IsShown = function() return true end } }
+CG:Init() later()
+assert(opened == 0, "tour showing: waits")
+ns.Welcome = nil
+CG:Init() later()
+assert(opened == 1, "tour done: opens")
 print("OK")
