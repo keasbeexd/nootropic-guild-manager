@@ -730,6 +730,8 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
         return self:Allowed(author, "signup")
     end
     if typ == "RS" then return self:Allowed(author, "recruit") end
+    -- a player linked to NGM Peon: only NGM Peon writes their Discord name
+    if typ == "CN" and author ~= S.PEON and ns.Profile and ns.Profile.LinkedToPeon and ns.Profile:LinkedToPeon(member) then return false end
     if typ == "DN" then return self:Allowed(author, v == "" and "dnw_remove" or "dnw_add") end
     if typ == "IR" then return self:Allowed(author, "remind") end
     if typ == "HX" then return self:Allowed(author, "hofhide") end

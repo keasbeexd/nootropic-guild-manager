@@ -11,8 +11,12 @@ local members = {
 local recs = {}
 ns.DB = { GetMember = function(_, f) return members[f] end, Guild = function() return {} end }
 ns.Roster = { altIndex = { ["Marc Priest"] = { "Marc Druid", "Marc Rogue" } } }
-ns.Sync = { Get = function(_, k) return recs[k] end,
-  Newer = function(a, b) return a.t > b.t end }
+local peonGuild, linked = false, {}
+ns.Sync = { Get = function(_, k) return recs[k] end, PEON = "NGM Peon",
+  Newer = function(a, b) return a.t > b.t end,
+  PeonGuild = function() return peonGuild end, Linked = function(_, n) return linked[n] == true end,
+  CanWrite = function() return true end, Set = function(_, k, v) recs[k] = { v = v, t = 999, a = "Me" } return true end }
+function ns.Trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function ns:On() end function ns:RegisterEvent() end
 assert(loadfile(ROOT .. "/Services/Profile.lua"))("NGM", ns)
 local PF = ns.Profile
@@ -29,6 +33,22 @@ check("whichever was updated last wins", PF:Contact("Marc Druid") == "newer")
 recs["CN:Marc Priest"] = { v = "", t = 400 }
 check("clearing it (newest) clears it for everyone", PF:Contact("Marc Rogue") == nil)
 check("someone without alts keeps their own", PF:Contact("Ann Solo") == nil)
+
+-- NGM Peon's name (their Discord @username) beats any typed by hand, newer or not
+recs["CN:Marc Druid"] = { v = "typed;", t = 900, a = "Marc Druid" }
+recs["CN:Marc Priest"] = { v = "keasbeexd;", t = 500, a = "NGM Peon" }
+local d2, _, fromPeon = PF:Contact("Marc Rogue")
+check("NGM Peon's wins over a newer hand-typed one", d2 == "keasbeexd" and fromPeon == true)
+-- linked to NGM Peon: not editable, and only NGM Peon's shows
+check("not linked: editable", PF:CanEditContact("Marc Rogue"))
+peonGuild, linked["Marc Druid"] = true, true
+check("an alt linked: the whole player is locked", not PF:CanEditContact("Marc Rogue") and PF:LinkedToPeon("Marc Priest"))
+check("and SetContact refuses", PF:SetContact("Marc Priest", "other") == nil)
+recs["CN:Marc Priest"] = nil
+check("linked, NGM Peon's not here yet: nothing hand-typed shows", PF:Contact("Marc Rogue") == nil)
+check("a player not linked still shows theirs", (function() recs["CN:Ann Solo"] = { v = "ann;", t = 1, a = "Ann Solo" } return PF:Contact("Ann Solo") == "ann" end)())
+peonGuild = false
+check("a guild without NGM Peon: hand-typed again", PF:Contact("Marc Rogue") == "typed" and PF:CanEditContact("Marc Rogue"))
 
 -- usual hours: all their characters together
 local function hex(set) -- 168 bits, as Profile stores them
