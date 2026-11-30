@@ -189,10 +189,9 @@ function WL:Build()
         if WL.index >= #WL.pages then WL:Finish() else WL:Go(WL.index + 1) end
     end)
     self.skip = CreateFrame("Button", nil, f)
-    self.skip:SetSize(90, 20)
-    self.skip:SetPoint("RIGHT", self.next, "LEFT", -12, 0)
+    self.skip:SetSize(90, 16)
     self.skip.Text = self.skip:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
-    self.skip.Text:SetPoint("RIGHT")
+    self.skip.Text:SetPoint("CENTER")
     self.skip.Text:SetText("Skip the tour")
     self.skip:SetScript("OnClick", function() f:Hide() end)
     self.skip:SetScript("OnEnter", function(b) b.Text:SetTextColor(1, 1, 1) end)
@@ -201,7 +200,9 @@ function WL:Build()
     self.dots = {}
     self.dotBar = CreateFrame("Frame", nil, f)
     self.dotBar:SetSize(10, 10)
-    self.dotBar:SetPoint("BOTTOM", 0, 22)
+    self.dotBar:SetPoint("BOTTOM", 0, 34)
+    -- "Skip the tour" centered under the page dots
+    self.skip:SetPoint("TOP", self.dotBar, "BOTTOM", 0, -4)
 
     ns:On("GUILD_SETTINGS_CHANGED", function() if f:IsShown() then WL:RefreshPerms() end end)
 end
