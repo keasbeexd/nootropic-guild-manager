@@ -2,8 +2,9 @@
     Nootropic Guild Manager - Character profile flyout
     Opens beside the roster. Two modes:
 
-      Read (default)  header (name, level, spec, class, rank, location),
-                      main/alt line, contact, usual online
+      Read (default)  header (name, level, spec, class, online or last
+                      seen), then labelled lines (Discord, rank, roles,
+                      alts, joined, champion titles), usual online
                       hours (learned from play time), then tabs:
                         Profile   professions
                         Notes     your private notes about them
@@ -182,8 +183,7 @@ function DP:Build()
 
     self:BuildHeader(content)
     -- read mode
-    self.linkLine = self:BuildLinkLine(content)
-    self.contactBox = self:BuildContactBox(content)
+    self.facts = self:BuildFacts(content)
     self.schedule = self:BuildScheduleSection(content)
     self.tabs = self:BuildTabs(content)
     -- tab contents (and edit mode)
@@ -199,7 +199,7 @@ function DP:Build()
     self:BuildRoleSection(content)
 
     self.allSections = {
-        self.linkLine, self.contactBox, self.schedule, self.tabs,
+        self.facts, self.schedule, self.tabs,
         self.prof, self.raids, self.note, self.log, self.history,
         self.editContact,
         self.alt, self.spec, self.role,
@@ -274,18 +274,6 @@ function DP:BuildHeader(parent)
     h.Status:SetJustifyH("LEFT")
     h.Status:SetWordWrap(false)
 
-    -- officers: when they joined and got their rank, and how long ago
-    h.Since = h:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
-    h.Since:SetPoint("TOPLEFT", 0, -50)
-    h.Since:SetWidth(INNER)
-    h.Since:SetJustifyH("LEFT")
-
-    -- badges, on a line of their own: On Discord, champion titles held
-    -- this month (Hall of Fame)
-    h.Badges = h:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
-    h.Badges:SetWidth(INNER)
-    h.Badges:SetJustifyH("LEFT")
-
     self.header = h
 end
 
@@ -297,103 +285,127 @@ function DP:RefreshHeader(e)
     local specIcon = e.spec and D:SpecIcon(e.classFile, e.spec)
     local spec = e.spec and ((specIcon and ("|T" .. specIcon .. ":12:12:0:0:64:64:5:59:5:59|t ") or "") .. e.spec .. " ") or ""
     local roles = (e.roleList and #e.roleList > 0) and ("  |cff9d9d9d-|r  " .. table.concat(e.roleList, ", ")) or ""
-    h.Sub:SetText(("Level %d %s%s  |cff9d9d9d-|r  %s%s"):format(e.level, spec, e.className, e.rank, roles))
+    h.Sub:SetText(("Level %d %s%s"):format(e.level, spec, e.className))
     if e.online then
         h.Status:SetText("|cff20ff20Online|r" .. (e.zone ~= "" and ("  |cff9d9d9d-|r  " .. e.zone) or ""))
     else
         h.Status:SetText("|cff9d9d9dOffline  -  last seen " .. ns.FormatLastSeen(e.lastOnline) .. " ago|r")
     end
-    local y = -50
-    local since = ns.RosterLog:SinceLine(e.full)
-    h.Since:SetText(since or "")
-    h.Since:SetShown(since ~= nil)
-    if since then y = y - math.ceil(h.Since:GetStringHeight()) - 3 end
-    -- On Discord: a Discord name on their profile (or their main's)
-    local badges = {}
-    if e.discord then badges[#badges + 1] = ns.Profile.DISCORD_BADGE end
-    local title = ns.HallOfFame:TitleText(e.full)
-    if title then badges[#badges + 1] = title end
-    h.Badges:ClearAllPoints()
-    h.Badges:SetPoint("TOPLEFT", 0, y)
-    h.Badges:SetText(table.concat(badges, "  |cff9d9d9d-|r  "))
-    h.Badges:SetShown(#badges > 0)
-    if #badges > 0 then y = y - math.ceil(h.Badges:GetStringHeight()) - 3 end
-    h:SetHeight(-y - 2)
+    h:SetHeight(48)
 end
 
 ------------------------------------------------------------------------
--- Read mode: main / alt line
+-- Read mode: who they are, as short labelled lines (one fact a line)
+--   Discord     @name (click to copy), or Not set
+--   Rank        Veteran
+--   Roles       Tank, Healer
+--   Alts / Alt of   character links
+--   Joined, <rank> since   (officers)
+--   Champion    November: Kills, Deaths
 ------------------------------------------------------------------------
-function DP:BuildLinkLine(parent)
+local LABEL_W = 78
+local GRAY = "|cff9d9d9d"
+
+function DP:BuildFacts(parent)
     local s = NewSection(parent)
-    s.Label = s:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
-    s.Label:SetPoint("TOPLEFT", 0, -2)
+    s.rows = {}
     s.links = {}
-    return s
-end
-
-function DP:RefreshLinkLine(e)
-    local s = self.linkLine
-    for _, l in ipairs(s.links) do l:Hide() end
-    local names = e.isAlt and { e.main } or e.alts
-    if e.isAlt then
-        s.Label:SetText("|cff9d9d9dAlt of|r")
-    elseif #names == 0 then
-        s.Label:SetText("|cff9d9d9dMain character  -  no alts linked|r")
-    else
-        s.Label:SetText(("|cff9d9d9dMain  -  %s:|r"):format(#names == 1 and "1 alt" or (#names .. " alts")))
-    end
-    local x, y = math.ceil(s.Label:GetStringWidth()) + 6, 0
-    for i, full in ipairs(names) do
-        local l = s.links[i]
-        if not l then
-            l = NameLink(s)
-            s.links[i] = l
-        end
-        l:SetCharacter(full)
-        if x + l:GetWidth() > INNER then
-            x, y = 0, y - 18
-        end
-        l:ClearAllPoints()
-        l:SetPoint("TOPLEFT", x, y + 1)
-        l:Show()
-        x = x + l:GetWidth() + 6
-    end
-    s:SetHeight(-y + 18)
-end
-
-------------------------------------------------------------------------
--- Read mode: contact
-------------------------------------------------------------------------
--- Discord name (click to copy).
-function DP:BuildContactBox(parent)
-    local s = NewSection(parent)
-    s.Label = s:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
-    s.Label:SetPoint("TOPLEFT", 0, -2)
-    s.Label:SetText("Discord:")
     s.Discord = TextLink(s, function()
         local e = DP.entry
         local discord = e and ns.Profile:Contact(e.full)
         if discord and discord ~= "" then W.Copy((discord:gsub("^@+", ""))) end
     end)
-    s.Discord:SetPoint("LEFT", s.Label, "RIGHT", 6, 0)
     W.Tooltip(s.Discord, "Discord", "Click to copy.")
-    s.From = s:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
     return s
 end
 
-function DP:RefreshContactBox(e)
-    local s = self.contactBox
-    local discord, fromMain = ns.Profile:Contact(e.full)
-    if not discord then return false end
-    s.Discord:SetLabel(ns.Profile.DiscordLabel(discord))
-    local y = -16
-    s.From:ClearAllPoints()
-    s.From:SetPoint("TOPLEFT", 0, y - 3)
-    s.From:SetText(fromMain and ("Set on " .. ns.ShortName(fromMain) .. " (the same for all their characters)") or "")
-    if fromMain then y = y - 15 end
-    s:SetHeight(-y + 2)
-    return true
+-- One labelled line at y: its label and value font strings.
+local function FactRow(s, n, y, label, value)
+    local r = s.rows[n]
+    if not r then
+        r = {}
+        r.Label = s:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+        r.Label:SetWidth(LABEL_W - 6)
+        r.Label:SetJustifyH("LEFT")
+        r.Label:SetWordWrap(false)
+        r.Value = s:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+        r.Value:SetJustifyH("LEFT")
+        r.Value:SetJustifyV("TOP")
+        r.Value:SetSpacing(2)
+        s.rows[n] = r
+    end
+    r.Label:ClearAllPoints()
+    r.Label:SetPoint("TOPLEFT", 0, y)
+    r.Label:SetText(GRAY .. label .. "|r")
+    r.Value:ClearAllPoints()
+    r.Value:SetPoint("TOPLEFT", LABEL_W, y)
+    r.Value:SetWidth(INNER - LABEL_W)
+    r.Value:SetText(value or "")
+    r.Label:Show()
+    r.Value:Show()
+    return r
+end
+
+function DP:RefreshFacts(e)
+    local s = self.facts
+    local y, n = 0, 0
+    local function line(label, value)
+        n = n + 1
+        local r = FactRow(s, n, y, label, value)
+        y = y - math.max(14, math.ceil(r.Value:GetStringHeight())) - 5
+        return r
+    end
+
+    -- Discord: the player's, the same on all their characters
+    local discord, from = ns.Profile:Contact(e.full)
+    local top = y
+    local r = line("Discord", discord and "" or (GRAY .. "Not set" .. (ns.Profile:CanEditContact(e.full) and " (Edit to add it)" or "") .. "|r"))
+    s.Discord:SetShown(discord ~= nil)
+    if discord then
+        s.Discord:SetLabel(ns.Profile.DiscordLabel(discord))
+        s.Discord:ClearAllPoints()
+        s.Discord:SetPoint("TOPLEFT", LABEL_W, top + 1)
+        r.Value:ClearAllPoints()
+        r.Value:SetPoint("LEFT", s.Discord, "RIGHT", 4, 0)
+        r.Value:SetWidth(INNER - LABEL_W - s.Discord:GetWidth() - 4)
+        r.Value:SetText(from and (GRAY .. "on " .. ns.ShortName(from) .. "|r") or "")
+    end
+
+    line("Rank", e.rank)
+    if e.roleList and #e.roleList > 0 then line("Roles", table.concat(e.roleList, ", ")) end
+
+    -- main and alts, as links that open each profile
+    for _, l in ipairs(s.links) do l:Hide() end
+    local names = e.isAlt and { e.main } or e.alts
+    if #names == 0 then
+        line("Alts", GRAY .. "None linked|r")
+    else
+        local top = y
+        line(e.isAlt and "Alt of" or "Alts", "")
+        local x, ly = LABEL_W, top
+        for i, full in ipairs(names) do
+            local l = s.links[i]
+            if not l then
+                l = NameLink(s)
+                s.links[i] = l
+            end
+            l:SetCharacter(full)
+            if x > LABEL_W and x + l:GetWidth() > INNER then x, ly = LABEL_W, ly - 18 end
+            l:ClearAllPoints()
+            l:SetPoint("TOPLEFT", x, ly + 3)
+            l:Show()
+            x = x + l:GetWidth() + 6
+        end
+        y = math.min(y, ly - 19)
+    end
+
+    for _, p in ipairs(ns.RosterLog:SinceParts(e.full) or {}) do line(p[1], p[2]) end
+
+    local titles, won = ns.HallOfFame:TitlesFor(e.full)
+    if #titles > 0 then line("Champion", ns.GOLD .. ns.HallOfFame.MonthName(won) .. ":|r " .. table.concat(titles, ", ")) end
+
+    for i = n + 1, #s.rows do s.rows[i].Label:Hide(); s.rows[i].Value:Hide() end
+    s:SetHeight(-y)
 end
 
 ------------------------------------------------------------------------
@@ -1412,8 +1424,7 @@ function DP:VisibleSections(e)
         add(self.prof)
         return list
     end
-    add(self.linkLine)
-    add(self.contactBox, self:RefreshContactBox(e))
+    add(self.facts)
     add(self.schedule, self:RefreshSchedule(e))
     add(self.tabs)
     if self.tab == "notes" then
@@ -1438,7 +1449,7 @@ function DP:Layout(visible)
     for _, s in ipairs(visible) do
         s:ClearAllPoints()
         local gap = (s == self.tabs) and (SECTION_GAP + 4) or SECTION_GAP
-        if s == self.linkLine or s == self.contactBox then gap = 8 end
+        if s == self.facts then gap = 10 end
         s:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -gap)
         total = total + gap + s:GetHeight()
         prev = s
@@ -1471,7 +1482,7 @@ function DP:Refresh(forceText)
         self:RefreshSpec(e)
         self:RefreshRoles(e)
     else
-        self:RefreshLinkLine(e)
+        self:RefreshFacts(e)
         self:RefreshTabs()
         if self.tab == "notes" then
             local box = self.note.Box

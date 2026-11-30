@@ -18,7 +18,6 @@ local PF = {}
 ns.Profile = PF
 
 PF.DISCORD_MAX = 32
-PF.DISCORD_BADGE = "|cff8c9effOn Discord|r"
 
 local function Me() return ns.PlayerFullName() end
 

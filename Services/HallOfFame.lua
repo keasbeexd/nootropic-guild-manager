@@ -978,6 +978,67 @@ function HF:Announce()
     return true
 end
 
+------------------------------------------------------------------------
+-- Posting one card in guild chat (whoever may announce champions, by
+-- click, never automatic): a header, the top 3, and a line saying what it
+-- is and where it comes from, so guildmates without the NGM Addon see it.
+------------------------------------------------------------------------
+HF.POST_TOP = 3
+HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
+
+-- "November", "October" or "all time", for the period a card shows.
+function HF.PeriodName(period, month)
+    month = month or HF.Month()
+    if period == "month" then return HF.MonthName(month) end
+    if period == "last" then return HF.MonthName(HF.PrevMonth(month)) end
+    return "all time"
+end
+
+-- Guild chat lines for one card (stat key) in a period, each under 255;
+-- nil when nobody is on it. Only current guildmates' names go out.
+function HF:PostLines(key, period, month)
+    local stat = self.BY_KEY[key]
+    if not stat then return nil end
+    month = month or HF.Month()
+    local list = self:Boards(period, month).boards[key] or {}
+    local places = {}
+    for i, p in ipairs(list) do
+        local e = p.e and ns.Roster.byName[p.e.full or ""]
+        if e then places[#places + 1] = ("%d. %s - %s"):format(i, e.short, HF.Format(stat, p.n)) end
+        if #places >= self.POST_TOP then break end
+    end
+    if #places == 0 then return nil end
+    local name = HF.PeriodName(period, month)
+    local lines = { ("Hall of Fame: %s (%s)"):format(stat.label, name) }
+    for _, l in ipairs(places) do lines[#lines + 1] = l end
+    lines[#lines + 1] = (period == "all" and "That's our guild's all-time Hall of Fame." or ("That's our guild's Hall of Fame for %s."):format(name))
+        .. " The NGM Addon keeps our guild leaderboards: get it on CurseForge or Wago to be on them!"
+    for i, l in ipairs(lines) do lines[i] = l:sub(1, self.CHAT_MAX) end
+    return lines
+end
+
+function HF:CanPost()
+    return self:CanAnnounce()
+end
+
+-- Seconds until this copy may post again (0: now).
+function HF:PostWait()
+    return math.max(0, math.ceil((self.lastPost or -math.huge) + self.POST_GAP - GetTime()))
+end
+
+-- Sends one card to guild chat (call from a click). true, or false and why.
+function HF:Post(key, period)
+    if not self:CanPost() then return false, "Only ranks the Guild Master allows (Permissions: Hall of Fame)." end
+    local wait = self:PostWait()
+    if wait > 0 then return false, ("Wait %d seconds before posting again."):format(wait) end
+    local lines = self:PostLines(key, period)
+    if not lines then return false, "Nobody is on that card yet." end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    for _, line in ipairs(lines) do send(line, "GUILD") end
+    self.lastPost = GetTime()
+    return true
+end
+
 function HF:Init()
     -- the statistics change with nearly every kill: note it, and share at
     -- most every 10 minutes
