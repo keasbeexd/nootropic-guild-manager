@@ -418,19 +418,25 @@ end
 -- Finish: everything is saved, then the game reloads, which writes it to
 -- disk (so nothing set up here is lost) and NGM Desktop, if installed, sends
 -- it to NGM Peon right away. Skip and the close button don't reload.
+-- The reload runs straight from the click, as the main window's Reload and
+-- Sync does: hiding the window first (its OnHide, the gamepad hooks) left
+-- the game refusing it (3.2.2-test6, /ngm bug: blocked). So save first,
+-- reload, and only close the window if it didn't.
 function WL:Finish()
-    self.frame:Hide() -- saves the profile, marks the tour done
-    if InCombatLockdown and InCombatLockdown() then
-        ns:Print("Saved. Reload (|cffffffff/reload|r) after the fight to sync it.")
-        return
+    self:SaveProfile()
+    ns.DB:Settings().welcomeDone = true
+    if not (InCombatLockdown and InCombatLockdown()) then
+        if ns.DiscordCode and ns.DiscordCode:DesktopInstalled() then
+            ns.DiscordCode:ReloadAndSync()
+        else
+            ns:Print("Reloading to save your setup.")
+            local reload = (C_UI and C_UI.Reload) or ReloadUI
+            if reload then pcall(reload) end
+        end
     end
-    if ns.DiscordCode and ns.DiscordCode:DesktopInstalled() then
-        ns.DiscordCode:ReloadAndSync()
-        return
-    end
-    ns:Print("Reloading to save your setup.")
-    local reload = (C_UI and C_UI.Reload) or ReloadUI
-    if not (reload and pcall(reload)) then ns:Print("The game didn't reload. Type |cffffffff/reload|r instead: it saves the same.") end
+    -- still here: in combat, or the game didn't reload
+    self.frame:Hide()
+    ns:Print("Saved. Type |cffffffff/reload|r " .. ((InCombatLockdown and InCombatLockdown()) and "after the fight " or "") .. "to send it on.")
 end
 
 function WL:Open()

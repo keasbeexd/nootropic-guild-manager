@@ -401,7 +401,7 @@ local function PrintHelp()
     ns:Print("  |cffffffff/ngm minimap|r  - show or hide the minimap button")
     ns:Print("  |cffffffff/ngm options|r  - open the options")
     ns:Print("  |cffffffff/ngm events|r  - the guild's upcoming events from NGM Peon and where to sign up, plus the game's resets and holidays")
-    ns:Print("  |cffffffff/ngm bug|r  - a report of what went wrong, to copy into a bug report (nothing personal)")
+    ns:Print("  |cffffffff/ngm bug|r  - a report of what went wrong, to copy into a bug report (nothing personal); |cffffffff/ngm bug clear|r empties it")
     if ns.DB:HasPerm("banlist") then ns:Print("  |cffffffff/ngm bans|r  - the guild's ban list") end
     if ns.Sync.PeonGuild and ns.Sync:PeonGuild() then ns:Print("  |cffffffff/ngm connect|r  - Get Connected: linking with NGM Peon and Discord in WoW, and where each stands") end
     ns:Print(ns.GOLD .. "NGM Peon|r (your guild's Discord, ngmpeon.app):")
@@ -430,6 +430,8 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.UI:SetSearch(rest)
     elseif cmd == "bans" or cmd == "ban" or cmd == "banlist" then
         ns.BanView:Open()
+    elseif cmd == "bug" and rest:lower() == "clear" then
+        ns.BugReport:Clear()
     elseif cmd == "bug" and rest:lower() == "log" then
         ns.BugReport:TaintLog()
     elseif cmd == "bug" or cmd == "report" then
