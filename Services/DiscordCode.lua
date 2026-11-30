@@ -722,10 +722,20 @@ function DC:ReloadAndSync()
     if not (reload and pcall(reload)) then ns:Print("The game didn't reload. Type |cffffffff/reload|r instead: it does the same.") end
 end
 
+-- Does this guild use NGM Peon, as far as this copy knows? A code was made
+-- here, NGM Peon's news came in, or an officer's copy says so (GS:peon).
+function DC:UsesPeon(g)
+    local p = (g or ns.DB:Guild() or {}).peon or {}
+    return (p.made or p.has or p.got or p.mine) ~= nil or ns.Sync:Value("GS:peon") == "1"
+end
+
 -- At logout and /reload: the code for the app, or nothing (an old one goes).
+-- Only for a guild that uses NGM Peon: an alt's guild without it would be
+-- refused every time, and NGM Desktop would show it failing.
 function DC:SaveForDesktop()
     local g = ns.DB:Guild()
     if not g then return end
+    if not self:UsesPeon(g) then g.desktopCode = nil return end
     local ok, code = pcall(self.ForDesktop, self)
     g.desktopCode = ok and code or nil
     -- everything up to now goes with it (DC:Handed)
