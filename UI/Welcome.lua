@@ -315,7 +315,10 @@ function WL:RefreshProfile()
     local me = ns.PlayerFullName()
     local canContact = ns.DB:Guild() and ns.Profile:CanEditContact(me)
     local canRoles = ns.DB:Guild() and ns.Sync:CanWrite("RL:" .. me)
-    p.discord:SetText(ns.Profile:Contact(me) or "")
+    local discord = ns.Profile:Contact(me)
+    local linked = ns.DB:Guild() and ns.Profile:LinkedToPeon(me)
+    -- linked to NGM Peon: shown as @username, as guildmates see it
+    p.discord:SetText(discord and (linked and ns.Profile.DiscordLabel(discord) or discord) or "")
     p.discord:SetEnabled(canContact and true or false)
     local m = ns.DB:GetMember(me)
     local have = {}
@@ -329,8 +332,10 @@ function WL:RefreshProfile()
     if not IsInGuild() then
         lines[1] = "Join a guild to fill these in: they're shared with your guild."
     else
-        if ns.Profile:LinkedToPeon(me) then
-            lines[#lines + 1] = "Discord name: from Discord (you're linked to NGM Peon), always your @username."
+        if linked and discord then
+            lines[#lines + 1] = "Discord name: set by NGM Peon from your linked Discord account, and kept up to date by it: if you change your Discord username, it changes here too. It can't be edited in game."
+        elseif linked then
+            lines[#lines + 1] = "Discord name: you're linked to NGM Peon, so it comes from your Discord account (your @username). It shows here with NGM Peon's next news and stays up to date by itself."
         elseif not canContact then
             lines[#lines + 1] = "Discord name: your rank can't change it (the Guild Master's Permissions). An officer can."
         end
