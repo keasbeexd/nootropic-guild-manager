@@ -2,6 +2,16 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.3.0
+
+- **Post the Hall of Fame in guild chat.** Each card has a Post button: one line with the card's top 3 for the period you're looking at, and where it comes from, so guildmates without the NGM Addon see it too. Who may post is the Permissions page's Hall of Fame row, now named "Post the Hall of Fame in guild chat" (it also covers Announce Champions).
+- **A clearer character profile.** Under the name, one fact a line: Discord, Rank, Roles, Alts (or Alt of), when they joined and got their rank (officers), and champion titles. The Discord name is always there, click to copy.
+- **Discord names from Discord.** With NGM Peon, a linked player's Discord name is their @username, set by NGM Peon and kept up to date: it can't be edited in game, and an edit made elsewhere doesn't stick. Players not linked fill in their own as before.
+- **Find without the repeated counts.** The line under the search box only says "showing 4 of 44" when a search or filter narrows the list; the counts are in the status line at the bottom, which now says "using the NGM Addon".
+- **The welcome tour, tidied.** Your Profile says only what you can change; the Guild Master's Permissions page scrolls instead of running off the window; Skip the tour sits under the page dots; Finish saves and reloads, so NGM Desktop sends your setup to NGM Peon right away.
+- **NGM Desktop only for guilds using NGM Peon.** An alt in a guild without NGM Peon no longer leaves an update that NGM Peon turns down every time.
+- **A shorter /ngm bug.** It keeps the newest 5 problems, only from the version you're running, and /ngm bug clear empties it.
+
 ## 3.2.1
 
 - **Public notes on Find.** A Public Note column, sortable, and searchable as before.
