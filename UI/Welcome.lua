@@ -310,6 +310,8 @@ function WL:RefreshProfile()
     end
     if not IsInGuild() then
         p.locked:SetText("Join a guild to fill these in: they're shared with your guild.")
+    elseif ns.Profile:LinkedToPeon(me) and canRoles then
+        p.locked:SetText(GRAY .. "Your Discord name comes from Discord (you're linked to NGM Peon). Saved when you move on.|r")
     elseif not (canContact and canRoles) then
         p.locked:SetText("Your rank can't edit its own profile (the Guild Master's choice). An officer can fill these in for you.")
     else

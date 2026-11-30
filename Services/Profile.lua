@@ -34,18 +34,35 @@ function PF:Family(full)
     return list
 end
 
--- discord, from: the player's, not one character's, so every character of
--- theirs shows the one set most recently on any of them (from: that
--- character, when it isn't `full`). nil when none has one.
+-- Is this player linked to NGM Peon (any of their characters)? Then their
+-- Discord name is NGM Peon's: always their @username, never edited here.
+function PF:LinkedToPeon(full)
+    if not (full and ns.Sync.PeonGuild and ns.Sync:PeonGuild()) then return false end
+    for _, c in ipairs(self:Family(full)) do
+        if ns.Sync:Linked(c) then return true end
+    end
+    return false
+end
+
+-- discord, from, fromPeon: the player's, not one character's, so every
+-- character of theirs shows the one set most recently on any of them
+-- (from: that character, when it isn't `full`). NGM Peon's (their Discord
+-- @username) wins over any typed by hand; a player linked to NGM Peon shows
+-- only NGM Peon's. nil when there's none.
 function PF:Contact(full)
-    local best, from
+    local best, from, peon, peonFrom
     for _, c in ipairs(self:Family(full)) do
         local rec = ns.Sync:Get("CN:" .. c)
-        if rec and (not best or ns.Sync.Newer(rec, best)) then best, from = rec, c end
+        if rec and rec.a == ns.Sync.PEON then
+            if (rec.v or "") ~= "" and (not peon or ns.Sync.Newer(rec, peon)) then peon, peonFrom = rec, c end
+        elseif rec and (not best or ns.Sync.Newer(rec, best)) then
+            best, from = rec, c -- a cleared one (newest) clears it
+        end
     end
+    if peon or self:LinkedToPeon(full) then best, from = peon, peonFrom end
     local d = best and (best.v or ""):match("^([^;]*)") or ""
     if d == "" then return nil end
-    return d, from ~= full and from or nil
+    return d, from ~= full and from or nil, best == peon
 end
 
 -- "keasbeexd" -> "@keasbeexd" for display (a leading @ typed by hand isn't doubled).
@@ -54,14 +71,16 @@ function PF.DiscordLabel(name)
     return "@" .. (name:gsub("^@+", ""))
 end
 
+-- Not for a player linked to NGM Peon: their name comes from Discord.
 function PF:CanEditContact(full)
-    return full ~= nil and ns.Sync:CanWrite("CN:" .. full)
+    return full ~= nil and not self:LinkedToPeon(full) and ns.Sync:CanWrite("CN:" .. full)
 end
 
 -- Saved on this character; being the newest, it's what all the player's
 -- characters show. "" clears it.
 function PF:SetContact(full, discord)
     if not (full and ns.DB:Guild()) then return nil, "You are not in a guild." end
+    if self:LinkedToPeon(full) then return nil, "Linked to NGM Peon: their Discord name comes from Discord." end
     if not self:CanEditContact(full) then return nil, "Only officers can change someone else's Discord name." end
     -- saved without a leading @ (it's added when shown)
     discord = ns.Trim(((discord or ""):gsub("[;\r\n]", ""))):gsub("^@+", ""):sub(1, self.DISCORD_MAX)

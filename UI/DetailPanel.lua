@@ -357,9 +357,13 @@ function DP:RefreshFacts(e)
     end
 
     -- Discord: the player's, the same on all their characters
-    local discord, from = ns.Profile:Contact(e.full)
+    -- linked to NGM Peon: their Discord @username, from Discord, never typed here
+    local discord, from, fromPeon = ns.Profile:Contact(e.full)
+    local linked = ns.Profile:LinkedToPeon(e.full)
     local top = y
-    local r = line("Discord", discord and "" or (GRAY .. "Not set" .. (ns.Profile:CanEditContact(e.full) and " (Edit to add it)" or "") .. "|r"))
+    local none = linked and "Not here yet: it comes with NGM Peon's next news"
+        or ("Not set" .. (ns.Profile:CanEditContact(e.full) and " (Edit to add it)" or ""))
+    local r = line("Discord", discord and "" or (GRAY .. none .. "|r"))
     s.Discord:SetShown(discord ~= nil)
     if discord then
         s.Discord:SetLabel(ns.Profile.DiscordLabel(discord))
@@ -368,7 +372,7 @@ function DP:RefreshFacts(e)
         r.Value:ClearAllPoints()
         r.Value:SetPoint("LEFT", s.Discord, "RIGHT", 4, 0)
         r.Value:SetWidth(INNER - LABEL_W - s.Discord:GetWidth() - 4)
-        r.Value:SetText(from and (GRAY .. "on " .. ns.ShortName(from) .. "|r") or "")
+        r.Value:SetText(fromPeon and (GRAY .. "from Discord|r") or from and (GRAY .. "on " .. ns.ShortName(from) .. "|r") or "")
     end
 
     line("Rank", e.rank)

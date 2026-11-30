@@ -103,4 +103,11 @@ S:OnMessage(table.concat({ P, "R", "CN:Ann Member-R", tostring(NOW - 5), "Ann Me
 local cn = guild.sync.guild["CN:Ann Member-R"]
 check("line breaks and NUL stripped from received values", cn and not cn.v:find("[%c]") and true, true)
 check("an oversized batch id is dropped", cn and cn.b, nil)
+-- Discord names: a player linked to NGM Peon gets only NGM Peon's (any copy refuses a hand-typed one)
+ns.Profile = { LinkedToPeon = function(_, n) return n == "Linked Guy" end }
+assert(S:PermitsAuthor("CN", "Linked Guy", "Linked Guy", "", { v = "typed;" }) == false, "a linked player can't type their own")
+assert(S:PermitsAuthor("CN", "Some Officer", "Linked Guy", "", { v = "typed;" }) == false, "nor can an officer for them")
+assert(S:PermitsAuthor("CN", S.PEON, "Linked Guy", "", { v = "name;" }) == nil, "NGM Peon's goes by the usual rules")
+assert(S:PermitsAuthor("CN", "Free Guy", "Free Guy", "", { v = "typed;" }) == nil, "not linked: as before")
+ns.Profile = nil
 print("OK")
