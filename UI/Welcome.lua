@@ -9,6 +9,7 @@
                 Audit (officers)
       sharing   the Sharing switches (Services/Sharing.lua)
       profile   your Discord name and roles
+      connect   with NGM Peon: Get Connected's steps and where each stands
       perms     Guild Master only: who may do what
       done      where to find things later
 
@@ -73,6 +74,12 @@ local function Pages()
         text = "Two things only your copy of the NGM Addon knows: your recipes and when you usually play. Keep them to yourself if you like; change it any time in Options > Sharing." }
     list[#list + 1] = { key = "profile", icon = "Interface\\Icons\\INV_Misc_Note_01", title = "Your Profile",
         text = "A few basics guildmates see on your profile." }
+    -- with NGM Peon: the Get Connected steps (UI/ConnectGuide.lua), the same
+    -- as /ngm connect; after the tour it opens by itself while one's to do
+    if ns.ConnectGuide and ns.ConnectGuide:Available() then
+        list[#list + 1] = { key = "connect", icon = D.LOGO, full = true, title = "Get Connected",
+            text = "Your guild uses NGM Peon on Discord. These steps put your game and Discord together. /ngm connect shows them any time." }
+    end
     if ns.DB:IsGuildMaster() then
         list[#list + 1] = { key = "perms", icon = "Interface\\Icons\\INV_Crown_01", title = "Permissions (Guild Master)",
             text = "Choose which ranks may do each of these. \"Officers\" means the ranks the game marks Officer (Guild Control). You can change this any time in Options > Permissions." }
@@ -178,6 +185,7 @@ function WL:Build()
     self:BuildSharing(f)
     self:BuildProfile(f)
     self:BuildPerms(f)
+    self:BuildConnect(f)
 
     -- footer
     self.back = W.Button(f, "Back", 90, 24, "alt")
@@ -300,6 +308,58 @@ function WL:BuildPerms(f)
     content:SetSize(w, -y)
 end
 
+-- Get Connected page: one row per step (title, Done / To do, what to do, a button)
+function WL:BuildConnect(f)
+    local p = CreateFrame("Frame", nil, f)
+    p:SetSize(BODY_W, 220)
+    p.rows = {}
+    self.extras.connect = p
+end
+
+local CONNECT_STATE = { done = "|cff6cbf5aDone|r", todo = "|cfffe8019To do|r", unknown = GRAY .. "Not seen yet|r" }
+
+function WL:RefreshConnect()
+    local p = self.extras.connect
+    local y = 0
+    local steps = ns.ConnectGuide:Steps()
+    for i, s in ipairs(steps) do
+        local r = p.rows[i]
+        if not r then
+            r = CreateFrame("Frame", nil, p)
+            r.Title = r:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
+            r.Title:SetPoint("TOPLEFT", 0, 0)
+            r.State = r:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
+            r.State:SetPoint("TOPRIGHT", 0, 0)
+            r.Text = r:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+            r.Text:SetPoint("TOPLEFT", r.Title, "BOTTOMLEFT", 0, -3)
+            r.Text:SetJustifyH("LEFT")
+            r.Button = W.Button(r, "", 130, 22)
+            p.rows[i] = r
+        end
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 0, y)
+        r:SetWidth(BODY_W)
+        r.Title:SetText(("%d. %s"):format(i, s.title))
+        r.State:SetText(CONNECT_STATE[s.state] or "")
+        r.Text:SetWidth(BODY_W)
+        r.Text:SetText(s.text)
+        local h = r.Title:GetStringHeight() + 3 + r.Text:GetStringHeight()
+        r.Button:SetShown(s.button ~= nil)
+        if s.button then
+            r.Button:SetText(s.button.label)
+            r.Button:SetScript("OnClick", s.button.fn)
+            r.Button:ClearAllPoints()
+            r.Button:SetPoint("TOPLEFT", r.Text, "BOTTOMLEFT", 0, -5)
+            h = h + 28
+        end
+        r:SetHeight(h)
+        r:Show()
+        y = y - h - 10
+    end
+    for i = #steps + 1, #p.rows do p.rows[i]:Hide() end
+    p:SetHeight(-y)
+end
+
 function WL:RefreshPerms()
     for _, row in ipairs(self.extras.perms.rows) do row.btn:SetText(ns.DB:PermText(row.key)) end
 end
@@ -393,7 +453,8 @@ function WL:Go(i)
         end
         if page.key == "sharing" then self:RefreshSharing()
         elseif page.key == "profile" then self:RefreshProfile()
-        elseif page.key == "perms" then self:RefreshPerms() end
+        elseif page.key == "perms" then self:RefreshPerms()
+        elseif page.key == "connect" then self:RefreshConnect() end
     end
     self.back:SetShown(i > 1)
     self.next:SetText(i == #self.pages and "Finish" or (i == 1 and "Start the Tour" or "Next"))
