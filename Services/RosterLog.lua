@@ -224,7 +224,9 @@ end
 -- The profile header's lines (officers), one each: "Joined Oct 12, 2026
 -- (5 weeks ago)" and "Officer since Nov 3, 2026 (2 weeks ago)"; nil when
 -- neither is known.
-function RL:SinceLine(full, now)
+-- The same as { { label, text }, ... } (officers only; nil when none), for
+-- the profile's labelled lines.
+function RL:SinceParts(full, now)
     if not ns.IsOfficer() then return nil end
     now = now or Now()
     local function when(t)
@@ -232,12 +234,20 @@ function RL:SinceLine(full, now)
         local day = date("%b ", t) .. tonumber(date("%d", t)) .. date(", %Y", t)
         return day .. " |cff9d9d9d(" .. (span == "today" and "today" or (span .. " ago")) .. ")|r"
     end
-    local lines = {}
+    local parts = {}
     local j = self:Joined(full)
-    if j then lines[#lines + 1] = "|cff9d9d9dJoined|r " .. when(j.t) end
+    if j then parts[#parts + 1] = { "Joined", when(j.t) } end
     local r = self:RankSince(full)
-    if r and r.rank then lines[#lines + 1] = "|cff9d9d9d" .. r.rank .. " since|r " .. when(r.t) end
-    return #lines > 0 and table.concat(lines, "\n") or nil
+    if r and r.rank then parts[#parts + 1] = { r.rank .. " since", when(r.t) } end
+    return #parts > 0 and parts or nil
+end
+
+function RL:SinceLine(full, now)
+    local parts = self:SinceParts(full, now)
+    if not parts then return nil end
+    local lines = {}
+    for i, p in ipairs(parts) do lines[i] = "|cff9d9d9d" .. p[1] .. "|r " .. p[2] end
+    return table.concat(lines, "\n")
 end
 
 ------------------------------------------------------------------------

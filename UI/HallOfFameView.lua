@@ -71,7 +71,7 @@ local function Card(parent)
     c.Icon:SetPoint("TOPLEFT", 8, -7)
     c.Title = c:CreateFontString(nil, "OVERLAY", "NGMFontLabel")
     c.Title:SetPoint("LEFT", c.Icon, "RIGHT", 6, 0)
-    c.Title:SetPoint("RIGHT", -8, 0)
+    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", -8, -16)
     c.Title:SetJustifyH("LEFT")
     c.Title:SetWordWrap(false)
     c.rows = {}
@@ -100,6 +100,17 @@ local function Card(parent)
     c.You:SetPoint("BOTTOMLEFT", 10, 7)
     c.You:SetPoint("BOTTOMRIGHT", -10, 7)
     c.You:SetJustifyH("LEFT")
+    -- whoever may announce champions: post this card's top 3 to guild chat
+    c.Post = W.Button(c, "Post", 42, 16, "alt")
+    c.Post:SetPoint("TOPRIGHT", -6, -7)
+    c.Post:SetScript("OnClick", function()
+        if not c.stat then return end
+        local ok, why = ns.HallOfFame:Post(c.stat.key, HV:Period())
+        if not ok and why then ns:Print(why) end
+    end)
+    c.Post:SetScript("OnEnter", function(btn) HV:ShowPostTip(btn, c) end)
+    c.Post:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    c.Post:Hide()
     c:EnableMouse(true)
     c:SetScript("OnEnter", function(self) HV:ShowCardTip(self) end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -116,6 +127,10 @@ function HV:FillCard(c, stat, data)
     c.stat, c.list = stat, list
     W.SetIcon(c.Icon, stat.icon)
     c.Title:SetText(ns.Theme.Upper(stat.label))
+    local canPost = ns.HallOfFame:CanPost()
+    c.Post:SetShown(canPost)
+    c.Post:SetEnabled(#list > 0)
+    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", canPost and -54 or -8, -16)
     for i, r in ipairs(c.rows) do
         local p = list[i]
         if p then
@@ -212,6 +227,23 @@ function HV:ShowCardTip(c)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine((#names > 1 and "Last month's champions (tied): " or "Last month's champion: ") .. table.concat(names, ", "), ns.Theme.C.yellow[1], ns.Theme.C.yellow[2], ns.Theme.C.yellow[3], true)
     end
+    GameTooltip:Show()
+end
+
+function HV:ShowPostTip(btn, c)
+    if not c.stat then return end
+    local HF = ns.HallOfFame
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Post to guild chat")
+    local lines = HF:PostLines(c.stat.key, self:Period())
+    if lines then
+        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ":", 1, 1, 1)
+        for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.25, 1, 0.25, true) end
+    else
+        GameTooltip:AddLine("Nobody is on this card yet.", 1, 1, 1, true)
+    end
+    local wait = HF:PostWait()
+    if wait > 0 then GameTooltip:AddLine(("You can post again in %d seconds."):format(wait), 1, 0.5, 0.3, true) end
     GameTooltip:Show()
 end
 

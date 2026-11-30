@@ -185,6 +185,24 @@ lines = HF:AnnounceLines(202610)
 assert(#lines == 1 and not lines[1]:find("Visit", 1, true) and lines[1]:find("Quests completed: Marc Priest", 1, true))
 guild.sync.guild["HW:202610"] = nil
 
+-- posting one card: header, top 3 guildmates, where it's from; 30 s apart
+local post = HF:PostLines("kills", "all", month)
+assert(post and #post == 5, #(post or {}))
+assert(post[1] == "Hall of Fame: Kills (all time)", post[1])
+assert(post[2]:find("^1%. %S") and post[4]:find("^3%. "), post[2])
+assert(post[5]:find("all-time Hall of Fame", 1, true) and post[5]:find("NGM Addon", 1, true) and post[5]:find("CurseForge or Wago", 1, true))
+for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
+assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
+assert(HF:PostLines("nope", "all", month) == nil)
+said = {}
+assert(HF:Post("kills", "all"))
+assert(#said == 5 and said[1]:find("^GUILD:Hall of Fame: Kills"))
+local ok, why = HF:Post("kills", "all")
+assert(not ok and why:find("Wait", 1, true) and #said == 5, "30 s between posts")
+GetTime = function() return 100 end
+assert(HF:Post("deaths", "all") and #said == 10)
+GetTime = function() return 1 end
+
 -- a member can't award themselves titles: champs in their own record is ignored
 put("Grud Sama", { kills = 50, deaths = 9 }, { kills = 50, deaths = 9, champs = 99 })
 assert(not HF.Decode(guild.sync.guild["HF:Grud Sama"].v).all.champs)
