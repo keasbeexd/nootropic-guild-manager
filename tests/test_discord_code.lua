@@ -320,6 +320,15 @@ store = {
     ["ES:p5:Ann Main"] = { v = "going;", t = now - 5, a = "NGM Peon" },                -- NGM Peon's own copy: never sent back
 }
 local body = function(code) return DC.Base64UrlDecode(code:match("^NGM2%.([^.]+)%.")) end
+_G.NGMPeonDesktop = { app = "0.1.0" }
+gm = true
+guildData = { desktopCode = "old" }
+DC:SaveForDesktop()
+assert(guildData.desktopCode == nil, "a guild not using NGM Peon: no code (NGM Peon would refuse it every time)")
+guildData = { peon = { got = 7 } }
+DC:SaveForDesktop()
+assert(guildData.desktopCode, "NGM Peon's news came in: it uses NGM Peon")
+gm = false
 guildData = { peon = { made = 5 } }
 _G.NGMPeonDesktop = nil
 DC:SaveForDesktop()
