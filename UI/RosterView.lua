@@ -1150,14 +1150,10 @@ function RV:Refresh()
         h:SetSortState(key == s.sortKey and (s.sortAsc and "asc" or "desc") or nil)
     end
 
-    -- summary: "9 members - 3 online - 2 using the addon - showing 4"
-    local total, online, withAddon = ns.Roster:Stats()
-    local SEP = "  |cff6e6e6e-|r  "
-    local summary = (total == 1 and "1 member" or (total .. " members")) .. SEP
-        .. ("|cff20ff20%d online|r"):format(online) .. SEP
-        .. (withAddon == 1 and "1 using the NGM Addon" or (withAddon .. " using the NGM Addon"))
-    if #list ~= total then summary = summary .. SEP .. ((ns.GOLD .. "showing %d|r")):format(#list) end
-    self.countText:SetText(summary)
+    -- the counts are in the window's status line (clickable, on every tab);
+    -- here only how many a search or filter leaves: "showing 4 of 44"
+    local total = ns.Roster:Stats()
+    self.countText:SetText(#list ~= total and ((ns.GOLD .. "showing %d of %d|r")):format(#list, total) or "")
 
     if not IsInGuild() then
         self.emptyText:SetText("You are not in a guild.")

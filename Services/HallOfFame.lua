@@ -980,8 +980,10 @@ end
 
 ------------------------------------------------------------------------
 -- Posting one card in guild chat (whoever may announce champions, by
--- click, never automatic): a header, the top 3, and a line saying what it
--- is and where it comes from, so guildmates without the NGM Addon see it.
+-- click, never automatic): the card, its top 3, and what it is and where it
+-- comes from, so guildmates without the NGM Addon see it. ONE line: lines
+-- sent together can arrive in any order (seen in 3.2.2-test1), and lines
+-- sent on a timer instead of the click risk the game blocking them.
 ------------------------------------------------------------------------
 HF.POST_TOP = 3
 HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
@@ -994,8 +996,8 @@ function HF.PeriodName(period, month)
     return "all time"
 end
 
--- Guild chat lines for one card (stat key) in a period, each under 255;
--- nil when nobody is on it. Only current guildmates' names go out.
+-- The guild chat line for one card (stat key) in a period, as a list of one
+-- (under 255); nil when nobody is on it. Only current guildmates' names go out.
 function HF:PostLines(key, period, month)
     local stat = self.BY_KEY[key]
     if not stat then return nil end
@@ -1004,17 +1006,18 @@ function HF:PostLines(key, period, month)
     local places = {}
     for i, p in ipairs(list) do
         local e = p.e and ns.Roster.byName[p.e.full or ""]
-        if e then places[#places + 1] = ("%d. %s - %s"):format(i, e.short, HF.Format(stat, p.n)) end
+        if e then places[#places + 1] = ("%d. %s %s"):format(i, e.short, HF.Format(stat, p.n)) end
         if #places >= self.POST_TOP then break end
     end
     if #places == 0 then return nil end
     local name = HF.PeriodName(period, month)
-    local lines = { ("Hall of Fame: %s (%s)"):format(stat.label, name) }
-    for _, l in ipairs(places) do lines[#lines + 1] = l end
-    lines[#lines + 1] = (period == "all" and "That's our guild's all-time Hall of Fame." or ("That's our guild's Hall of Fame for %s."):format(name))
-        .. " The NGM Addon keeps our guild leaderboards: get it on CurseForge or Wago to be on them!"
-    for i, l in ipairs(lines) do lines[i] = l:sub(1, self.CHAT_MAX) end
-    return lines
+    local head = ("Hall of Fame, %s (%s): %s."):format(stat.label, name, table.concat(places, ", "))
+    -- the long footer when it fits, else the short one
+    for _, tail in ipairs({ " Our guild leaderboards, kept by the NGM Addon: get it on CurseForge or Wago to be on them!",
+                            " Kept by the NGM Addon (CurseForge, Wago)." }) do
+        if #head + #tail <= self.CHAT_MAX then return { head .. tail } end
+    end
+    return { head:sub(1, self.CHAT_MAX) }
 end
 
 function HF:CanPost()

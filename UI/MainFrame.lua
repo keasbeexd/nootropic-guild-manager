@@ -584,7 +584,7 @@ function UI:RefreshStatus()
         count:Hide()
         return
     end
-    count:SetLink("  -  ", ("%d using %s"):format(withAddon, self:Title()))
+    count:SetLink("  -  ", ("%d using the NGM Addon"):format(withAddon))
     count:Show()
 end
 
