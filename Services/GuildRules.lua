@@ -155,6 +155,17 @@ function GR:LineInPlace()
     return g.infoCode == GR.Fingerprint(RawRules())
 end
 
+-- Is this copy still catching up with the guild? (Its rules may be half
+-- in, so a mismatch with the Guild Info means nothing yet; 3.5.1: a Guild
+-- Master was warned mid-sync though the line was right.)
+function GR:Settling()
+    if not (ns.Sync and ns.Sync.Health) then return false end
+    local ok, state = pcall(ns.Sync.Health, ns.Sync)
+    return ok and state == "busy"
+end
+
+GR.WARN_AFTER = 20 -- seconds after the last rule arrives, and the sync settled
+
 function GR:Init()
     local function again() GR.effective = nil GR:Refresh() end
     -- the Guild Master: new permissions came in (from NGM Peon's dashboard,
@@ -163,14 +174,17 @@ function GR:Init()
     ns:On("GUILD_SETTINGS_CHANGED", function()
         again()
         if not ns.DB:IsGuildMaster() then return end
-        ns.Debounce("guildrulesline", 3, function()
+        local function check()
+            -- still syncing: look again once it's done
+            if GR:Settling() then ns.Debounce("guildrulesline", GR.WARN_AFTER, check) return end
             local line = GR:Line()
             if line == told or GR:LineInPlace() ~= false then return end
             -- (changing them on the Permissions page: it says so there)
             if ns.Options and ns.Options.AnyShown and ns.Options:AnyShown() then told = line return end
             told = line
             ns:Print(("New permissions were synced: update the Guild Info code to |cffffffff%s|r (Options, Permissions, Copy the line), or everyone's permissions will default to Guild Master only, for safety reasons."):format(line))
-        end)
+        end
+        ns.Debounce("guildrulesline", GR.WARN_AFTER, check)
     end)
     -- the Guild Info comes with the roster (and changes with it)
     ns:RegisterEvent("GUILD_ROSTER_UPDATE", function()
@@ -187,10 +201,13 @@ function GR:Init()
         end
     end)
     -- at login, the Guild Master is told if the Guild Info needs the new line
-    C_Timer.After(25, function()
+    -- (once the sync has settled: half-synced rules never match)
+    local function loginCheck(tries)
+        if GR:Settling() and tries < 6 then C_Timer.After(20, function() loginCheck(tries + 1) end) return end
         if ns.DB:IsGuildMaster() and GR:LineInPlace() == false and told ~= GR:Line() then
             told = GR:Line()
             ns:Print(("Put |cffffffff%s|r in your Guild Info, or everyone's permissions will default to Guild Master only, for safety reasons. (Options, Permissions, Copy the line.)"):format(GR:Line()))
         end
-    end)
+    end
+    C_Timer.After(25, function() loginCheck(0) end)
 end
