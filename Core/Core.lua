@@ -403,6 +403,7 @@ local function PrintHelp()
     ns:Print("  |cffffffff/ngm events|r  - the guild's upcoming events from NGM Peon and where to sign up, plus the game's resets and holidays")
     ns:Print("  |cffffffff/ngm bug|r  - a report of what went wrong, to copy into a bug report (nothing personal); |cffffffff/ngm bug clear|r empties it")
     if ns.DB:HasPerm("banlist") then ns:Print("  |cffffffff/ngm bans|r  - the guild's ban list") end
+    if ns.DB:HasPerm("ranktools") then ns:Print("  |cffffffff/ngm ranktools|r  - Rank Tools: auto-rank suggestions, set ranks, kick or ban many at once") end
     if ns.Sync.PeonGuild and ns.Sync:PeonGuild() then ns:Print("  |cffffffff/ngm connect|r  - Get Connected: linking with NGM Peon and Discord in WoW, and where each stands") end
     ns:Print(ns.GOLD .. "NGM Peon|r (your guild's Discord, ngmpeon.app):")
     ns:Print("  |cffffffff/ngm link|r  - in Discord, not here: link your characters for your rank role")
@@ -436,6 +437,9 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.BugReport:TaintLog()
     elseif cmd == "bug" or cmd == "report" then
         ns.BugReport:Open()
+    elseif cmd == "ranktools" or cmd == "ranktool" then
+        -- 3.5: the Rank Tools window (docs/RANKS.md)
+        ns.RankToolsView:Open()
     elseif cmd == "diag" then
         local me = ns.PlayerFullName()
         ns:Print(("Version %s, playing as %s%s. Sync: %s."):format(ns.version, me,

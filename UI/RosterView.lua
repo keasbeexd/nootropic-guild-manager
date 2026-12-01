@@ -428,6 +428,13 @@ function RV:BuildToolbar(page, frame)
 
     local craft = W.Button(page, "Who Can Craft?", 120, 22)
     craft:SetPoint("RIGHT", filter, "LEFT", -6, 0)
+    -- 3.5: Rank Tools, for those the Permissions row allows (Find's list is where it starts)
+    local rankTools = W.Button(page, "Rank Tools", 100, 22)
+    rankTools:SetPoint("RIGHT", craft, "LEFT", -6, 0)
+    rankTools:SetScript("OnClick", function() ns.RankToolsView:Open() end)
+    W.Tooltip(rankTools, "Rank Tools", "The auto-rank rules' suggestions, and setting ranks, kicking or banning many at once (Find's list as it's shown). Also /ngm ranktools.")
+    rankTools:Hide()
+    self.rankToolsBtn = rankTools
     craft:SetScript("OnClick", function() ns.RecipesView:Open() end)
     W.Tooltip(craft, "Who can craft it?", "Search the recipes guildmates share and see who can make it. Recipes are shared automatically when someone with the NGM Addon opens one of their profession windows. Also /ngm craft <name>.")
 
@@ -640,6 +647,7 @@ end
 function RV:BuildList(page, inset)
     local header = CreateFrame("Frame", nil, page)
     header:SetPoint("TOPLEFT", inset, "TOPLEFT", 4, -4)
+    self.headerInset = inset
     header:SetSize(self.LIST_WIDTH, 24)
     self.header = header
     self.headers = {}
@@ -750,6 +758,18 @@ local function BuildRow(row)
     content:SetAllPoints()
     content:EnableMouse(false)
     row.Content = content
+
+    -- 3.5: a tick box while Rank Tools is open (picks who it changes);
+    -- the row's contents and the column headers move over to make room
+    local pick = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+    pick:SetSize(18, 18)
+    pick:SetPoint("LEFT", 2, 0)
+    pick:SetScript("OnClick", function(b)
+        local e = row.entry
+        if e and ns.RankToolsView then ns.RankToolsView:SetPicked(e.full, b:GetChecked() and true or false) end
+    end)
+    pick:Hide()
+    row.Pick = pick
 
     row.cells = {}
     for _, c in ipairs(COLUMNS) do
@@ -902,6 +922,20 @@ local function MainLabel(e)
 end
 RV.MainLabel = MainLabel
 
+RV.PICK_W = 22 -- room for Rank Tools' tick box
+
+-- Rank Tools opened or closed: tick boxes on or off, headers over with them
+function RV:PickingChanged()
+    local picking = ns.RankToolsView and ns.RankToolsView:Picking()
+    if self.header and self.headerInset then
+        self.header:ClearAllPoints()
+        self.header:SetPoint("TOPLEFT", self.headerInset, "TOPLEFT", 4 + (picking and self.PICK_W or 0), -4)
+    end
+    if self.scrollBox and self.scrollBox.ForEachFrame then
+        self.scrollBox:ForEachFrame(function(row) if row.entry then RV:InitRow(row, row.entry) end end)
+    end
+end
+
 function RV:InitRow(row, e)
     if not row.built then
         BuildRow(row)
@@ -909,6 +943,22 @@ function RV:InitRow(row, e)
     end
     if row.layoutVersion ~= self.layoutVersion then LayoutRow(row) end
     row.entry = e
+
+    -- Rank Tools open: a tick box (only for those whose rank I may change)
+    local picking = ns.RankToolsView and ns.RankToolsView:Picking()
+    if row.picking ~= picking then
+        row.picking = picking
+        row.Content:ClearAllPoints()
+        row.Content:SetPoint("TOPLEFT", picking and RV.PICK_W or 0, 0)
+        row.Content:SetPoint("BOTTOMRIGHT", 0, 0)
+    end
+    row.Pick:SetShown(picking and true or false)
+    if picking then
+        local can = ns.RankTools:MyRank() < e.rankIndex
+        row.Pick:SetEnabled(can)
+        row.Pick:SetAlpha(can and 1 or 0.3)
+        row.Pick:SetChecked(can and ns.RankToolsView.selected[e.full] == true)
+    end
 
     row.Stripe:SetShown(e._stripe)
     row.Selected:SetShown(self.selected == e.full)
@@ -1142,6 +1192,8 @@ function RV:Refresh()
     if s.sortKey and not COL[s.sortKey] then s.sortKey = "rank" end -- from an older version
     local list = ns.Roster:Query(self.query, self:QueryOptions())
     ns.Roster:Sort(list, s.sortKey, s.sortAsc, true)
+    self.lastList = list -- (Rank Tools takes Find's list as it's shown)
+    if self.rankToolsBtn then self.rankToolsBtn:SetShown(ns.DB:HasPerm("ranktools")) end
     for i, e in ipairs(list) do e._stripe = (i % 2 == 0) end
 
     local provider = CreateDataProvider(list)

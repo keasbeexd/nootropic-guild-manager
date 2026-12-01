@@ -101,13 +101,22 @@ local function Card(parent)
     c.You:SetPoint("BOTTOMRIGHT", -10, 7)
     c.You:SetJustifyH("LEFT")
     -- whoever may announce champions: post this card's top 3 to guild chat
-    c.Post = W.Button(c, "Post", 42, 16, "alt")
+    -- a secure macro button: its click posts "/g" lines as the player
+    -- (the game blocks addon guild chat outside a click); macro set on refresh
+    c.Post = CreateFrame("Button", nil, c, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    c.Post:SetSize(42, 16)
+    c.Post:SetText("Post")
     c.Post:SetPoint("TOPRIGHT", -6, -7)
-    c.Post:SetScript("OnClick", function()
-        if not c.stat then return end
-        local ok, why = ns.HallOfFame:Post(c.stat.key, HV:Period())
-        if not ok and why then ns:Print(why) end
+    c.Post:RegisterForClicks("AnyUp", "AnyDown")
+    c.Post:SetAttribute("type", "macro")
+    c.Post:SetAttribute("macrotext", "")
+    c.Post:HookScript("PostClick", function(_, _, down)
+        if down or not c.stat then return end -- after the release: the macro has run
+        ns.HallOfFame:CardRan(c.stat.key, HV:Period())
+        HV:Refresh() -- the next part, or the wait
+        C_Timer.After(ns.HallOfFame.POST_GAP + 0.2, function() HV:Refresh() end) -- the wait is over
     end)
+    c.Post:SetMotionScriptsWhileDisabled(true) -- the tooltip says why it's waiting
     c.Post:SetScript("OnEnter", function(btn) HV:ShowPostTip(btn, c) end)
     c.Post:SetScript("OnLeave", function() GameTooltip:Hide() end)
     c.Post:Hide()
@@ -129,9 +138,20 @@ function HV:FillCard(c, stat, data)
     W.SetIcon(c.Icon, stat.icon)
     c.Title:SetText(ns.Theme.Upper(stat.label))
     local canPost = ns.HallOfFame:CanPost()
-    c.Post:SetShown(canPost)
-    c.Post:SetEnabled(#list > 0)
-    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", canPost and -54 or -8, -16)
+    local HF = ns.HallOfFame
+    if not InCombatLockdown() then
+        c.Post:SetShown(canPost)
+        local macro = canPost and #list > 0 and HF:CardMacro(stat.key, self:Period()) or ""
+        c.Post:SetAttribute("macrotext", macro)
+        c.Post:SetEnabled(macro ~= "")
+        -- a post under way: "Next 2/5", wider and lit, one line a click
+        local prog = HF:CardProgress(stat.key, self:Period())
+        c.Post:SetText(prog and ("Next %d/%d"):format(prog.next, prog.total) or "Post")
+        c.Post:SetWidth(prog and 74 or 42)
+        if prog then c.Post:LockHighlight() else c.Post:UnlockHighlight() end
+        c.posting = prog ~= nil
+    end
+    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", canPost and (c.posting and -86 or -54) or -8, -16)
     for i, r in ipairs(c.rows) do
         local p = list[i]
         if p then
@@ -235,10 +255,21 @@ function HV:ShowPostTip(btn, c)
     if not c.stat then return end
     local HF = ns.HallOfFame
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    local prog = HF:CardProgress(c.stat.key, self:Period())
+    if prog then
+        -- a post under way: what this click sends, and what's left
+        GameTooltip:AddLine(("Post line %d of %d"):format(prog.next, prog.total))
+        GameTooltip:AddLine("One line a click: the game lets addons post one chat line per click.", 1, 1, 1, true)
+        for k = prog.next, prog.total do
+            GameTooltip:AddLine((k == prog.next and "> " or "   ") .. prog.lines[k], k == prog.next and 1 or 0.6, k == prog.next and 0.82 or 0.6, k == prog.next and 0 or 0.6, true)
+        end
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:AddLine("Post to guild chat")
     local lines = HF:PostLines(c.stat.key, self:Period())
     if lines then
-        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", in one line:", 1, 1, 1)
+        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", in guild chat, one line a click (the button turns into Next):", 1, 1, 1, true)
         for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.25, 1, 0.25, true) end
     else
         GameTooltip:AddLine("Nobody is on this card yet.", 1, 1, 1, true)
@@ -272,12 +303,18 @@ function HV:Build(frame)
     self.periodButton = periodBtn
 
     -- officers: post last month's champions to guild chat (one click, never automatic)
-    local announce = W.Button(page, "Announce Champions", 150, 22)
+    -- a secure macro button, as each card's Post (macro set on refresh)
+    local announce = CreateFrame("Button", nil, page, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    announce:SetSize(150, 22)
+    announce:SetText("Announce Champions")
     announce:SetPoint("RIGHT", periodBtn, "LEFT", -8, 0)
     announce:SetMotionScriptsWhileDisabled(true)
-    announce:SetScript("OnClick", function()
-        local ok, why = ns.HallOfFame:Announce()
-        if not ok and why then ns:Print(why) end
+    announce:RegisterForClicks("AnyUp", "AnyDown")
+    announce:SetAttribute("type", "macro")
+    announce:SetAttribute("macrotext", "")
+    announce:HookScript("PostClick", function(_, _, down)
+        if down then return end
+        ns.HallOfFame:AnnounceRan()
         HV:Refresh()
     end)
     announce:SetScript("OnEnter", function(btn)
@@ -350,8 +387,15 @@ function HV:Refresh()
     local period = self:Period()
     self.periodButton:SetText(PeriodText(period))
     local HF = ns.HallOfFame
-    self.announceButton:SetShown(HF:CanAnnounce())
-    self.announceButton:SetEnabled(HF:AnnounceLines(HF.PrevMonth(HF.Month())) ~= nil)
+    if not InCombatLockdown() then
+        self.announceButton:SetShown(HF:CanAnnounce())
+        local macro = HF:AnnounceMacro()
+        self.announceButton:SetAttribute("macrotext", macro)
+        self.announceButton:SetEnabled(macro ~= "")
+        local prog = HF:PostProgress("announce")
+        self.announceButton:SetText(prog and ("Announce: Next %d/%d"):format(prog.next, prog.total) or "Announce Champions")
+        if prog then self.announceButton:LockHighlight() else self.announceButton:UnlockHighlight() end
+    end
     if data.peon then
         self.title:SetText("Hall of Fame  " .. GRAY .. "- from NGM Peon, for the whole guild|r")
     else

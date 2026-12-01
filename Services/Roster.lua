@@ -567,7 +567,19 @@ function R:NewestVersion()
     end
     for v in pairs(R.heard) do consider(v) end
     consider(g and g.peon and g.peon.release)
+    -- 3.5: the newest heard in earlier sessions (groups, the version channel),
+    -- so Get Connected knows at login, before the channel is joined
+    local st = ns.DB.Settings and ns.DB:Settings()
+    consider(st and st.heardVersion)
     return newest
+end
+
+-- A newer release heard (a group member, or two players in the version
+-- channel): for this session, and remembered for the next login.
+function R:Heard(v)
+    R.heard[v] = true
+    local st = ns.DB.Settings and ns.DB:Settings()
+    if st and (not st.heardVersion or ns.CompareVersions(v, st.heardVersion) > 0) then st.heardVersion = v end
 end
 
 -- Is this member's copy older than the newest one in the guild?
@@ -590,13 +602,20 @@ function R:CheckVersion(reminder)
     if ns.CompareVersions(newest, ns.version) <= 0 then return false end
     if self.toldNewer == newest and not reminder then return false end
     self.toldNewer = newest
-    ns:Print(("%sNGM %s is out|r (you have %s). Update it from CurseForge, Wago or GitHub: |cffffffffngmpeon.app|r"):format(ns.GOLD or "|cffffd100", newest, ns.version))
+    ns:Print(("%sNGM Addon %s is out|r (you have %s). Update it from CurseForge, Wago or WowUp: |cffffffffngmpeon.app|r"):format(ns.GOLD or "|cffffd100", newest, ns.version))
+    -- the minimap button's badge and Get Connected follow
+    if ns.Fire then ns:Fire("NEWER_VERSION", newest) end
     return true
 end
 
 -- At login (once the guild's saved data is in) and every hour.
 function R:StartVersionCheck()
     R:StartGroupVersion()
+    -- 3.5: and from anyone running the NGM Addon, over a quiet channel
+    if ns.VersionChannel and not self.channelStarted then
+        self.channelStarted = true
+        pcall(ns.VersionChannel.Init, ns.VersionChannel)
+    end
     if self.versionTicker or not C_Timer then return end
     C_Timer.After(15, function() R:CheckVersion() end)
     if C_Timer.NewTicker then
@@ -635,7 +654,7 @@ function R:HeardVersion(msg, channel, sender)
         -- they're behind: tell the group (once a minute at most)
         R:SayVersion()
     elseif not R.heard[v] then
-        R.heard[v] = true
+        R:Heard(v)
         R:CheckVersion()
     end
 end

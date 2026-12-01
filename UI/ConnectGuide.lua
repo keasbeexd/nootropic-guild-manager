@@ -80,7 +80,11 @@ end
 -- The steps, each { title, state = "done" | "todo" | "unknown", text, button = { label, fn } }
 function CG:Steps()
     local steps = {}
-    steps[#steps + 1] = { title = "NGM Addon", state = "done", text = "Installed." }
+    -- 3.5: up to date too (a newer one heard from guildmates, groups, the version channel or NGM Peon)
+    local newer = ns.Minimap and ns.Minimap.Newer and ns.Minimap:Newer()
+    steps[#steps + 1] = newer
+        and { title = "NGM Addon", state = "todo", text = ("Installed, but NGM Addon %s is out (you have %s). Update it from CurseForge, Wago or WowUp, then /reload."):format(newer, ns.version) }
+        or { title = "NGM Addon", state = "done", text = "Installed and up to date." }
     local linked = Linked()
     steps[#steps + 1] = { title = "Link with NGM Peon", state = linked and "done" or "todo",
         text = linked and "Your characters are linked: on Discord they count as you, and you can sign up for events here."

@@ -265,6 +265,8 @@ DB.PERMS = {
       hint = "The Ban List window. Everyone is still warned when they invite someone banned." },
     { group = "Members", key = "banreason", label = "See ban reasons",
       hint = "Why someone was banned, in the Ban List and the warnings." },
+    { group = "Members", key = "ranktools", label = "Use the rank tools",
+      hint = "Rank Tools: setting ranks for many at once, the auto-rank rules' suggestions, kicking and banning. Every change is still a click, and the game's own rank settings still decide whose rank you may change." },
     { group = "Officers", key = "officerlog", label = "Write in the Officer Log",
       hint = "Officer data: the game only gives it to ranks it marks Officer, so this can only be narrowed." },
     { group = "Officers", key = "audit", label = "See the Audit tab",

@@ -1,8 +1,8 @@
 ## Interface: 16001
-## Title: |cffffd100Nootropic|r Guild Manager
+## Title: |cffffd100Nootropic|r Guild Manager (NGM Addon)
 ## Notes: Guild roster for WoW: Forever with mains and alts, professions, specs, contact info, a guild census and play-time heatmap, a Hall of Fame, an officer log, a roster change log and recruiting tools. Synced between guildmates.
 ## Author: Nootropic
-## Version: 3.4.1
+## Version: 3.5.0
 ## X-Website: https://ngmpeon.app
 ## X-License: PolyForm Shield 1.0.0
 ## X-Curse-Project-ID: 1793021
@@ -24,6 +24,8 @@ Core\Sync.lua
 
 # Services
 Services\Roster.lua
+Services\VersionChannel.lua
+Services\RankTools.lua
 Services\BugReport.lua
 Services\GuildRules.lua
 Services\Bans.lua
@@ -61,6 +63,7 @@ UI\HallOfFameView.lua
 UI\RecruitView.lua
 UI\DNWView.lua
 UI\BanView.lua
+UI\RankToolsView.lua
 UI\RecipesView.lua
 UI\InvitePrompt.lua
 UI\DiscordCodeView.lua

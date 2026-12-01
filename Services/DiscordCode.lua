@@ -24,6 +24,9 @@
                                     server time, Monday first), as the Overview
         R<TAB>key<TAB>t<TAB>author<TAB>value   main/alt (M) and roles (RL)
         reset<TAB>daily<TAB>weekly  the game's next resets (3.1; 0 = unknown)
+        motd<TAB>t<TAB>text         the guild's message of the day as this game
+                                    last read it (3.5, for NGM Peon's {motd}
+                                    tag; the Guild Master's and officers' codes)
         H<TAB>starts<TAB>ends<TAB>title<TAB>description
                                     the game's holidays, next 30 days (3.1;
                                     Services/GameCalendar.lua); reset and H
@@ -136,6 +139,7 @@ function DC:MakeUpdate(region, guild, ranks, update)
     for _, r in ipairs(update.records) do
         lines[#lines + 1] = "R\t" .. r.key .. "\t" .. B36(r.t) .. "\t" .. r.a .. "\t" .. r.v
     end
+    if update.motd then lines[#lines + 1] = "motd\t" .. B36(update.motd.at) .. "\t" .. Flat(update.motd.text, 255) end
     local cal = update.calendar
     if cal then
         lines[#lines + 1] = "reset\t" .. B36(cal.daily or 0) .. "\t" .. B36(cal.weekly or 0)
@@ -146,6 +150,28 @@ function DC:MakeUpdate(region, guild, ranks, update)
     end
     local payload = table.concat(lines, "\n")
     return "NGM2." .. DC.Base64Url(payload) .. "." .. DC.Adler32(payload)
+end
+
+-- The guild's message of the day (3.5), for NGM Peon's {motd} tag: kept
+-- with the guild as { text, at } (at = when this game first saw it). The
+-- game lets addons read it only while it restricts nothing (combat,
+-- encounters, chat lockdown), like the Guild Info; the GUILD_MOTD event's
+-- text is secret during chat lockdown, so it's skipped then.
+function DC:ReadMotd(text)
+    local g = ns.DB:Guild()
+    if not g then return nil end
+    if text == nil then
+        if ns.GuildRules and ns.GuildRules.Restricted and ns.GuildRules.Restricted() then return g.motd end
+        local get = C_GuildInfo and C_GuildInfo.GetMOTD
+        if not get then return g.motd end
+        local ok, t = pcall(get)
+        if not ok then return g.motd end
+        text = t
+    end
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return g.motd end
+    text = Flat(text, 255)
+    if not g.motd or g.motd.text ~= text then g.motd = { text = text, at = ns.DB:Now() } end
+    return g.motd
 end
 
 -- The game's resets and holidays for NGM Peon (Discord Events), from a read
@@ -176,7 +202,9 @@ function DC:Changes(since)
         -- 3.1: events made in game and sign-ups too (not NGM Peon's own copies)
         -- 3.2: the Guild Master's rules (GS:perm_ / feat_ / lock_), so NGM Peon applies them too
         local rule = typ == "GS" and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_"))
-        if (typ == "M" or typ == "RL" or typ == "EG" or rule or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
+        -- 3.5: auto-rank rules and keep-as-is marks made in game (NGM Peon takes them from whoever may use the rank tools)
+        local ranks = (typ == "AR" or typ == "KP") and rec.a ~= (ns.Sync.PEON or "NGM Peon")
+        if (typ == "M" or typ == "RL" or typ == "EG" or rule or ranks or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
             and ns.Sync.ValidValue(typ, rec.v) then
             out[#out + 1] = { key = key, v = rec.v or "", t = rec.t, a = rec.a }
         end
@@ -286,7 +314,7 @@ function DC:ForMyGuild(mode)
     local bg, border, emblem
     if ns.Accent then bg, border, emblem = ns.Accent:Tabard() end
     local tabard = (bg and border) and { bg = bg, border = border, emblem = emblem } or nil
-    local code = self:MakeUpdate(region, guild, ranks, { since = since, upto = upto, hours = hours, records = records, tabard = tabard, calendar = self:Calendar(), version = ns.version, got = self:PeonGot() })
+    local code = self:MakeUpdate(region, guild, ranks, { since = since, upto = upto, hours = hours, records = records, tabard = tabard, calendar = self:Calendar(), motd = self:ReadMotd(), version = ns.version, got = self:PeonGot() })
     g.peon.made = upto
     if gm then g.peon.ranks = self.RankSignature(ranks) end
     return code, nil, since == 0, #records, since
@@ -393,6 +421,8 @@ function DC:ApplyPeon(code)
             or typ == "LK" or typ == "DX" or typ == "EL" or typ == "ES" or r.key == "GS:evranks" or r.key == "GS:gamechat"
             -- 3.4: when Hall of Fame months start, in the guild's time zone
             or r.key == "GS:months"
+            -- 3.5: auto-rank rules and settings, NGM Peon's rank notices, keep-as-is marks
+            or typ == "AR" or typ == "AN" or typ == "KP"
             -- 3.2: rules the Guild Master set on the dashboard (written as them)
             or (typ == "GS" and (r.key:find("^GS:perm_") or r.key:find("^GS:feat_") or r.key:find("^GS:lock_")) ~= nil)
         if not wanted then
@@ -556,7 +586,7 @@ function DC:ForDesktop()
     if peon.has then since = math.max(0, peon.has - self.ARRIVAL)
     elseif peon.made then since = math.max(0, peon.made - self.OVERLAP) end
     local records = self:Changes(since)
-    local hours, tabard, calendar
+    local hours, tabard, calendar, motd
     if officer then
         hours = self:Hours()
         if hours and since > 0 and peon.hoursHash and ns.Sync.Hash(self.HoursValue(hours)) == peon.hoursHash then hours = nil end
@@ -564,6 +594,7 @@ function DC:ForDesktop()
         if ns.Accent then bg, border, emblem = ns.Accent:Tabard() end
         tabard = (bg and border) and { bg = bg, border = border, emblem = emblem } or nil
         calendar = self:Calendar()
+        motd = self:ReadMotd()
     else
         -- the player's own characters: this one, its main and the main's alts
         local me = ns.PlayerFullName()
@@ -581,7 +612,7 @@ function DC:ForDesktop()
         end
         records = mine
     end
-    return self:MakeUpdate(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, version = ns.version })
+    return self:MakeUpdate(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, motd = motd, version = ns.version })
 end
 
 -- NGM Desktop's news: the app keeps NGM Peon's code (the same one the
@@ -752,4 +783,7 @@ function DC:Init()
     C_Timer.After(60, remind) -- after login, once the roster and ranks are in
     -- ranks renamed or their permissions changed during the session
     ns:RegisterEvent("GUILD_RANKS_UPDATE", function() ns.Debounce("peonranks", 5, remind) end)
+    -- the message of the day: read after login, and as it changes
+    C_Timer.After(20, function() pcall(DC.ReadMotd, DC) end)
+    ns:RegisterEvent("GUILD_MOTD", function(_, text) pcall(DC.ReadMotd, DC, text) end)
 end

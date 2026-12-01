@@ -32,13 +32,13 @@ assert(R:CheckVersion() == false and #printed == 0, "test builds are not release
 -- a real release: told once
 guild.members["Bob"] = { version = "3.0.2" }
 assert(R:CheckVersion() == true and #printed == 1)
-assert(printed[1]:find("NGM 3.0.2 is out") and printed[1]:find("you have 3.0.1") and printed[1]:find("ngmpeon.app"), printed[1])
+assert(printed[1]:find("NGM Addon 3.0.2 is out") and printed[1]:find("you have 3.0.1") and printed[1]:find("ngmpeon.app"), printed[1])
 assert(R:CheckVersion() == false and #printed == 1, "once per version, not every sync")
 -- the hourly reminder repeats it
 assert(R:CheckVersion(true) == true and #printed == 2)
 -- an even newer release: told again
 guild.members["Cy"] = { version = "3.1.0" }
-assert(R:CheckVersion() == true and printed[3]:find("NGM 3.1.0 is out"))
+assert(R:CheckVersion() == true and printed[3]:find("NGM Addon 3.1.0 is out"))
 -- started at login: a check shortly after, and an hourly ticker
 R:StartVersionCheck()
 assert(#timers == 1 and timers[1][1] == 15 and ticker and ticker[1] == 3600)
@@ -47,7 +47,7 @@ assert(#timers == 1, "started once")
 
 -- NGM Peon's word on the newest release (/ngm peon) counts too
 guild.peon = { release = "3.2.0" }
-assert(R:NewestVersion() == "3.2.0" and R:CheckVersion() == true and printed[#printed]:find("NGM 3.2.0 is out"))
+assert(R:NewestVersion() == "3.2.0" and R:CheckVersion() == true and printed[#printed]:find("NGM Addon 3.2.0 is out"))
 guild.peon = { release = "4.0.0-test1" }
 assert(R:NewestVersion() == "3.1.0", "a test build from anywhere doesn't count")
 guild.peon = nil
@@ -76,7 +76,7 @@ ns.version = "3.0.1"
 -- hearing a newer release from the group: told
 local n = #printed
 events.CHAT_MSG_ADDON(nil, "NGMVer", "V\t3.5.0", "PARTY", "Stranger")
-assert(R.heard["3.5.0"] and #printed == n + 1 and printed[#printed]:find("NGM 3.5.0 is out"))
+assert(R.heard["3.5.0"] and #printed == n + 1 and printed[#printed]:find("NGM Addon 3.5.0 is out"))
 -- odd, test-build, whispered and your own messages are ignored
 events.CHAT_MSG_ADDON(nil, "NGMVer", "V\t9.0.0-beta", "PARTY", "Stranger")
 events.CHAT_MSG_ADDON(nil, "NGMVer", "V\t9.0.0", "WHISPER", "Stranger")
@@ -90,4 +90,18 @@ assert(#sent == 2 and sent[2][2] == "V\t3.6.0" and sent[2][3] == "RAID")
 -- not in a group: nothing to say
 group = nil; now = now + 61
 assert(R:SayVersion() == false)
+
+-- 3.5: a newer release heard in a group or the version channel is remembered
+-- for the next login, so Get Connected knows before the channel is joined
+do
+  local st = {}
+  ns.DB.Settings = function() return st end
+  R:Heard("3.9.0")
+  assert(st.heardVersion == "3.9.0")
+  R:Heard("3.8.0")
+  assert(st.heardVersion == "3.9.0", "never goes back")
+  R.heard = {} -- a new session
+  assert(R:NewestVersion() == "3.9.0", "known at login")
+  ns.DB.Settings = nil
+end
 print("OK")

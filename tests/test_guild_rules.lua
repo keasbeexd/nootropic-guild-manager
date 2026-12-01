@@ -31,12 +31,23 @@ local GR = ns.GuildRules
 GR:Init()
 local function check(name, got, want) print(("%-62s %s"):format(name, got == want and "ok" or ("FAIL (got " .. tostring(got) .. ")"))) assert(got == want) end
 
--- no code in the Guild Info: the rules as they are
+-- no code in the Guild Info, every rule the default: nothing to check
+GR:Refresh()
+check("no code, no rules: not stale", GR:Stale(), false)
+check("no code, no rules: defaults", GR:Value("perm_links"), nil)
+-- rules set but no line (never pasted, or deleted): strict (3.5)
 store["GS:perm_links"] = { v = "1" }
 store["GS:feat_fame"] = { v = "0" }
 GR:Refresh()
-check("no code: rules as they are", GR:Value("perm_links"), "1")
-check("no code: not stale", GR:Stale(), false)
+check("rules set, no code: strict", GR:Stale(), true)
+check("...every row only the Guild Master", GR:Value("perm_links"), "-")
+check("...a feature turned off stays off", GR:Value("feat_fame"), "0")
+-- reset to the defaults (empty records): no line needed again
+store["GS:perm_links"], store["GS:feat_fame"] = { v = "" }, { v = "" }
+GR:Refresh()
+check("rules back to the defaults: no code needed", GR:Stale(), false)
+store["GS:perm_links"] = { v = "1" }
+store["GS:feat_fame"] = { v = "0" }
 
 -- the Guild Master: the line to paste (never written)
 gm = true
@@ -104,5 +115,12 @@ info = info:gsub("NGM:%w+", line)
 events.ADDON_RESTRICTION_STATE_CHANGED(nil, 1, 0)
 check("restrictions lifted: read again, matching", GR:Value("perm_links"), "1,4")
 check("...and no longer stale", GR:Stale(), false)
+-- someone deletes the line from the Guild Info: strict, not unchecked
+info = info:gsub("NGM:%w+", "")
+events.ADDON_RESTRICTION_STATE_CHANGED(nil, 1, 0)
+GR.effective = nil
+GR:Refresh()
+check("line deleted: strict", GR:Stale(), true)
+check("...every row only the Guild Master", GR:Value("perm_links"), "-")
 check("the NGM Addon never writes the Guild Info", writes, 0)
 print("OK")

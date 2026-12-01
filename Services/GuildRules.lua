@@ -16,7 +16,9 @@
                     when they match the code, else strict: every row only
                     the Guild Master (switches and locks as they last
                     matched) until they match; no code at all: as they are
-                    (a guild not using it, or a Guild Master before 3.2)
+                    only while every rule is the default (none set); once
+                    the Guild Master set any, a missing line is strict too
+                    (3.5: deleting the line can't undo the check)
       Stale()       our rules don't match the code (yet): the page says so,
                     and a sync check asks guildmates for them
       Line()        the line for the Guild Info, for the rules as they are
@@ -96,7 +98,8 @@ function GR:Refresh()
     local raw = RawRules()
     local code = self:Code()
     local mine = GR.Fingerprint(raw)
-    if ns.DB:IsGuildMaster() or not code then
+    if ns.DB:IsGuildMaster() or (not code and next(raw) == nil) then
+        -- the Guild Master's own copy, or every rule the default: nothing to check
         self.effective, self.stale = raw, false
     elseif mine == code then
         self.effective, self.stale = raw, false
