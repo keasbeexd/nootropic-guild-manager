@@ -1,24 +1,34 @@
 --[[
     Nootropic Guild Manager - Rank tools (3.5, docs/RANKS.md)
-    WoW: Forever forbids addons to change ranks or kick themselves:
-    C_GuildInfo.SetGuildRankOrder was refused as forbidden from a typed
-    command and from a timer alike (3.5.0-test4). Promote, demote and remove
-    are the game's secure slash commands (/gpromote, /gdemote, /gremove:
-    SlashCommandUtil.CheckAddSecureSlashCommand), which a secure button can
-    run as a macro when the player clicks it, as GRM's "macros" do. Each
-    /gpromote or /gdemote moves someone one rank.
 
-    Step 1, a probe for the test build: can one click run several lines?
-    /ngm ranktest <name> opens a small window with one button; its click
-    runs "/gdemote <name>" then "/gpromote <name>" (or the other way round
-    for someone on the lowest rank), so they end where they started, and the
-    window says how many of the two the game carried out.
+    WoW: Forever forbids addons to change ranks or kick themselves
+    (C_GuildInfo.SetGuildRankOrder was refused as forbidden in 3.5.0-test4).
+    Promote, demote and remove are the game's secure slash commands
+    (/gpromote, /gdemote, /gremove), which a secure button runs as a macro
+    when the player clicks it (UI/RankToolsView.lua), as GRM's "macros" do.
+    Each /gpromote or /gdemote moves someone one rank. One click runs at most
+    255 characters (3.5.0-test6), so a click sends PER_CLICK lines, fewer
+    when long names would pass that.
+
+    Auto-rank rules, shared with NGM Peon (the same records both ways):
+      AR:<id>       "m;<from>;<to>;<days>;<level>;<hours>;<link 0/1>": someone
+                    on <from> meeting the conditions goes to <to> (empty: no
+                    condition); "a;<hi>;<lo>;<to>": alts whose main is on a
+                    rank from <hi> to <lo> go to <to>; "" = deleted
+      AR:settings   "<promote 0/1>;<quiet days>"
+      AN:<member>   NGM Peon's notice: "r;<to>" (a rule it can judge and the
+                    game can't: Social Butterfly hours, linked), "a;<to>",
+                    "q;<days>" (quiet in game and on Discord)
+      KP:<member>   "1": keep as is, the rules skip them
+    Rules, settings and marks: whoever the "Use the rank tools" row allows.
 ]]
 local _, ns = ...
 local RT = {}
 ns.RankTools = RT
 
-RT.PROBE_WAIT = 6
+RT.PER_CLICK = 10   -- lines per click (the user's choice)
+RT.MAX_BYTES = 255  -- what one click runs (3.5.0-test6)
+RT.QUIET_MIN, RT.QUIET_MAX = 7, 365
 
 -- The game's own slash words (localized), with the English ones as a fallback.
 function RT.Slash(key, fallback)
@@ -41,16 +51,8 @@ function RT:Find(name)
     return first ~= "many" and first or nil
 end
 
--- Where a member is now (1 = Guild Master), from the game.
-function RT:RankOrder(guid)
-    local gi = rawget(_G, "C_GuildInfo")
-    if not (gi and gi.GetGuildRankOrder and guid) then return nil end
-    local ok, order = pcall(gi.GetGuildRankOrder, guid)
-    return ok and order or nil
-end
-
--- The macro lines that move `name` from rank order `from` to `to` (one
--- /gdemote per step down, one /gpromote per step up).
+-- The macro lines that move `name` from rank index `from` to `to` (0 = the
+-- Guild Master; one /gdemote per step down, one /gpromote per step up).
 function RT.Lines(name, from, to)
     local lines = {}
     local word = to > from and RT.Slash("GUILD_DEMOTE", "/gdemote") or RT.Slash("GUILD_PROMOTE", "/gpromote")
@@ -58,91 +60,258 @@ function RT.Lines(name, from, to)
     return lines
 end
 
-------------------------------------------------------------------------
--- The probe window (test build)
-------------------------------------------------------------------------
-function RT:BuildProbe()
-    if self.probe then return self.probe end
-    local f = CreateFrame("Frame", "NootropicGMRankTest", UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(380, 170)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
-    f:EnableMouse(true)
-    f:SetMovable(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:Hide()
-    tinsert(UISpecialFrames, f:GetName())
-    if ns.Widgets and ns.Widgets.SetTitle then ns.Widgets.SetTitle(f, "Rank tools test") end
-    f.Text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.Text:SetPoint("TOPLEFT", 16, -34)
-    f.Text:SetPoint("RIGHT", -16, 0)
-    f.Text:SetJustifyH("LEFT")
-    -- the game runs the macro only from this secure button, on a click
-    local b = CreateFrame("Button", "NootropicGMRankTestButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
-    b:SetSize(200, 26)
-    b:SetPoint("BOTTOM", 0, 16)
-    b:SetText("Run the test")
-    b:RegisterForClicks("AnyUp", "AnyDown")
-    b:SetAttribute("type", "macro")
-    b:HookScript("PostClick", function() RT:Watch() end)
-    f.Button = b
-    -- the game's own lines about rank changes, counted while a test runs
-    f:RegisterEvent("CHAT_MSG_SYSTEM")
-    f:SetScript("OnEvent", function(_, _, text)
-        if not RT.watching or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
-        if text:find(RT.watching, 1, true) then RT.seen = RT.seen + 1 end
-    end)
-    self.probe = f
-    return f
-end
+function RT.KickLine(name) return RT.Slash("GUILD_UNINVITE", "/gremove") .. " " .. name end
 
--- /ngm ranktest <name> [lines]: lines (even, 2 to 40) alternate away and
--- back, so they always end where they started; finds how many one click runs.
-function RT:Probe(arg)
-    if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat.") return end
-    local name, count = (arg or ""):match("^(.-)%s+(%d+)%s*$")
-    if not name then name, count = arg, 2 end
-    count = math.max(2, math.min(40, math.floor(tonumber(count) / 2) * 2))
-    local e = self:Find(name)
-    if not (e and e.guid) then ns:Print(("Rank test: no single guildmate called %q. Use both names, e.g. /ngm ranktest Brindle Oak."):format(name or "")) return end
-    local from = self:RankOrder(e.guid)
-    local mine = ns.Roster.byName[ns.PlayerFullName()]
-    local myOrder = mine and mine.guid and self:RankOrder(mine.guid)
-    if not (from and myOrder) then ns:Print("Rank test: the game didn't say the ranks.") return end
-    if from <= myOrder + 1 then ns:Print(("Rank test: %s isn't below your rank by enough to move them."):format(e.short)) return end
-    local ranks = GuildControlGetNumRanks and GuildControlGetNumRanks() or 10
-    local away = from < ranks and from + 1 or from - 1
-    local name2 = ns.ChatName and ns.ChatName(e.full) or e.short
-    local lines = {}
-    for _ = 1, count / 2 do
-        for _, l in ipairs(self.Lines(name2, from, away)) do lines[#lines + 1] = l end
-        for _, l in ipairs(self.Lines(name2, away, from)) do lines[#lines + 1] = l end
+-- The next click's lines from a queue (taken off it): up to PER_CLICK, and
+-- never past MAX_BYTES together.
+function RT.TakeBatch(queue)
+    local out, bytes = {}, 0
+    while queue[1] and #out < RT.PER_CLICK do
+        local add = #queue[1] + (#out > 0 and 1 or 0)
+        if #out > 0 and bytes + add > RT.MAX_BYTES then break end
+        out[#out + 1] = table.remove(queue, 1)
+        bytes = bytes + add
     end
-    local text = table.concat(lines, "\n")
-    local f = self:BuildProbe()
-    f.Button:SetAttribute("macrotext", text)
-    self.target, self.from, self.lines = e, from, lines
-    f.Text:SetText(("One click runs %d lines (%d characters), alternating:\n|cffffffff%s|r\n|cffffffff%s|r\n%s ends on the rank they're on now if the game runs them all (or an even number)."):format(#lines, #text, lines[1], lines[2], e.short))
-    f:Show()
+    return out
 end
 
--- After the click: what the game did.
-function RT:Watch()
-    local e = self.target
-    -- (PostClick comes for the press and the release: count from the first)
-    if not e or self.watching then return end
-    self.watching, self.seen = e.short, 0
-    C_Timer.After(self.PROBE_WAIT, function()
-        local seen, now = RT.seen, RT:RankOrder(e.guid)
-        RT.watching = nil
-        local want = #RT.lines
-        local verdict = (seen >= want and now == RT.from) and ("|cff40ff40All %d ran.|r"):format(want)
-            or seen == 0 and "|cffff2020Nothing ran.|r"
-            or ("|cffff8040%d of %d ran|r (the first %d characters, or the server stopped it)."):format(seen, want, #table.concat(RT.lines, "\n", 1, math.max(1, seen)))
-        if now ~= RT.from then verdict = verdict .. (" Put %s back on their rank by hand."):format(e.short) end
-        ns:Print(("Rank test: the game reported %d of %d rank changes for %s; now on rank %s (was %d). %s"):format(seen, want, e.short, tostring(now), RT.from, verdict))
-        if RT.probe then RT.probe:Hide() end
+------------------------------------------------------------------------
+-- Rules and settings
+------------------------------------------------------------------------
+local function Num(s, max)
+    if s == "" then return nil end
+    local n = tonumber(s)
+    if not n or n < 0 or n > max then return false end
+    return n
+end
+
+function RT.DecodeRule(id, v)
+    local f = ns.Split(v or "", ";")
+    if f[1] == "a" and #f == 4 then
+        local hi, lo, to = tonumber(f[2]), tonumber(f[3]), tonumber(f[4])
+        if not (hi and lo and to) or hi > lo or to == 0 then return nil end
+        return { id = id, kind = "alts", hi = hi, lo = lo, to = to }
+    end
+    if f[1] == "m" and #f == 7 then
+        local from, to = tonumber(f[2]), tonumber(f[3])
+        local days, level, hours = Num(f[4], 365), Num(f[5], 80), Num(f[6], 200)
+        if not (from and to) or to >= from or days == false or level == false or hours == false or (f[7] ~= "0" and f[7] ~= "1") then return nil end
+        return { id = id, kind = "members", from = from, to = to, days = days, level = level, hours = hours, link = f[7] == "1" }
+    end
+    return nil
+end
+
+function RT.EncodeRule(r)
+    if r.kind == "alts" then return ("a;%d;%d;%d"):format(r.hi, r.lo, r.to) end
+    local function o(n) return n and tostring(n) or "" end
+    return ("m;%d;%d;%s;%s;%s;%s"):format(r.from, r.to, o(r.days), o(r.level), o(r.hours), r.link and "1" or "0")
+end
+
+-- Every record of a type: the guild's, or NGM Peon's copy this character
+-- keeps (S:Plan picks the newest), { key = rec }.
+local function All(prefix)
+    local out = {}
+    for _, src in ipairs({ ns.Sync:Store("guild") or {}, ns.Sync.PeonOwn and ns.Sync:PeonOwn() or {} }) do
+        for key in pairs(src) do
+            if key:sub(1, #prefix) == prefix and not out[key] then out[key] = ns.Sync:Plan(key) end
+        end
+    end
+    return out
+end
+
+function RT:Rules()
+    local list = {}
+    for key, rec in pairs(All("AR:")) do
+        local id = key:sub(4)
+        if id ~= "settings" and rec and (rec.v or "") ~= "" then
+            local r = self.DecodeRule(id, rec.v)
+            if r then list[#list + 1] = r end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.kind ~= b.kind then return a.kind == "members" end
+        if a.kind == "members" and a.from ~= b.from then return a.from > b.from end
+        if a.kind == "alts" and a.hi ~= b.hi then return a.hi < b.hi end
+        return a.id < b.id
     end)
+    return list
+end
+
+function RT:Settings()
+    local rec = ns.Sync:Plan("AR:settings")
+    local on, days = (rec and rec.v or ""):match("^([01]);(%d*)$")
+    days = tonumber(days)
+    if days and (days < self.QUIET_MIN or days > self.QUIET_MAX) then days = nil end
+    return { enabled = on == "1", quietDays = days }
+end
+
+function RT:MayUse() return ns.DB:HasPerm("ranktools") end
+
+function RT:SaveSettings(enabled, quietDays)
+    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    if quietDays and (quietDays < self.QUIET_MIN or quietDays > self.QUIET_MAX) then return nil, "Quiet days: 7 to 365, or empty for off." end
+    return ns.Sync:Set("AR:settings", (enabled and "1" or "0") .. ";" .. (quietDays and tostring(quietDays) or ""))
+end
+
+-- A new rule (a members rule replaces any for the same starting rank, as on NGM Peon).
+function RT:AddRule(r)
+    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    local v = self.EncodeRule(r)
+    if not self.DecodeRule("x", v) then return nil, "That rule doesn't work." end
+    local id
+    if r.kind ~= "alts" then
+        for _, x in ipairs(self:Rules()) do if x.kind == "members" and x.from == r.from then id = x.id end end
+    end
+    id = id or (ns.Sync.Base36(ns.DB:Now()) .. ns.Sync.Base36(math.random(0, 1295))):sub(1, 12)
+    if id == "settings" then id = id .. "1" end
+    return ns.Sync:Set("AR:" .. id, v)
+end
+
+function RT:DeleteRule(id)
+    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    return ns.Sync:Set("AR:" .. id, "")
+end
+
+function RT:Kept(full)
+    local rec = ns.Sync:Plan("KP:" .. (full or ""))
+    return rec ~= nil and rec.v == "1"
+end
+
+function RT:SetKept(full, on)
+    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions)." end
+    return ns.Sync:Set("KP:" .. full, on and "1" or "")
+end
+
+------------------------------------------------------------------------
+-- Who the rules move, and who's gone quiet
+------------------------------------------------------------------------
+function RT:MyRank()
+    local me = ns.Roster.byName[ns.PlayerFullName()]
+    return me and me.rankIndex or 99
+end
+
+-- May I move this member to rank `to`? (both below my own rank)
+function RT:CanMove(e, to)
+    local mine = self:MyRank()
+    return e ~= nil and e.rankIndex > mine and to > mine and to ~= e.rankIndex
+end
+
+local function JoinedDays(full, now)
+    local rec = ns.Sync:Get("JN:" .. full)
+    local t = rec and tonumber((rec.v or ""):match("^(%d+)"))
+    return t and math.floor((now - t) / 86400) or nil
+end
+
+local function PeonNotice(full)
+    local rec = ns.Sync:Plan("AN:" .. full)
+    local v = rec and rec.v or ""
+    local kind, n = v:match("^([raq]);(%d+)$")
+    return kind, tonumber(n)
+end
+
+-- { suggestions = { { e, to, why } }, notices = { { e, days } } }: what the
+-- rules say now, from the game's own knowledge, plus NGM Peon's notices for
+-- what only it knows. Never the Guild Master; never anyone kept as is.
+function RT:Evaluate(now)
+    now = now or ns.DB:Now()
+    local settings, rules = self:Settings(), self:Rules()
+    local ranks = ns.DB.GuildRanks and ns.DB:GuildRanks() or {}
+    local lowest = 0
+    for _, r in ipairs(ranks) do if r.index > lowest then lowest = r.index end end
+    local peonGuild = ns.Sync.PeonGuild and ns.Sync:PeonGuild()
+    local out = { suggestions = {}, notices = {} }
+    local seen = {}
+    local function suggest(e, to, why)
+        if seen[e.full] or to == e.rankIndex or to == 0 then return end
+        seen[e.full] = true
+        out.suggestions[#out.suggestions + 1] = { e = e, to = to, why = why }
+    end
+    for _, e in ipairs(ns.Roster.members or {}) do
+        if e.rankIndex ~= 0 and not self:Kept(e.full) then
+            if settings.enabled then
+                for _, r in ipairs(rules) do
+                    if r.kind == "members" and r.from == e.rankIndex then
+                        if r.hours or r.link then
+                            -- only NGM Peon can judge these
+                            local kind, to = PeonNotice(e.full)
+                            if kind == "r" and to == r.to then suggest(e, r.to, "auto-rank rule (NGM Peon)") end
+                        else
+                            local days = r.days and JoinedDays(e.full, now)
+                            local ok = (not r.days or (days and days >= r.days)) and (not r.level or e.level >= r.level)
+                            if ok then suggest(e, r.to, "auto-rank rule") end
+                        end
+                    end
+                end
+                local root = ns.DB:RootOf(e.full)
+                local main = root ~= e.full and ns.Roster.byName[root]
+                if main then
+                    for _, r in ipairs(rules) do
+                        if r.kind == "alts" and main.rankIndex >= r.hi and main.rankIndex <= r.lo then
+                            suggest(e, r.to, ("alt of %s"):format(main.short))
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- quiet: NGM Peon's (game and Discord) in a guild using it; else the game's last online
+    if peonGuild then
+        for _, e in ipairs(ns.Roster.members or {}) do
+            local kind, days = PeonNotice(e.full)
+            if kind == "q" then out.notices[#out.notices + 1] = { e = e, days = days } end
+        end
+    elseif settings.quietDays then
+        local people = {}
+        for _, e in ipairs(ns.Roster.members or {}) do
+            local root = ns.DB:RootOf(e.full)
+            local p = people[root] or { best = e, hours = e.online and 0 or (e.lastOnline or 0) }
+            if e.rankIndex < p.best.rankIndex then p.best = e end
+            local h = e.online and 0 or (e.lastOnline or 0)
+            if h < p.hours then p.hours = h end
+            people[root] = p
+        end
+        for _, p in pairs(people) do
+            local days = math.floor(p.hours / 24)
+            if days >= settings.quietDays and p.best.rankIndex ~= 0 and p.best.rankIndex < lowest then
+                out.notices[#out.notices + 1] = { e = p.best, days = days }
+            end
+        end
+    end
+    table.sort(out.suggestions, function(a, b) return a.e.short < b.e.short end)
+    table.sort(out.notices, function(a, b) if a.days ~= b.days then return a.days > b.days end return a.e.short < b.e.short end)
+    return out
+end
+
+-- The notice line, as NGM Peon words it in the officer channel.
+function RT.NoticeLine(n)
+    return ("▼ %s (%s) hasn't been active in game or on Discord for %d days."):format(n.e.short, n.e.rank or "?", n.days)
+end
+
+------------------------------------------------------------------------
+-- Turning changes into macro lines
+------------------------------------------------------------------------
+-- changes: { { e =, to = } } -> the lines, skipping what I may not do.
+function RT:LinesFor(changes)
+    local lines, skipped = {}, 0
+    for _, c in ipairs(changes) do
+        if self:CanMove(c.e, c.to) then
+            for _, l in ipairs(self.Lines(ns.ChatName and ns.ChatName(c.e.full) or c.e.short, c.e.rankIndex, c.to)) do lines[#lines + 1] = l end
+        else
+            skipped = skipped + 1
+        end
+    end
+    return lines, skipped
+end
+
+-- Kicks: those below my rank, when the game lets my rank remove members.
+function RT:KickLines(members)
+    local lines, skipped = {}, 0
+    local can = not CanGuildRemove or CanGuildRemove()
+    local mine = self:MyRank()
+    for _, e in ipairs(members) do
+        if can and e.rankIndex > mine then lines[#lines + 1] = self.KickLine(ns.ChatName and ns.ChatName(e.full) or e.short)
+        else skipped = skipped + 1 end
+    end
+    return lines, skipped
 end
