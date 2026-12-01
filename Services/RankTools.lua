@@ -18,16 +18,19 @@ RT.PROBE_WAIT = 2
 
 local function GI() return rawget(_G, "C_GuildInfo") end
 
--- The guildmate for a typed name ("Brindle", "brindle oak"), or nil.
+-- The guildmate for a typed name, or nil. WoW: Forever names have two
+-- parts: "Brindle Oak" (any case, extra spaces ignored) always works; the
+-- first part alone ("Brindle") only when one guildmate has it.
 function RT:Find(name)
-    name = (name or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    name = (name or ""):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     if name == "" then return nil end
-    local hit
+    local first
     for _, e in ipairs(ns.Roster.members or {}) do
-        if (e.full or ""):lower() == name then return e end
-        if (e.short or ""):lower() == name then hit = hit and "many" or e end
+        local short = (e.short or ""):lower()
+        if short == name or (e.full or ""):lower() == name then return e end
+        if short:match("^(%S+)") == name then first = first and "many" or e end
     end
-    return hit ~= "many" and hit or nil
+    return first ~= "many" and first or nil
 end
 
 -- Where a member is now (1 = Guild Master), from the game.
@@ -54,7 +57,7 @@ end
 function RT:Probe(name)
     if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat.") return end
     local e = self:Find(name)
-    if not (e and e.guid) then ns:Print(("Rank test: no single guildmate called %q."):format(name or "")) return end
+    if not (e and e.guid) then ns:Print(("Rank test: no single guildmate called %q. Use both names, e.g. /ngm ranktest Brindle Oak."):format(name or "")) return end
     local from = self:RankOrder(e.guid)
     local mine = ns.Roster.byName[ns.PlayerFullName()]
     local myOrder = mine and mine.guid and self:RankOrder(mine.guid)
