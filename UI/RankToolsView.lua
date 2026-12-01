@@ -30,6 +30,7 @@ RV.running = false
 RV.form = {}      -- the rule forms' picks
 RV.pending = {}   -- [full] = { to =, at = }: just changed, until the roster shows it
 RV.PENDING_WAIT = 60
+RV.CLICK_GAP = 1.5 -- seconds before Apply takes another click: each step lands first
 
 local RT = function() return ns.RankTools end
 
@@ -420,7 +421,7 @@ function RV:ShowSuggestions()
         if p and (sg.e.rankIndex == p.to or now - p.at > self.PENDING_WAIT) then self.pending[full], p = nil, nil end
         if p then on = false end
         if on then changes[#changes + 1] = sg end
-        self:Row(("%s: %s -> %s  %s(%s)|r%s"):format(sg.e.short, sg.e.rank, RankName(sg.to), GRAY, sg.why, can and "" or (GRAY .. ", above what you may change|r")), {
+        self:Row(("%s: %s to %s  %s(%s)|r%s"):format(sg.e.short, sg.e.rank, RankName(sg.to), GRAY, sg.why, can and "" or (GRAY .. ", above what you may change|r")), {
             tick = on, enabled = can, onTick = function(v) RV.ticked[full] = v; RV:Refresh() end,
             menu = function() return { { text = sg.e.short, isTitle = true }, { text = "Keep as is (the rules skip them)", func = function() rt:SetKept(full, true) end } } end })
     end
@@ -519,14 +520,14 @@ function RV:ShowRules()
     for _, r in ipairs(rules) do
         local text
         if r.kind == "alts" then
-            text = ("Alts of mains on %s -> %s"):format(r.hi == r.lo and RankName(r.lo) or (RankName(r.lo) .. " up to " .. RankName(r.hi)), RankName(r.to))
+            text = ("Alts of mains on %s go on %s"):format(r.hi == r.lo and RankName(r.lo) or (RankName(r.lo) .. " up to " .. RankName(r.hi)), RankName(r.to))
         else
             local parts = {}
             if r.days then parts[#parts + 1] = r.days .. "+ days" end
             if r.level then parts[#parts + 1] = "level " .. r.level .. "+" end
             if r.hours then parts[#parts + 1] = r.hours .. "+ Social Butterfly hours" end
             if r.link then parts[#parts + 1] = "linked" end
-            text = ("%s -> %s  %s%s|r"):format(RankName(r.from), RankName(r.to), GRAY, #parts > 0 and table.concat(parts, ", ") or "no conditions")
+            text = ("%s up to %s  %s%s|r"):format(RankName(r.from), RankName(r.to), GRAY, #parts > 0 and table.concat(parts, ", ") or "no conditions")
         end
         self:Row(text, { button = may and { text = "Delete", func = function() rt:DeleteRule(r.id) end } or nil })
     end
@@ -548,6 +549,9 @@ function RV:Ran()
     local ran = RT().TakeBatch(self.queue)
     if #ran == 0 then return end
     ns:Print(("Rank Tools: sent %s."):format(table.concat(ran, ", ")))
+    -- a moment before the next click, so these land before the next step
+    self.waitUntil = (GetTime and GetTime() or 0) + self.CLICK_GAP
+    if C_Timer then C_Timer.After(self.CLICK_GAP + 0.05, function() RV:RefreshApply() end) end
     -- the first click of a run: hold those members back until the roster shows them
     if not self.running then
         local now = GetTime and GetTime() or 0
@@ -579,9 +583,10 @@ end
 function RV:RefreshApply()
     local left = #self.queue
     local clicks = self:Clicks()
-    if self.apply then
-        self.apply:SetText(left > 0 and ("Apply %d change%s (%d click%s)"):format(left, left == 1 and "" or "s", clicks, clicks == 1 and "" or "s") or "Apply")
-        self.apply:SetEnabled(left > 0)
+    local waiting = self.waitUntil and (GetTime and GetTime() or 0) < self.waitUntil
+    if self.apply and not (InCombatLockdown and InCombatLockdown()) then
+        self.apply:SetText(waiting and "Wait..." or left > 0 and ("Apply %d change%s (%d click%s)"):format(left, left == 1 and "" or "s", clicks, clicks == 1 and "" or "s") or "Apply")
+        self.apply:SetEnabled(left > 0 and not waiting)
         self:SyncMacro()
     end
     self.status:SetText(self.running and ("%sStill to send: %d (keep clicking Apply).|r"):format(GOLD, left)

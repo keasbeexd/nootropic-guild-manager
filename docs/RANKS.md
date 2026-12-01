@@ -27,8 +27,11 @@ rank, kicks or bans on its own.
   of macro text (test6: 12 of 14 lines ran, 245 characters; the 13th would
   pass 255). The server took 12 rank changes from one click without
   refusing any. So Apply sends **10 lines per click** (one rank step each),
-  fewer when long names would pass 255 bytes, and says how many are left
-  ("Apply: 18 left").
+  fewer when long names would pass 255 bytes, and says how many are left.
+- **One step per member per click** (test10): several `/gpromote` for the
+  same person in one click lost a step (Trial, Member, Member: two landed on
+  the same old rank). A click carries at most one line per member, and Apply
+  waits 1.5 seconds between clicks so each step lands first.
 
 ## Who
 

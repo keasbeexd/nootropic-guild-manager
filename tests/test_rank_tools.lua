@@ -80,7 +80,7 @@ assert(by["Olly Alt"] and by["Olly Alt"].to == 2, "officer's alt")
 assert(not by["Gm Boss"] and not by["Vic Raider"], "mains stay")
 -- quiet without NGM Peon: the game's last online
 assert(#ev.notices == 1 and ev.notices[1].e.full == "Quiet Guy" and ev.notices[1].days == 40)
-assert(RT.NoticeLine(ev.notices[1]) == "▼ Quiet Guy (R5) hasn't been active in game or on Discord for 40 days.")
+assert(RT.NoticeLine(ev.notices[1]) == "Quiet Guy (R5) hasn't been active in game or on Discord for 40 days.")
 -- keep as is: skipped
 assert(RT:SetKept("Pip Alt", true))
 by = {}
@@ -108,6 +108,12 @@ local q = {}
 for i = 1, 23 do q[i] = "/gpromote Somebody Name" .. i end
 local b1 = RT.TakeBatch(q)
 assert(#b1 == 10 and #q == 13, "10 a click")
+-- one line per member a click (several promotes for one person at once lose steps)
+local same = { "/gpromote Marc Druid", "/gpromote Marc Druid", "/gpromote Brindle Oak", "/gpromote Marc Druid" }
+local c1 = RT.TakeBatch(same)
+assert(#c1 == 2 and c1[1] == "/gpromote Marc Druid" and c1[2] == "/gpromote Brindle Oak", table.concat(c1, "|"))
+assert(#same == 2 and same[1] == "/gpromote Marc Druid", "the rest wait for the next clicks")
+assert(#RT.TakeBatch(same) == 1 and #RT.TakeBatch(same) == 1 and #same == 0)
 local long = {}
 for i = 1, 10 do long[i] = "/gpromote " .. string.rep("x", 40) .. i end
 local b2 = RT.TakeBatch(long)

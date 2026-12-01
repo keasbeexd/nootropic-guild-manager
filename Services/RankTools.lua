@@ -62,24 +62,35 @@ end
 
 function RT.KickLine(name) return RT.Slash("GUILD_UNINVITE", "/gremove") .. " " .. name end
 
+-- Who a line is about ("/gpromote Brindle Oak" -> "Brindle Oak")
+local function Whom(line) return line:match("^%S+%s+(.+)$") or line end
+
 -- The next click's lines (a look, the queue is left as it is): up to
--- PER_CLICK, and never past MAX_BYTES together.
+-- PER_CLICK, never past MAX_BYTES together, and at most ONE line per
+-- member: several /gpromote for one person in one click reach the server
+-- together and two of them land on the same old rank, so a step is lost
+-- (3.5.0-test10: Trial, Member, Member). Their next step goes next click.
+-- Returns the lines and their places in the queue.
 function RT.PeekBatch(queue)
-    local out, bytes = {}, 0
+    local out, at, bytes, who = {}, {}, 0, {}
     for i = 1, #queue do
         if #out >= RT.PER_CLICK then break end
-        local add = #queue[i] + (#out > 0 and 1 or 0)
-        if #out > 0 and bytes + add > RT.MAX_BYTES then break end
-        out[#out + 1] = queue[i]
-        bytes = bytes + add
+        local name = Whom(queue[i])
+        if not who[name] then
+            local add = #queue[i] + (#out > 0 and 1 or 0)
+            if #out > 0 and bytes + add > RT.MAX_BYTES then break end
+            who[name] = true
+            out[#out + 1], at[#at + 1] = queue[i], i
+            bytes = bytes + add
+        end
     end
-    return out
+    return out, at
 end
 
 -- The same lines, taken off the queue (after the click that ran them).
 function RT.TakeBatch(queue)
-    local out = RT.PeekBatch(queue)
-    for _ = 1, #out do table.remove(queue, 1) end
+    local out, at = RT.PeekBatch(queue)
+    for k = #at, 1, -1 do table.remove(queue, at[k]) end
     return out
 end
 
@@ -302,9 +313,10 @@ function RT:Evaluate(now)
     return out
 end
 
--- The notice line, as NGM Peon words it in the officer channel.
+-- The notice line, as NGM Peon words it in the officer channel (without its
+-- ▼: the game's fonts have no such character, it shows as a box).
 function RT.NoticeLine(n)
-    return ("▼ %s (%s) hasn't been active in game or on Discord for %d days."):format(n.e.short, n.e.rank or "?", n.days)
+    return ("%s (%s) hasn't been active in game or on Discord for %d days."):format(n.e.short, n.e.rank or "?", n.days)
 end
 
 ------------------------------------------------------------------------
