@@ -95,4 +95,14 @@ assert(#sent == 3, "one answer for many")
 -- our own echo is ignored
 hear("Me Self", "3.4.0")
 assert(not VC.answerAt)
+-- test builds never announce themselves, and a test version heard is ignored
+ns.version = "3.5.0-test12"
+VC.saidAt = nil
+now = now + 1000
+local before = #sent
+assert(VC:Say() == false and #sent == before, "a test build says nothing")
+ns.version = "3.5.0"
+local checks = checked
+hear("Tester One", "3.9.0-test1"); hear("Tester Two", "3.9.0-test1")
+assert(checked == checks and not ns.Roster.heard["3.9.0-test1"], "test versions heard: ignored")
 print("OK")
