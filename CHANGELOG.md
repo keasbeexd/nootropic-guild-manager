@@ -4,17 +4,17 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## 3.5.0
 
-- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), then the button turns into **Next 2/5**: each click posts the next line (its top 3, then where it's from), always in order. The game lets addons post one chat line per click. Announce Champions works the same way.
-- **The Guild Info code can't be switched off by deleting it.** Once the Guild Master has set any permission, switch or lock, a missing line counts like a wrong one: everyone's permissions are Guild Master only until it's back. With every rule at its default, no line is needed.
-- **Nootropic Guild Manager (NGM Addon)** in the game's addon list, as on the addon sites.
 - **Rank Tools** (Find's Rank Tools button, `/ngm ranktools`), for ranks the Guild Master allows (Permissions: Use the rank tools; Guild Master only by default):
   - **Auto-rank rules, shared with NGM Peon:** "Rank A to Rank B" after days in the guild or a level (with NGM Peon also Social Butterfly hours or being linked), and **alts rules**: "Alts of mains on Raider to Veteran go on Alt". Change them in game or on the dashboard; both follow.
   - **Suggestions** from the rules, ticked; right-click someone to **keep them as they are**. **Quiet** members are listed (no rank suggested), as NGM Peon's officer channel says them.
   - **Selected members:** while Rank Tools is open, Find's rows have tick boxes (or tick everyone Find shows); then set any rank below yours, kick, or ban (with all their characters).
-  - **Apply** runs up to 10 changes a click through the game's own /gpromote, /gdemote and /gremove (the game doesn't let addons change ranks any other way) and says how many clicks are left.
+  - **Apply** runs up to 10 changes a click through the game's own /gpromote, /gdemote and /gremove (the game doesn't let addons change ranks any other way) one step per member per click, and says how many clicks are left.
+- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), then the button turns into **Next 2/5**: each click posts the next line (its top 3, then where it's from), always in order. The game lets addons post one chat line per click. Announce Champions works the same way.
 - **Hear about new releases from anyone.** Copies of the NGM Addon tell each other their version over a quiet chat channel (never shown in your chat windows), not only within the guild and your group. Behind? One chat line, a "!" on the minimap button, and an update step in Get Connected.
+- **The Guild Info code can't be switched off by deleting it.** Once the Guild Master has set any permission, switch or lock, a missing line counts like a wrong one: everyone's permissions are Guild Master only until it's back. With every rule at its default, no line is needed.
 - **The message of the day for NGM Peon.** The Guild Master's and officers' updates carry the guild's message of the day, so NGM Peon posts can show it with {motd} and follow it when it changes.
 - **What the weekly reset brings.** Upcoming Events says it: weekly quests are available again, and raid lockouts are cleared.
+- **Nootropic Guild Manager (NGM Addon)** in the game's addon list, as on the addon sites.
 
 ## 3.4.1
 
