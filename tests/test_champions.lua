@@ -195,23 +195,38 @@ assert(post[#post]:find("NGM Addon", 1, true) and post[#post]:find("CurseForge o
 for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
 assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
 assert(HF:PostLines("nope", "all", month) == nil)
--- (3.5) a secure macro button posts the card's first line (the game blocks
--- addon guild chat outside a click); the rest follow a second apart
+-- (3.5) the click posts the card's first line through a secure macro
+-- button; each next line goes out when our previous one shows in guild chat
 HF.lastPost = nil -- (the announcement above started the 30 s gap too)
 local m1 = HF:CardMacro("kills", "all")
 assert(m1 == "/g HALL OF FAME: Kills (all time)", m1)
-local timers2, sent2 = {}, {}
-local realAfter = C_Timer.After
-C_Timer.After = function(t, fn) timers2[#timers2 + 1] = { t = t, fn = fn } end
+local sent2 = {}
 SendChatMessage = function(msg, chan) sent2[#sent2 + 1] = msg end
 HF:CardRan("kills", "all")
-assert(#timers2 == #post - 1 and timers2[1].t == 1 and timers2[2].t == 2, "a second apart")
-for _, x in ipairs(timers2) do x.fn() end
-assert(#sent2 == #post - 1 and sent2[1]:find("^1%. ") and sent2[#sent2]:find("NGM Addon", 1, true), "in order")
-C_Timer.After = realAfter
+assert(#sent2 == 0, "nothing more until the first line shows")
+HF:ChainNext("someone else", "Probably Shawn")
+HF:ChainNext(post[1], "Probably Shawn")
+assert(#sent2 == 0, "only our own line moves it on")
+for k = 1, #post - 1 do
+  HF:ChainNext(post[k], ns.PlayerFullName())
+  assert(sent2[k] == post[k + 1], "in order: " .. tostring(sent2[k]))
+end
+assert(#sent2 == #post - 1 and HF.chain == nil, "all sent, done")
 assert(HF:CardMacro("deaths", "all") == "", "30 s between posts")
 GetTime = function() return 100 end
 assert(HF:CardMacro("deaths", "all") ~= "")
+-- the game holds a line back: the button carries on, a click per line
+sent2 = {}
+HF:CardRan("deaths", "all")
+local dl = HF:PostLines("deaths", "all", month)
+HF:ChainNext(dl[1], ns.PlayerFullName())
+assert(sent2[1] == dl[2])
+HF:ChainHeld() -- (blocked, or it never showed)
+assert(HF:CardPostingLeft("deaths", "all") == #dl - 1, tostring(HF:CardPostingLeft("deaths", "all")))
+assert(HF:CardMacro("deaths", "all") == "/g " .. dl[2], "the held line goes again, by click")
+HF:CardRan("deaths", "all")
+assert(HF:CardMacro("deaths", "all") == "/g " .. dl[3])
+HF.chain = nil
 GetTime = function() return 1 end
 -- one line never passes 255 with the /g in front
 assert(#HF.Chunks({ string.rep("x", 300) })[1] <= 255, "a very long line is cut to fit")

@@ -1052,41 +1052,20 @@ function HF:CanAnnounce()
     return ns.IsOfficer() and ns.Sync:CanWrite("HA:" .. HF.PrevMonth(HF.Month()))
 end
 
--- Sends the lines to guild chat (call from a click). true, or false and why.
--- Announce Champions: the button's macro now ("" when there's nothing to
--- post), and what to do after its click ran (the champions are marked
--- announced when a post starts).
-function HF:AnnounceMacro()
-    if not self:CanAnnounce() then return "" end
-    local won = HF.PrevMonth(HF.Month())
-    return self:PostMacro("announce", function() return self:AnnounceLines(won) end)
-end
-
-function HF:AnnounceRan()
-    local won = HF.PrevMonth(HF.Month())
-    if not self:AnnounceLines(won) then return end
-    if self:PostRan("announce", function() return self:AnnounceLines(won) end) then
-        ns.Sync:Set("HA:" .. won, tostring(ns.DB:Now()))
-    end
-end
-
 ------------------------------------------------------------------------
--- Posting one card in guild chat (whoever may announce champions, by
--- click, never automatic): a heading, its top 3 a line each, and where it
--- comes from, so guildmates without the NGM Addon see it. Sent by a secure
--- macro button (HF:PostMacro below): the game blocks addon guild chat
--- outside a click.
-------------------------------------------------------------------------
-HF.POST_TOP = 3
-HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
-
-
 -- Posting lines to guild chat (3.5). On WoW: Forever an addon may post
--- guild chat only during a click (3.5.0-test11: lines sent from a timer
--- were blocked). A secure macro button gets past that, as other addons do:
--- its click runs a "/g <line>" as if the player typed it.
-HF.MACRO_MAX = 255
-HF.POST_ABANDON = 120
+-- guild chat only during a click (timer-sent lines were blocked in
+-- 3.5.0-test11 and test13), and one click's lines arrive out of order
+-- (test12). What works (the way SubMessaging, made for WoW: Forever,
+-- describes it; ideas only): the click posts the first line through a
+-- secure macro button ("/g <line>", as if the player typed it), and each
+-- further line goes out when the game shows our previous one in guild chat
+-- (from that chat event, not a timer), so they can't overtake each other.
+-- If the game holds one back anyway, the button carries on, a click per
+-- line ("Next").
+------------------------------------------------------------------------
+HF.MACRO_MAX = 255  -- what one click runs
+HF.CHAIN_WAIT = 8   -- seconds to wait for our line to show before going on by click
 
 local function GuildWord()
     local s = rawget(_G, "SLASH_GUILD1")
@@ -1110,34 +1089,74 @@ function HF.Chunks(lines)
     return chunks
 end
 
--- (3.5.0-test12: even one click's "/g" lines arrive out of order, so lines
--- must go out at least a moment apart.) The click posts the first line
--- through the secure button; the rest follow from a timer, POST_STEP
--- apart. 3.5.0-test11 saw timer-sent guild chat blocked while the Guild &
--- Communities window was open; test13 checks it with that window closed.
-HF.POST_STEP = 1
+local function Line(text) return HF.Chunks({ text })[1] or "" end
 
--- The macro the button should hold now: the post's first line. "" when there's nothing.
+-- The macro the button should hold now: a held-back post's next line, else
+-- the first line of a new one. "" for nothing.
 function HF:PostMacro(tag, build)
+    local c = self.chain
+    if c and c.tag == tag and c.manual and c.lines[c.i + 1] then return Line(c.lines[c.i + 1]) end
     local lines = build()
     if not (lines and lines[1]) then return "" end
-    return HF.Chunks({ lines[1] })[1] or ""
+    return Line(lines[1])
 end
 
-function HF:PostingLeft() return nil end
+-- Lines a held-back post still needs clicks for, or nil
+function HF:PostingLeft(tag)
+    local c = self.chain
+    if c and c.tag == tag and c.manual then return #c.lines - c.i end
+    return nil
+end
 
--- After the button's click ran (the first line is out): the rest, a step apart.
+-- After the button's click ran (a line is out): start the chain, or move a
+-- held-back one on by a line. true when this click started a post.
 function HF:PostRan(tag, build)
+    local c = self.chain
+    if c and c.tag == tag and c.manual then
+        c.i = c.i + 1
+        if c.i >= #c.lines then self.chain = nil end
+        return false
+    end
     local lines = build() or {}
     self.lastPost = GetTime()
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    for k = 2, #lines do
-        C_Timer.After((k - 1) * self.POST_STEP, function()
-            if InCombatLockdown and InCombatLockdown() then return end
-            pcall(send, lines[k], "GUILD")
-        end)
-    end
+    self.chain = #lines > 1 and { tag = tag, lines = lines, i = 1, at = GetTime() } or nil
+    self:ChainWatch()
     return true
+end
+
+-- Our line showed in guild chat: send the next one
+function HF:ChainNext(text, sender)
+    local c = self.chain
+    if not c or c.manual then return end
+    if issecretvalue and (issecretvalue(text) or issecretvalue(sender)) then return end
+    if ns.NormalizeName(sender) ~= Me() or text ~= c.lines[c.i] then return end
+    c.i = c.i + 1
+    local line = c.lines[c.i]
+    if not line then self.chain = nil return end
+    if c.i >= #c.lines then self.chain = nil end
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    pcall(send, line, "GUILD")
+    if self.chain then c.at = GetTime(); self:ChainWatch() end
+end
+
+-- The game held a line back (blocked it, or it never showed): the button
+-- carries on with a click per line
+function HF:ChainHeld()
+    local c = self.chain
+    if not c or c.manual then return end
+    c.manual = true
+    c.i = math.max(1, c.i - 1) -- the held line goes again, by click
+    ns:Print(("Hall of Fame: the game held a line back, so the rest go by click: click %s again (%d left)."):format(c.tag == "announce" and "Announce" or "Post", #c.lines - c.i))
+    ns:Fire("HALL_OF_FAME_CHANGED")
+end
+
+function HF:ChainWatch()
+    local c = self.chain
+    if not (c and C_Timer) then return end
+    local at = c.at
+    C_Timer.After(self.CHAIN_WAIT, function()
+        if HF.chain == c and c.at == at and not c.manual then HF:ChainHeld() end
+    end)
 end
 
 -- Announce Champions: the button's macro now ("" when there's nothing to
@@ -1230,7 +1249,15 @@ function HF:Init()
     -- the statistics change with nearly every kill: note it, and share at
     -- most every 10 minutes
     ns:RegisterEvent("CRITERIA_UPDATE", function() HF.dirty = true end)
-    ns:RegisterEvent("CHAT_MSG_GUILD", function(...) HF:OnGuildChat(...) end)
+    ns:RegisterEvent("CHAT_MSG_GUILD", function(...)
+        HF:OnGuildChat(...)
+        local _, text, sender = ...
+        HF:ChainNext(text, sender) -- a post's next line, once our last one showed
+    end)
+    -- the game blocked a line we sent: the post goes on by click
+    ns:RegisterEvent("ADDON_ACTION_BLOCKED", function(_, addon)
+        if addon == "NootropicGuildManager" and HF.chain then HF:ChainHeld() end
+    end)
     local publish = ns.Safe(function() HF:Publish() end, "HallOfFame")
     C_Timer.After(30, publish)
     -- officers: last month's champions, once guildmates' numbers have synced
