@@ -18,7 +18,7 @@ local _, ns = ...
 local RT = {}
 ns.RankTools = RT
 
-RT.PROBE_WAIT = 3
+RT.PROBE_WAIT = 6
 
 -- The game's own slash words (localized), with the English ones as a fallback.
 function RT.Slash(key, fallback)
@@ -98,8 +98,13 @@ function RT:BuildProbe()
     return f
 end
 
-function RT:Probe(name)
+-- /ngm ranktest <name> [lines]: lines (even, 2 to 40) alternate away and
+-- back, so they always end where they started; finds how many one click runs.
+function RT:Probe(arg)
     if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat.") return end
+    local name, count = (arg or ""):match("^(.-)%s+(%d+)%s*$")
+    if not name then name, count = arg, 2 end
+    count = math.max(2, math.min(40, math.floor(tonumber(count) / 2) * 2))
     local e = self:Find(name)
     if not (e and e.guid) then ns:Print(("Rank test: no single guildmate called %q. Use both names, e.g. /ngm ranktest Brindle Oak."):format(name or "")) return end
     local from = self:RankOrder(e.guid)
@@ -111,12 +116,15 @@ function RT:Probe(name)
     local away = from < ranks and from + 1 or from - 1
     local name2 = ns.ChatName and ns.ChatName(e.full) or e.short
     local lines = {}
-    for _, l in ipairs(self.Lines(name2, from, away)) do lines[#lines + 1] = l end
-    for _, l in ipairs(self.Lines(name2, away, from)) do lines[#lines + 1] = l end
+    for _ = 1, count / 2 do
+        for _, l in ipairs(self.Lines(name2, from, away)) do lines[#lines + 1] = l end
+        for _, l in ipairs(self.Lines(name2, away, from)) do lines[#lines + 1] = l end
+    end
+    local text = table.concat(lines, "\n")
     local f = self:BuildProbe()
-    f.Button:SetAttribute("macrotext", table.concat(lines, "\n"))
+    f.Button:SetAttribute("macrotext", text)
     self.target, self.from, self.lines = e, from, lines
-    f.Text:SetText(("One click runs these two lines:\n|cffffffff%s|r\n|cffffffff%s|r\n%s ends on the rank they're on now, if the game runs both."):format(lines[1], lines[2], e.short))
+    f.Text:SetText(("One click runs %d lines (%d characters), alternating:\n|cffffffff%s|r\n|cffffffff%s|r\n%s ends on the rank they're on now if the game runs them all (or an even number)."):format(#lines, #text, lines[1], lines[2], e.short))
     f:Show()
 end
 
@@ -129,10 +137,12 @@ function RT:Watch()
     C_Timer.After(self.PROBE_WAIT, function()
         local seen, now = RT.seen, RT:RankOrder(e.guid)
         RT.watching = nil
-        local verdict = (seen >= 2 and now == RT.from) and "|cff40ff40Both lines ran: one click can do several changes.|r"
-            or seen == 1 and ("|cffff8040Only the first line ran: one change per click.|r Put %s back on their rank by hand."):format(e.short)
-            or "|cffff2020Nothing ran.|r"
-        ns:Print(("Rank test: the game reported %d of 2 rank changes for %s; now on rank %s (was %d). %s"):format(seen, e.short, tostring(now), RT.from, verdict))
+        local want = #RT.lines
+        local verdict = (seen >= want and now == RT.from) and ("|cff40ff40All %d ran.|r"):format(want)
+            or seen == 0 and "|cffff2020Nothing ran.|r"
+            or ("|cffff8040%d of %d ran|r (the first %d characters, or the server stopped it)."):format(seen, want, #table.concat(RT.lines, "\n", 1, math.max(1, seen)))
+        if now ~= RT.from then verdict = verdict .. (" Put %s back on their rank by hand."):format(e.short) end
+        ns:Print(("Rank test: the game reported %d of %d rank changes for %s; now on rank %s (was %d). %s"):format(seen, want, e.short, tostring(now), RT.from, verdict))
         if RT.probe then RT.probe:Hide() end
     end)
 end
