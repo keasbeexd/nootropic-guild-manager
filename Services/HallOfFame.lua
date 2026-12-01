@@ -1058,21 +1058,61 @@ function HF:Announce()
     if not self:CanAnnounce() then return false, "Officers only." end
     local lines = self:AnnounceLines(won)
     if not lines then return false, self:PeonCrowns() and "Last month's champions aren't here yet (NGM Peon crowns them on the 2nd; they come in with /ngm peon or NGM Desktop)." or "Last month's champions aren't recorded yet (an officer's NGM Addon does it on the 2nd)." end
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    for _, line in ipairs(lines) do send(line, "GUILD") end
+    if self.sending then return false, "Still posting the last one." end
+    self:SendLines(lines)
     ns.Sync:Set("HA:" .. won, tostring(ns.DB:Now()))
     return true
 end
 
 ------------------------------------------------------------------------
 -- Posting one card in guild chat (whoever may announce champions, by
--- click, never automatic): the card, its top 3, and what it is and where it
--- comes from, so guildmates without the NGM Addon see it. ONE line: lines
--- sent together can arrive in any order (seen in 3.2.2-test1), and lines
--- sent on a timer instead of the click risk the game blocking them.
+-- click, never automatic): a heading, its top 5 a line each, and where it
+-- comes from, so guildmates without the NGM Addon see it. Lines sent
+-- together can arrive in any order (seen in 3.2.2-test1), so they go one at
+-- a time (3.5): the first from the click, the rest a second apart. The
+-- game allows guild chat from a timer outside its restrictions (combat,
+-- encounters...; C_ChatInfo.SendChatMessage HasRestrictions), so a post
+-- stops if one starts.
 ------------------------------------------------------------------------
-HF.POST_TOP = 3
+HF.POST_TOP = 5
 HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
+HF.POST_STEP = 1 -- seconds between a post's lines
+
+local function ChatRestricted()
+    if InCombatLockdown and InCombatLockdown() then return true end
+    local CI = rawget(_G, "C_ChatInfo")
+    if CI and CI.InChatMessagingLockdown then
+        local ok, on = pcall(CI.InChatMessagingLockdown)
+        if ok and on then return true end
+    end
+    return ns.GuildRules and ns.GuildRules.Restricted and ns.GuildRules.Restricted() or false
+end
+HF.ChatRestricted = ChatRestricted
+
+-- Sends lines to guild chat in order: the first now (from the click), the
+-- rest POST_STEP apart. Stops if the game starts restricting chat.
+function HF:SendLines(lines)
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    local i = 0
+    local function step()
+        i = i + 1
+        local line = lines[i]
+        if not line then self.sending = nil return end
+        if i > 1 and (ChatRestricted() or not (IsInGuild and IsInGuild())) then
+            self.sending = nil
+            ns:Print("Stopped posting: the game doesn't allow addons to chat right now. Post again later.")
+            return
+        end
+        pcall(send, line, "GUILD")
+        if lines[i + 1] and C_Timer and C_Timer.After then
+            C_Timer.After(self.POST_STEP, step)
+        else
+            self.sending = nil
+        end
+    end
+    self.sending = true
+    step()
+end
 
 -- "November", "October" or "all time", for the period a card shows.
 function HF.PeriodName(period, month)
@@ -1082,28 +1122,27 @@ function HF.PeriodName(period, month)
     return "all time"
 end
 
--- The guild chat line for one card (stat key) in a period, as a list of one
--- (under 255); nil when nobody is on it. Only current guildmates' names go out.
+-- The guild chat lines for one card (stat key) in a period: a heading, a
+-- line per place, and where it's from (each under 255); nil when nobody is
+-- on it. Only current guildmates' names go out.
+--   HALL OF FAME: Fish caught (all time)
+--   1. Marc 1,204
+--   ...
+--   Our guild leaderboards, kept by the NGM Addon (Nootropic Guild Manager): get it on CurseForge or Wago to be on them!
 function HF:PostLines(key, period, month)
     local stat = self.BY_KEY[key]
     if not stat then return nil end
     month = month or HF.Month()
     local list = self:Boards(period, month).boards[key] or {}
-    local places = {}
-    for i, p in ipairs(list) do
+    local lines = { ("HALL OF FAME: %s (%s)"):format(stat.label, HF.PeriodName(period, month)) }
+    for _, p in ipairs(list) do
         local e = p.e and ns.Roster.byName[p.e.full or ""]
-        if e then places[#places + 1] = ("%d. %s %s"):format(i, e.short, HF.Format(stat, p.n)) end
-        if #places >= self.POST_TOP then break end
+        if e then lines[#lines + 1] = ("%d. %s %s"):format(#lines, e.short, HF.Format(stat, p.n)):sub(1, self.CHAT_MAX) end
+        if #lines > self.POST_TOP then break end
     end
-    if #places == 0 then return nil end
-    local name = HF.PeriodName(period, month)
-    local head = ("Hall of Fame, %s (%s): %s."):format(stat.label, name, table.concat(places, ", "))
-    -- the long footer when it fits, else the short one
-    for _, tail in ipairs({ " Our guild leaderboards, kept by the NGM Addon: get it on CurseForge or Wago to be on them!",
-                            " Kept by the NGM Addon (CurseForge, Wago)." }) do
-        if #head + #tail <= self.CHAT_MAX then return { head .. tail } end
-    end
-    return { head:sub(1, self.CHAT_MAX) }
+    if #lines == 1 then return nil end
+    lines[#lines + 1] = "Our guild leaderboards, kept by the NGM Addon (Nootropic Guild Manager): get it on CurseForge or Wago to be on them!"
+    return lines
 end
 
 function HF:CanPost()
@@ -1120,10 +1159,10 @@ function HF:Post(key, period)
     if not self:CanPost() then return false, "Only ranks the Guild Master allows (Permissions: Hall of Fame)." end
     local wait = self:PostWait()
     if wait > 0 then return false, ("Wait %d seconds before posting again."):format(wait) end
+    if self.sending then return false, "Still posting the last one." end
     local lines = self:PostLines(key, period)
     if not lines then return false, "Nobody is on that card yet." end
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    for _, line in ipairs(lines) do send(line, "GUILD") end
+    self:SendLines(lines)
     self.lastPost = GetTime()
     return true
 end

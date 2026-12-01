@@ -432,4 +432,36 @@ do
     _G.NGMPeonDesktop = nil
 end
 
+-- the message of the day (3.5): a line in the update code, read only when the game allows
+do
+  local R2 = { { name = "GM", officer = true, invite = true }, { name = "M", officer = false, invite = false } }
+  local code = DC:MakeUpdate("us", "G", R2, { since = 0, upto = 1, records = {}, motd = { text = "Raid Thursday!\tBring\nflasks", at = 36 } })
+  local body = DC.Base64UrlDecode(code:match("^NGM2%.([^.]+)%."))
+  assert(body:find("\nmotd\t10\tRaid Thursday! Bring flasks", 1, true), body)
+  local g = {}
+  ns.DB.Guild = function() return g end
+  local realNow = ns.DB.Now
+  ns.DB.Now = ns.DB.Now or function() return 1000 end
+  local restricted = false
+  ns.GuildRules = ns.GuildRules or {}
+  local realR = ns.GuildRules.Restricted
+  ns.GuildRules.Restricted = function() return restricted end
+  C_GuildInfo = C_GuildInfo or {}
+  local motdNow = "Welcome!"
+  C_GuildInfo.GetMOTD = function() return motdNow end
+  assert(DC:ReadMotd().text == "Welcome!")
+  local at = g.motd.at
+  motdNow = "Changed"
+  restricted = true
+  assert(DC:ReadMotd().text == "Welcome!", "restricted: not read, the last one kept")
+  restricted = false
+  assert(DC:ReadMotd().text == "Changed")
+  issecretvalue = function(v) return v == "SECRET" end
+  assert(DC:ReadMotd("SECRET").text == "Changed", "a secret value is skipped")
+  issecretvalue = nil
+  ns.GuildRules.Restricted = realR
+  ns.DB.Guild = function() return guildData end
+  ns.DB.Now = realNow
+  assert(at)
+end
 print(a); print("OK")

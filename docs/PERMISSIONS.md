@@ -117,8 +117,12 @@ the game lets edit it can change.
 - **Trust:** rules count only when they match the code. A copy can't push
   made-up rules, even an officer's, because the game decides who edits the
   Guild Info.
-- **No code** in the Guild Info (a guild not using it yet, or a 3.1 Guild
-  Master): today's behavior, the Guild Master's records as they are.
+- **No code** in the Guild Info: allowed only while every rule is the
+  default (nothing set on the Permissions page). Once the Guild Master has
+  set any permission, switch or lock, a missing line (never pasted, or
+  deleted) is strict like a wrong one (3.5), so deleting the line can't
+  switch the check off. Reset everything to the defaults and the line is
+  optional again.
 - **NGM Peon** gets the rules with the Guild Master's and officers' updates
   (`R` lines `GS:perm_*`, `GS:feat_*`, `GS:lock_*`) and takes them only
   from the Guild Master's own character. Changed on the dashboard (Guild

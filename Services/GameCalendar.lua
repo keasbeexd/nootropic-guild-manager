@@ -148,6 +148,15 @@ function GC:Get()
     return self.last or (g and g.gameCalendar) or nil
 end
 
+-- What each reset brings back on WoW: Forever, word for word as NGM Peon's
+-- posts and Discord events say it (ngm-hub src/events/gamecal.ts RESETS):
+-- only what's confirmed (weekly quests, Blizzard's 13 November hotfix
+-- notes; raid lockouts, weekly from 9 December).
+GC.RESETS = {
+    daily = "Daily quests are available again.",
+    weekly = "Weekly quests are available again, and raid lockouts are cleared.",
+}
+
 -- What the Upcoming Events tab lists from the game: the weekly reset and
 -- the holidays, soonest first. Resets are worked out fresh each time (no
 -- calendar needed); holidays come from the last read.
@@ -155,7 +164,7 @@ function GC:Upcoming(now)
     now = now or Now()
     local out = {}
     local r = self:Resets(now)
-    if r.weekly then out[#out + 1] = { kind = "weekly", title = "Weekly reset", starts = r.weekly } end
+    if r.weekly then out[#out + 1] = { kind = "weekly", title = "Weekly reset", starts = r.weekly, description = GC.RESETS.weekly } end
     local got = self:Get()
     for _, h in ipairs(got and got.holidays or {}) do
         if h.ends > now then

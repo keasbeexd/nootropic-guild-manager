@@ -2,6 +2,14 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.5.0
+
+- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), its top 5 a line each, and where it's from, one line a second so they always arrive in order. Announce Champions sends its lines the same way.
+- **The Guild Info code can't be switched off by deleting it.** Once the Guild Master has set any permission, switch or lock, a missing line counts like a wrong one: everyone's permissions are Guild Master only until it's back. With every rule at its default, no line is needed.
+- **Nootropic Guild Manager (NGM Addon)** in the game's addon list, as on the addon sites.
+- **The message of the day for NGM Peon.** The Guild Master's and officers' updates carry the guild's message of the day, so NGM Peon posts can show it with {motd} and follow it when it changes.
+- **What the weekly reset brings.** Upcoming Events says it: weekly quests are available again, and raid lockouts are cleared.
+
 ## 3.4.1
 
 - **Locked messages really are locked.** With "Everyone uses the guild's messages" on, the Recruitment tab's Default message and the Custom Messages window show the guild's messages and can't be edited (only whoever may write the guild's messages edits theirs, to share). The same for the install reminder text. Before, members could still type their own there, and if the guild hadn't shared any messages yet, or a copy's rules didn't match the Guild Info code, their own were sent.

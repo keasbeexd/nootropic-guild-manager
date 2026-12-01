@@ -238,7 +238,7 @@ function HV:ShowPostTip(btn, c)
     GameTooltip:AddLine("Post to guild chat")
     local lines = HF:PostLines(c.stat.key, self:Period())
     if lines then
-        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", in one line:", 1, 1, 1)
+        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", a line a second:", 1, 1, 1)
         for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.25, 1, 0.25, true) end
     else
         GameTooltip:AddLine("Nobody is on this card yet.", 1, 1, 1, true)

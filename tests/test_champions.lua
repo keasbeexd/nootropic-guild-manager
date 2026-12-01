@@ -185,27 +185,43 @@ lines = HF:AnnounceLines(202610)
 assert(#lines == 1 and not lines[1]:find("Visit", 1, true) and lines[1]:find("Quests completed: Marc Priest", 1, true))
 guild.sync.guild["HW:202610"] = nil
 
--- posting one card: ONE line (lines sent together arrive in any order), top 3 guildmates, where it's from; 30 s apart
+-- posting one card (3.5): a heading, a line per place (top 5 guildmates), where it's from; 30 s apart
 local post = HF:PostLines("kills", "all", month)
-assert(post and #post == 1, #(post or {}))
-assert(post[1]:find("^Hall of Fame, Kills %(all time%): 1%. ") and post[1]:find(", 3%. "), post[1])
-assert(post[1]:find("NGM Addon", 1, true) and post[1]:find("CurseForge or Wago", 1, true), post[1])
-assert(#post[1] <= 255 and not post[1]:find("|", 1, true))
+assert(post and post[1] == "HALL OF FAME: Kills (all time)", post and post[1])
+assert(post[2]:find("^1%. ") and post[#post - 1]:find("^%d%. "), post[2])
+assert(#post - 2 <= HF.POST_TOP)
+assert(post[#post]:find("NGM Addon", 1, true) and post[#post]:find("CurseForge or Wago", 1, true), post[#post])
+for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
 assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
 assert(HF:PostLines("nope", "all", month) == nil)
--- long names: the short footer keeps it one line under 255
-local saved = {}
-for _, n in ipairs({ "Marc Priest", "Probably Shawn", "Grud Sama" }) do saved[n] = ns.Roster.byName[n].short; ns.Roster.byName[n].short = n .. string.rep("x", 40) end
-local long = HF:PostLines("kills", "all", month)
-assert(#long == 1 and #long[1] <= 255 and long[1]:find("Kept by the NGM Addon", 1, true), #long[1])
-for n, v in pairs(saved) do ns.Roster.byName[n].short = v end
+-- lines go one at a time, in order: the first from the click, the rest on a timer
+local timers = {}
+C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
 said = {}
 assert(HF:Post("kills", "all"))
-assert(#said == 1 and said[1]:find("^GUILD:Hall of Fame, Kills"))
+assert(#said == 1 and said[1] == "GUILD:HALL OF FAME: Kills (all time)", said[1])
+HF.lastPost = nil -- (past the 30 s wait: still refused while the first is going out)
+local ok0, why0 = HF:Post("deaths", "all")
+assert(not ok0 and why0:find("Still posting", 1, true))
+while #timers > 0 do table.remove(timers, 1)() end
+assert(#said == #post and said[2]:find("^GUILD:1%. ") and said[#said]:find("NGM Addon", 1, true), #said)
+-- a restriction starting mid-post stops it
+said = {}
+HF.lastPost = nil
+assert(HF:Post("deaths", "all"))
+local realLock = InCombatLockdown
+InCombatLockdown = function() return true end
+while #timers > 0 do table.remove(timers, 1)() end
+assert(#said == 1 and not HF.sending, "stopped after the first line")
+InCombatLockdown = realLock
+C_Timer.After = function() end
+HF.lastPost = GetTime()
+said = { "x" }
 local ok, why = HF:Post("kills", "all")
 assert(not ok and why:find("Wait", 1, true) and #said == 1, "30 s between posts")
 GetTime = function() return 100 end
 assert(HF:Post("deaths", "all") and #said == 2)
+HF.sending = nil
 GetTime = function() return 1 end
 
 -- a member can't award themselves titles: champs in their own record is ignored
