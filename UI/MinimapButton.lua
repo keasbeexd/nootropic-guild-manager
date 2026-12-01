@@ -49,6 +49,23 @@ function M:Init()
     border:SetSize(50, 50)
     border:SetPoint("TOPLEFT")
 
+    -- 3.5: a newer NGM Addon is out: a small "!" badge (the tooltip says which)
+    local badge = CreateFrame("Frame", nil, b)
+    badge:SetSize(12, 12)
+    badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+    badge:SetFrameLevel(b:GetFrameLevel() + 2)
+    badge.Bg = badge:CreateTexture(nil, "BACKGROUND")
+    badge.Bg:SetAllPoints()
+    badge.Bg:SetColorTexture(0.85, 0.65, 0.13, 1)
+    badge.Text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    badge.Text:SetPoint("CENTER", 0, 0)
+    badge.Text:SetTextColor(0, 0, 0)
+    badge.Text:SetShadowColor(0, 0, 0, 0)
+    badge.Text:SetText("!")
+    badge:Hide()
+    self.badge = badge
+    ns:On("NEWER_VERSION", function() M:RefreshBadge() end)
+
     b:SetScript("OnClick", function(_, button)
         local s = ns.DB:Settings().minimap
         local action
@@ -71,13 +88,31 @@ function M:Init()
         GameTooltip:AddDoubleLine("Right-click", ns.Data:MinimapActionLabel(s.right), 1, 1, 1, 0.8, 0.8, 0.8)
         GameTooltip:AddDoubleLine("Shift-click", ns.Data:MinimapActionLabel(s.shift), 1, 1, 1, 0.8, 0.8, 0.8)
         GameTooltip:AddLine("|cffffffffDrag|r to move this button", 0.8, 0.8, 0.8)
+        local newer = M:Newer()
+        if newer then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(("NGM Addon %s is out (you have %s). Update it from CurseForge, Wago or WowUp."):format(newer, ns.version), 1, 0.82, 0, true)
+        end
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     self.button = b
+    self:RefreshBadge()
     UpdatePosition(b)
     b:SetShown(not ns.DB:Settings().minimap.hide)
+end
+
+-- The newer NGM Addon version out there, or nil.
+function M:Newer()
+    local R = ns.Roster
+    if not (R and R.NewestVersion and ns.CompareVersions) then return nil end
+    local newest = R:NewestVersion()
+    return ns.CompareVersions(newest, ns.version) > 0 and newest or nil
+end
+
+function M:RefreshBadge()
+    if self.badge then self.badge:SetShown(self:Newer() ~= nil) end
 end
 
 -- Runs a click action from Options > Minimap Button.

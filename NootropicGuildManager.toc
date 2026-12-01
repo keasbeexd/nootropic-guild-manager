@@ -24,6 +24,7 @@ Core\Sync.lua
 
 # Services
 Services\Roster.lua
+Services\VersionChannel.lua
 Services\BugReport.lua
 Services\GuildRules.lua
 Services\Bans.lua

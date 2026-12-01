@@ -590,13 +590,20 @@ function R:CheckVersion(reminder)
     if ns.CompareVersions(newest, ns.version) <= 0 then return false end
     if self.toldNewer == newest and not reminder then return false end
     self.toldNewer = newest
-    ns:Print(("%sNGM %s is out|r (you have %s). Update it from CurseForge, Wago or GitHub: |cffffffffngmpeon.app|r"):format(ns.GOLD or "|cffffd100", newest, ns.version))
+    ns:Print(("%sNGM Addon %s is out|r (you have %s). Update it from CurseForge, Wago or WowUp: |cffffffffngmpeon.app|r"):format(ns.GOLD or "|cffffd100", newest, ns.version))
+    -- the minimap button's badge and Get Connected follow
+    if ns.Fire then ns:Fire("NEWER_VERSION", newest) end
     return true
 end
 
 -- At login (once the guild's saved data is in) and every hour.
 function R:StartVersionCheck()
     R:StartGroupVersion()
+    -- 3.5: and from anyone running the NGM Addon, over a quiet channel
+    if ns.VersionChannel and not self.channelStarted then
+        self.channelStarted = true
+        pcall(ns.VersionChannel.Init, ns.VersionChannel)
+    end
     if self.versionTicker or not C_Timer then return end
     C_Timer.After(15, function() R:CheckVersion() end)
     if C_Timer.NewTicker then

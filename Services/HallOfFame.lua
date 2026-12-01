@@ -1066,7 +1066,7 @@ end
 
 ------------------------------------------------------------------------
 -- Posting one card in guild chat (whoever may announce champions, by
--- click, never automatic): a heading, its top 5 a line each, and where it
+-- click, never automatic): a heading, its top 3 a line each, and where it
 -- comes from, so guildmates without the NGM Addon see it. Lines sent
 -- together can arrive in any order (seen in 3.2.2-test1), so they go one at
 -- a time (3.5): the first from the click, the rest a second apart. The
@@ -1074,7 +1074,7 @@ end
 -- encounters...; C_ChatInfo.SendChatMessage HasRestrictions), so a post
 -- stops if one starts.
 ------------------------------------------------------------------------
-HF.POST_TOP = 5
+HF.POST_TOP = 3
 HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
 HF.POST_STEP = 1 -- seconds between a post's lines
 

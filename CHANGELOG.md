@@ -4,9 +4,10 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## 3.5.0
 
-- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), its top 5 a line each, and where it's from, one line a second so they always arrive in order. Announce Champions sends its lines the same way.
+- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), its top 3 a line each, and where it's from, one line a second so they always arrive in order. Announce Champions sends its lines the same way.
 - **The Guild Info code can't be switched off by deleting it.** Once the Guild Master has set any permission, switch or lock, a missing line counts like a wrong one: everyone's permissions are Guild Master only until it's back. With every rule at its default, no line is needed.
 - **Nootropic Guild Manager (NGM Addon)** in the game's addon list, as on the addon sites.
+- **Hear about new releases from anyone.** Copies of the NGM Addon tell each other their version over a quiet chat channel (never shown in your chat windows), not only within the guild and your group. Behind? One chat line, a "!" on the minimap button, and an update step in Get Connected.
 - **The message of the day for NGM Peon.** The Guild Master's and officers' updates carry the guild's message of the day, so NGM Peon posts can show it with {motd} and follow it when it changes.
 - **What the weekly reset brings.** Upcoming Events says it: weekly quests are available again, and raid lockouts are cleared.
 
