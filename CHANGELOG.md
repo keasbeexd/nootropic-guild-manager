@@ -2,6 +2,11 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.5.1
+
+- **No false "update the Guild Info code" warning.** The Guild Master's game waits until it has caught up with the guild before comparing the Guild Info line with the permissions (it could warn while the permissions were still coming in, though the line was right).
+- **Get Connected waits for the sync too,** so it doesn't pop up for someone already linked before their links have come in.
+
 ## 3.5.0
 
 - **Rank Tools** (Find's Rank Tools button, `/ngm ranktools`), for ranks the Guild Master allows (Permissions: Use the rank tools; Guild Master only by default):

@@ -58,9 +58,25 @@ check("...told at login, with the line", printed[1] and printed[1]:find(GR:Line(
 info = info .. "\n" .. GR:Line() -- pasted
 check("pasted: in place", GR:LineInPlace(), true)
 
+-- 3.5.1: mid-sync (half the rules in), nothing is said; once settled and matching, still nothing
+local health = "busy"
+ns.Sync.Health = function() return health end
+local deferred
+ns.Debounce = function(_, _, fn) deferred = fn end
+local n = #printed
+store["GS:perm_signup"] = { v = "1" } -- arrives first; the rest of the sync is still coming
+events.GUILD_SETTINGS_CHANGED()
+deferred()
+check("mid-sync mismatch: nothing said", #printed, n)
+store["GS:perm_signup"] = nil -- the sync settles back on the rules the line matches
+health = "ok"
+deferred()
+check("settled and matching: still nothing", #printed, n)
+ns.Debounce = function(_, _, fn) fn() end
+
 -- new permissions sync in (NGM Peon's dashboard, say): the Guild Master is told once
 store["GS:perm_signup"] = { v = "1" }
-local n = #printed
+n = #printed
 events.GUILD_SETTINGS_CHANGED()
 check("new permissions synced: told to update the code", printed[#printed]:find("New permissions were synced", 1, true) ~= nil and #printed == n + 1, true)
 events.GUILD_SETTINGS_CHANGED()

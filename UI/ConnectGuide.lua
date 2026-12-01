@@ -255,12 +255,19 @@ end
 
 -- A little after every login and /reload (after the Welcome tour, if that's
 -- showing), while linking or Discord in WoW is still to do.
+-- 3.5.1: not while the sync is still catching up (a linked Guild Master got
+-- the popup because their link records hadn't come in yet).
 function CG:Init()
-    C_Timer.After(15, function()
+    local function try(tries)
         local st = ns.DB:Settings()
         if CG:Silenced() then return end
         if not st.welcomeDone or (ns.Welcome and ns.Welcome.frame and ns.Welcome.frame:IsShown()) then return end
         if InCombatLockdown and InCombatLockdown() then return end
+        if ns.GuildRules and ns.GuildRules.Settling and ns.GuildRules:Settling() then
+            if tries < 6 then C_Timer.After(20, function() try(tries + 1) end) end
+            return
+        end
         if CG:Needed() then CG:Open() end
-    end)
+    end
+    C_Timer.After(15, function() try(0) end)
 end
