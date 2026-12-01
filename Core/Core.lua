@@ -436,6 +436,9 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.BugReport:TaintLog()
     elseif cmd == "bug" or cmd == "report" then
         ns.BugReport:Open()
+    elseif cmd == "ranktest" then
+        -- 3.5 test build (docs/RANKS.md step 1): can a timer change a rank?
+        ns.RankTools:Probe(rest)
     elseif cmd == "diag" then
         local me = ns.PlayerFullName()
         ns:Print(("Version %s, playing as %s%s. Sync: %s."):format(ns.version, me,
