@@ -269,8 +269,13 @@ function RT:Evaluate(now)
             end
         end
     end
-    -- quiet: NGM Peon's (game and Discord) in a guild using it; else the game's last online
+    -- quiet: NGM Peon's (game and Discord) once it has sent its notices (a
+    -- 3.5 NGM Peon); before that, or without NGM Peon, the game's last online
+    local peonNotices = false
     if peonGuild then
+        for _ in pairs(All("AN:")) do peonNotices = true break end
+    end
+    if peonNotices then
         for _, e in ipairs(ns.Roster.members or {}) do
             local kind, days = PeonNotice(e.full)
             if kind == "q" then out.notices[#out.notices + 1] = { e = e, days = days } end

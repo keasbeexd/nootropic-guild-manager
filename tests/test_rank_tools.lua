@@ -88,6 +88,9 @@ for _, s in ipairs(RT:Evaluate(NOW).suggestions) do by[s.e.full] = s end
 assert(not by["Pip Alt"], "kept as is")
 -- with NGM Peon: quiet comes from NGM Peon (game and Discord), and rules only it can judge
 peonGuild = true
+-- before NGM Peon sends any notices (its 3.5 not deployed): the game's own last online
+ev = RT:Evaluate(NOW)
+assert(#ev.notices == 1 and ev.notices[1].e.full == "Quiet Guy", "falls back to the game")
 peonOwn["AN:Ann Member"] = { v = "r;4" }
 peonOwn["AN:Vic Raider"] = { v = "q;20" }
 assert(RT:AddRule({ kind = "members", from = 5, to = 4, hours = 5, link = true }))

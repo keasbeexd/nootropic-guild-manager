@@ -47,7 +47,8 @@ rules, and Rank Tools applies their suggestions with a click. Kinds:
 
 - **Members:** "Rank A -> Rank B when" any of: days in the guild, level,
   Social Butterfly hours (last 30 days), linked to NGM Peon (today's rules).
-- **Alts:** "Alts whose main is on Rank A to Rank B -> Rank X", e.g. "alts
+- **Alts:** "Alts whose main is on Rank A (lowest) up to Rank B -> Rank X"
+  (both kinds are entered lowest rank first, on fixed pickers), e.g. "alts
   of mains on Veteran to Raider -> Alt", "alts of mains on Officer to Guild
   Master -> Officer Alt" (the real rank names). This replaces separate alt
   rank settings. Which characters are alts comes from main/alt links; with
@@ -82,8 +83,10 @@ Where they're worked out:
 `/ngm ranktools` (not `/ngm ranks`: that's NGM Peon's Discord command):
 
 1. **Suggestions:** everyone an auto-rank rule moves, each line "Brindle Oak:
-   Member -> Alt (alts of Veteran to Raider)", ticked. **Apply** works
-   through them 10 lines a click.
+   Member -> Alt (alts of Veteran to Raider)", ticked: what's ticked is what
+   **Apply** does (no separate step), 10 lines a click. Members just changed
+   are held back for a minute (or until the roster shows their new rank), so
+   a quick second click can't move them twice.
 2. **Notices:** quiet members, as NGM Peon words them ("▼ Clifton Umbra
    (Trial) hasn't been active in game or on Discord for 14 days."), with no
    target: officers decide, using Selected members if they act.
