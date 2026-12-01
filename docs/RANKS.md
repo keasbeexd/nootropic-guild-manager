@@ -88,12 +88,13 @@ Where they're worked out:
    (Trial) hasn't been active in game or on Discord for 14 days."), with no
    target: officers decide, using Selected members if they act.
 3. **Selected members:** set **any** rank below your own for many at once,
-   not only the rules' ones. **Take Find's List** adds everyone Find shows
-   (search and filter there first: rank, level, last online, `is:alt`,
-   `main:`...); untick any in Rank Tools, then **Set Rank to ...**, **Kick**
-   or **Ban** (3.2's ban list: bans the person, main and alts, then lines up
-   kicking those in the guild). (Built this way instead of a tick column on
-   Find: Find's rows stay as they are.)
+   not only the rules' ones. While Rank Tools is open, every Find row has a
+   **tick box** at its left (only for members below your rank; the columns
+   move over to make room); ticking adds them here at once, and **Tick All
+   on Find** ticks everyone Find shows (search and filter there first:
+   rank, level, last online, `is:alt`, `main:`...). Then **Set Rank to ...**,
+   **Kick** or **Ban** (3.2's ban list: bans the person, main and alts, then
+   lines up kicking those in the guild).
 4. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
    raider rank, say). Shared with the guild, like other officer data.
 

@@ -104,8 +104,24 @@ function RV:Build()
     f:SetScript("OnEvent", function() f:Hide() end) -- never in combat
     ns:On("RANKS_CHANGED", function() if f:IsShown() then ns.Debounce("rankview", 0.3, function() RV:Refresh() end) end end)
     ns:On("ROSTER_UPDATED", function() if f:IsShown() then ns.Debounce("rankview", 0.5, function() RV:Refresh() end) end end)
-    f:SetScript("OnShow", function() RV:Refresh() end)
+    f:SetScript("OnShow", function() RV:Refresh(); RV:FindChanged() end)
+    f:SetScript("OnHide", function() RV:FindChanged() end)
     return f
+end
+
+-- While Rank Tools is open, Find's rows have tick boxes (UI/RosterView.lua)
+function RV:Picking() return self.frame ~= nil and self.frame:IsShown() end
+
+function RV:FindChanged()
+    if ns.RosterView and ns.RosterView.PickingChanged then ns.RosterView:PickingChanged() end
+end
+
+-- Ticked or unticked, on Find or here
+function RV:SetPicked(full, on)
+    self.selected[full] = on and true or nil
+    if on and self.view ~= "selected" then self.view = "selected" end
+    self:Refresh()
+    self:FindChanged()
 end
 
 function RV:Open(view)
@@ -113,6 +129,13 @@ function RV:Open(view)
     if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat.") return end
     self:Build()
     if view then self.view = view end
+    -- beside the main window the first time, so Find stays in view for ticking
+    local main = ns.UI and ns.UI.frame
+    if not self.placed and main and main:IsShown() then
+        self.placed = true
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint("TOPLEFT", main, "TOPRIGHT", 40, 0)
+    end
     self.frame:Show()
     self:Refresh()
 end
@@ -215,6 +238,9 @@ function RV:Refresh()
     Clear(self)
     self.toolX = 0
     for key, b in pairs(self.tabs) do b:SetEnabled(key ~= self.view) end
+    local n = 0
+    for _ in pairs(self.selected) do n = n + 1 end
+    self.tabs.selected:SetText(n > 0 and ("Selected Members (%d)"):format(n) or "Selected Members")
     if self.view == "selected" then self:ShowSelected()
     elseif self.view == "rules" then self:ShowRules()
     else self:ShowSuggestions() end
@@ -259,27 +285,25 @@ end
 
 function RV:ShowSelected()
     local rt = RT()
-    self.intro:SetText("Members to change at once: take Find's list as it's shown (search and filters there first), untick any, then set a rank, kick or ban.")
+    self.intro:SetText("Tick members on Find (the boxes at the left of each row while Rank Tools is open), or tick everyone Find shows. Then set a rank, kick or ban.")
     local list = {}
-    for _, e in ipairs(ns.Roster.members or {}) do if self.selected[e.full] ~= nil then list[#list + 1] = e end end
+    for _, e in ipairs(ns.Roster.members or {}) do if self.selected[e.full] then list[#list + 1] = e end end
     table.sort(list, function(a, b) return a.short < b.short end)
     self:Heading(("Members (%d)"):format(#list))
     for _, e in ipairs(list) do
         local full = e.full
-        self:Row(("%s  %s%s, level %d|r"):format(e.short, GRAY, e.rank, e.level or 0), { tick = self.selected[full], onTick = function(on) RV.selected[full] = on end })
+        self:Row(("%s  %s%s, level %d|r"):format(e.short, GRAY, e.rank, e.level or 0), { tick = true, onTick = function(on) RV:SetPicked(full, on) end })
     end
-    if #list == 0 then self:Row(GRAY .. "Nobody yet: Take Find's List." .. "|r") end
-    local function Ticked()
-        local out = {}
-        for _, e in ipairs(list) do if RV.selected[e.full] then out[#out + 1] = e end end
-        return out
-    end
-    self:Tool("Take Find's List", 130, function()
+    if #list == 0 then self:Row(GRAY .. "Nobody ticked yet: tick them on Find." .. "|r") end
+    local function Ticked() return list end
+    self:Tool("Tick All on Find", 130, function()
         local find = ns.RosterView and ns.RosterView.lastList or {}
-        for _, e in ipairs(find) do if e.full ~= ns.PlayerFullName() then RV.selected[e.full] = true end end
+        local mine = rt:MyRank()
+        for _, e in ipairs(find) do if e.rankIndex > mine then RV.selected[e.full] = true end end
         RV:Refresh()
-    end, "Adds everyone Find shows right now.")
-    self:Tool("Clear", 60, function() wipe(RV.selected); RV:Refresh() end)
+        RV:FindChanged()
+    end, "Ticks everyone Find shows right now (search and filter there first).")
+    self:Tool("Untick All", 90, function() wipe(RV.selected); RV:Refresh(); RV:FindChanged() end)
     local setTo = self:Tool(self.target and ("Set Rank to: " .. RankName(self.target)) or "Set Rank to...", 170, function(b)
         local items = { { text = "Set rank to", isTitle = true } }
         for _, r in ipairs(ns.DB:GuildRanks()) do

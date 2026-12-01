@@ -10,7 +10,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 - **Rank Tools** (Find's Rank Tools button, `/ngm ranktools`), for ranks the Guild Master allows (Permissions: Use the rank tools; Guild Master only by default):
   - **Auto-rank rules, shared with NGM Peon:** "Rank A to Rank B" after days in the guild or a level (with NGM Peon also Social Butterfly hours or being linked), and **alts rules**: "Alts of mains on Raider to Veteran go on Alt". Change them in game or on the dashboard; both follow.
   - **Suggestions** from the rules, ticked; right-click someone to **keep them as they are**. **Quiet** members are listed (no rank suggested), as NGM Peon's officer channel says them.
-  - **Selected members:** take Find's list as it's shown, then set any rank below yours, kick, or ban (with all their characters).
+  - **Selected members:** while Rank Tools is open, Find's rows have tick boxes (or tick everyone Find shows); then set any rank below yours, kick, or ban (with all their characters).
   - **Apply** runs up to 10 changes a click through the game's own /gpromote, /gdemote and /gremove (the game doesn't let addons change ranks any other way) and says how many clicks are left.
 - **Hear about new releases from anyone.** Copies of the NGM Addon tell each other their version over a quiet chat channel (never shown in your chat windows), not only within the guild and your group. Behind? One chat line, a "!" on the minimap button, and an update step in Get Connected.
 - **The message of the day for NGM Peon.** The Guild Master's and officers' updates carry the guild's message of the day, so NGM Peon posts can show it with {motd} and follow it when it changes.
