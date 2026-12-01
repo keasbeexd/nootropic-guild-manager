@@ -49,7 +49,14 @@ function UI:Create()
     end)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
-    ns.Gamepad:Register(f, "window")
+    ns.Gamepad:Register(f, "window", {
+        tabs = function(step) UI:CycleTab(step) end,
+        search = function() return UI:SearchBox() end,
+        menu = true,
+        legend = true,
+        -- the legend sits where the version is
+        onLegend = function(shown) if UI.version then UI.version:SetShown(not shown) end end,
+    })
 
     self:UpdateTitle()
     self:BuildPortrait(f)
@@ -138,6 +145,7 @@ function UI:BuildResizeGrip(f)
         UI:SaveSize()
     end)
     W.Tooltip(grip, "Drag to resize")
+    ns.Gamepad:Ignore(grip) -- no resizing with a controller
     self.resizeGrip = grip
 
     self.version:ClearAllPoints()
@@ -433,6 +441,31 @@ function UI:SelectTab(id)
     ns.HallOfFameView.page:SetShown(id == UI.TAB_HOF)
     ns.EventsView.page:SetShown(id == UI.TAB_EVENTS)
     if id ~= UI.TAB_ROSTER and ns.DetailPanel.host == f then ns.DetailPanel:Hide() end
+    if f.ngmGamepad then ns.Gamepad:Legend(f) end
+end
+
+-- Controller shoulders: the previous / next tab this player can use, in the
+-- order they run down the window, wrapping around.
+function UI:CycleTab(step)
+    local shown = {}
+    for _, i in ipairs(TAB_ORDER) do
+        if self:IsTabAvailable(i) then shown[#shown + 1] = i end
+    end
+    if #shown == 0 then return end
+    local at = 1
+    for n, i in ipairs(shown) do
+        if i == self.tab then at = n end
+    end
+    local id = shown[(at - 1 + step) % #shown + 1]
+    ns.PlaySound("IG_CHARACTER_INFO_TAB")
+    self:SelectTab(id)
+end
+
+-- The search box on the tab that's showing, if it has one.
+function UI:SearchBox()
+    if self.tab == UI.TAB_ROSTER then return ns.RosterView.searchBox end
+    if self.tab == UI.TAB_AUDIT then return ns.AuditView.searchBox end
+    return nil
 end
 
 ------------------------------------------------------------------------

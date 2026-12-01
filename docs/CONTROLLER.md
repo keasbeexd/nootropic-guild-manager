@@ -1,4 +1,4 @@
-# Controller support (NGM Addon 3.1)
+# Controller support (NGM Addon 3.1, finished in 3.4)
 
 Goal: use the whole NGM Addon with a gamepad. That means opening the window, moving between tabs, buttons, lists and fields, selecting, editing and closing.
 
@@ -51,9 +51,34 @@ Typing: an edit box takes focus on A. Text then needs a keyboard or the system's
    - Hall of Fame cards and Overview bars, which are hover-only frames (make them focusable)
    - the heatmap grid
    - old `UIDropDownMenu` pickers
-3. **Our own buttons:** shoulders for tabs, X for row menus, Y for search. We need to check how an addon may bind these safely: `GamepadMode.CreateBindingGroup` might taint, and the fallback is `EnableGamePadButton` with `OnGamePadButtonDown` on our window, out of combat. A button legend sits along the bottom while in gamepad style.
+3. **Our own buttons** (built for 3.4): shoulders for tabs, X for row menus, Y for search.
+   - Checked in the Forever source: smart navigation binds only the D-pad, A, B and the right stick; the frame manager binds the triggers. The shoulders, X and Y are free inside a window.
+   - `GamepadMode.CreateBindingGroup` is not used. Its groups live in Blizzard's shared binding stack (`InputBindingManager`), which secure code reads, so calling it from the addon could spread taint.
+   - `EnableGamePadButton` is not used either. It would catch every button on our window, and whether the D-pad, A and B would still reach smart navigation depends on input propagation, which Blizzard's docs don't say.
+   - Used instead: the same thing Blizzard's binding stack does underneath, `SetOverrideBindingClick(owner, true, key, button)`, on our own owner frame (`NootropicGMPadOwner`) and only for those four keys. They're bound while one of our windows is open in gamepad style and cleared when the last one closes and at `PLAYER_REGEN_DISABLED` (just before combat lockdown), then bound again after combat if a window is still open.
+   - X right-clicks the selected control (`SmartNavigation:GetCurrentButton()`) only when it's a row marked with `Gamepad:Menu` inside the open window: Find and Recruitment rows, column headers, Do Not Whisper rows, profession rows in the profile.
+   - Y focuses the tab's search box (Find, Audit; Do Not Whisper and Who Can Craft windows).
+   - A legend along the bottom (in gamepad style only) shows the buttons that work on the current tab, using the game's own button icons (`InputIconTextureSetUtility`) with LB / RB / X / Y as the fallback. In the main window it takes the version number's place.
+   - Also done: the resize grip is left out (`SmartNavigation_MarkFrameIgnored`); Hall of Fame cards and the profile's raid readiness rows can be selected for their tooltips (`SmartNavigation_MarkFrameFocusable`). Play Together heatmap blocks are buttons already, and A toggles one (smart navigation sends a mouse down and up).
 4. **Polish:** a selection that's easy to see on every tab, a sensible first control per tab, a scroll position that follows the selection.
-5. **Taint check** with `/console taintLog 1` through a full session: opening, every tab, combat, closing. This must not get mixed up with the open rank-change taint report.
+5. **Taint check** with `/console taintLog 1` through a full session: opening, every tab, combat, closing.
+
+## In-game checks for 3.4.0-test1
+
+With a controller, game in gamepad style:
+
+1. Open the window. The legend shows along the bottom.
+2. LB / RB walk through the tabs both ways and wrap around. Then check LB / RB still do their usual thing in the game after the window closes.
+3. On Find, select a row with the D-pad and press X: the row's menu opens. Same for a column header (Columns menu).
+4. Y on Find and Audit puts the cursor in the search box. B gets out of it.
+5. Hall of Fame: the D-pad reaches each card and shows its tooltip.
+6. Play Together (your own hours in Options): A toggles a block.
+7. The resize grip is skipped.
+8. Get into combat with the window open: it closes, and LB / RB / X / Y work as normal in the fight.
+9. Do Not Whisper and Who Can Craft windows: Y jumps to their search box; X opens a Do Not Whisper row's menu.
+10. Anything you can't reach or that does the wrong thing, on any tab (this is step 2).
+
+Then `/console taintLog 1`, a session through every tab and one fight, and the `Logs/taint.log` file (step 5).
 
 ## Risks
 

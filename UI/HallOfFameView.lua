@@ -113,6 +113,7 @@ local function Card(parent)
     c.Post:Hide()
     c:EnableMouse(true)
     c:SetScript("OnEnter", function(self) HV:ShowCardTip(self) end)
+    ns.Gamepad:Focusable(c) -- a controller can select the card for its tooltip
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return c
 end

@@ -646,6 +646,7 @@ function RV:BuildList(page, inset)
     for _, c in ipairs(COLUMNS) do
         local h = W.ColumnHeader(header, c.label, c.width, c.justify)
         h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        if ns.Gamepad then ns.Gamepad:Menu(h) end -- X opens the right-click menu
         h:SetScript("OnClick", function(self, button)
             if button == "RightButton" then
                 RV:ShowColumnsMenu(self)
@@ -730,6 +731,7 @@ end
 local function BuildRow(row)
     row:SetHeight(ROW_H)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if ns.Gamepad then ns.Gamepad:Menu(row) end -- X opens the right-click menu
 
     row.Stripe = row:CreateTexture(nil, "BACKGROUND")
     row.Stripe:SetAllPoints()

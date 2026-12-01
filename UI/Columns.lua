@@ -190,6 +190,7 @@ function CS:BuildHeaders(headerFrame)
         local set = self
         local h = W.ColumnHeader(headerFrame, c.label, c.width, c.justify)
         h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        if ns.Gamepad then ns.Gamepad:Menu(h) end -- X opens the right-click menu
         h:SetScript("OnClick", function(btn, button)
             if button == "RightButton" then
                 set:Menu(btn)
