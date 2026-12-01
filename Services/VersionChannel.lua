@@ -153,7 +153,7 @@ function VC:Heard(msg, sender)
     local n = 0
     for _ in pairs(by) do n = n + 1 end
     if n >= self.TRUST and not R.heard[v] then
-        R.heard[v] = true
+        if R.Heard then R:Heard(v) else R.heard[v] = true end
         R:CheckVersion()
     end
 end

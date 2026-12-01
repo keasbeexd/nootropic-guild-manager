@@ -90,4 +90,18 @@ assert(#sent == 2 and sent[2][2] == "V\t3.6.0" and sent[2][3] == "RAID")
 -- not in a group: nothing to say
 group = nil; now = now + 61
 assert(R:SayVersion() == false)
+
+-- 3.5: a newer release heard in a group or the version channel is remembered
+-- for the next login, so Get Connected knows before the channel is joined
+do
+  local st = {}
+  ns.DB.Settings = function() return st end
+  R:Heard("3.9.0")
+  assert(st.heardVersion == "3.9.0")
+  R:Heard("3.8.0")
+  assert(st.heardVersion == "3.9.0", "never goes back")
+  R.heard = {} -- a new session
+  assert(R:NewestVersion() == "3.9.0", "known at login")
+  ns.DB.Settings = nil
+end
 print("OK")

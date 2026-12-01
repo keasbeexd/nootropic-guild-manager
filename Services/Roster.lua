@@ -567,7 +567,19 @@ function R:NewestVersion()
     end
     for v in pairs(R.heard) do consider(v) end
     consider(g and g.peon and g.peon.release)
+    -- 3.5: the newest heard in earlier sessions (groups, the version channel),
+    -- so Get Connected knows at login, before the channel is joined
+    local st = ns.DB.Settings and ns.DB:Settings()
+    consider(st and st.heardVersion)
     return newest
+end
+
+-- A newer release heard (a group member, or two players in the version
+-- channel): for this session, and remembered for the next login.
+function R:Heard(v)
+    R.heard[v] = true
+    local st = ns.DB.Settings and ns.DB:Settings()
+    if st and (not st.heardVersion or ns.CompareVersions(v, st.heardVersion) > 0) then st.heardVersion = v end
 end
 
 -- Is this member's copy older than the newest one in the guild?
@@ -642,7 +654,7 @@ function R:HeardVersion(msg, channel, sender)
         -- they're behind: tell the group (once a minute at most)
         R:SayVersion()
     elseif not R.heard[v] then
-        R.heard[v] = true
+        R:Heard(v)
         R:CheckVersion()
     end
 end
