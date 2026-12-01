@@ -265,6 +265,8 @@ DB.PERMS = {
       hint = "The Ban List window. Everyone is still warned when they invite someone banned." },
     { group = "Members", key = "banreason", label = "See ban reasons",
       hint = "Why someone was banned, in the Ban List and the warnings." },
+    { group = "Members", key = "ranktools", label = "Use the rank tools",
+      hint = "Rank Tools: alts onto the alt ranks, and setting ranks, kicking or banning many at once. Every change is still a click, and the game's own rank settings still decide whose rank you may change." },
     { group = "Officers", key = "officerlog", label = "Write in the Officer Log",
       hint = "Officer data: the game only gives it to ranks it marks Officer, so this can only be narrowed." },
     { group = "Officers", key = "audit", label = "See the Audit tab",
@@ -303,6 +305,28 @@ function DB:Rule(name)
 end
 
 function DB:FeatureOn(key) return self:Rule("feat_" .. key) ~= "0" end
+
+-- Alt ranks (3.5, docs/RANKS.md): GS:rank_alt, GS:rank_offalt = a rank
+-- index (0 = Guild Master), "" = not used (Officer alt rank: same as Alt rank).
+DB.RANK_RULES = { alt = true, offalt = true }
+function DB:RankRule(key)
+    local v = tonumber(self:Rule("rank_" .. key) or "")
+    return v
+end
+function DB:SetRankRule(key, index)
+    if not self.RANK_RULES[key] then return nil, "Unknown setting." end
+    if not self:IsGuildMaster() then return nil, "Only the Guild Master can change this." end
+    if index ~= nil and (index < 1 or index > 9) then return nil, "Not a rank alts can have." end
+    return ns.Sync:Set("GS:rank_" .. key, index and tostring(index) or "")
+end
+-- The rank an alt should have: alts of officers get the Officer alt rank
+-- when it's set; nil when alt ranks aren't used.
+function DB:AltRankFor(mainIsOfficer)
+    local alt = self:RankRule("alt")
+    if not alt then return nil end
+    if mainIsOfficer then return self:RankRule("offalt") or alt end
+    return alt
+end
 
 -- "Everyone uses the guild's ..." (rmsg: recruitment messages, imsg: the install reminder text)
 function DB:SetLock(key, on)

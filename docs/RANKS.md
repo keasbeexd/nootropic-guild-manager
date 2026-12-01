@@ -23,9 +23,11 @@ rank, kicks or bans on its own.
 - `C_GuildInfo.GetGuildRankOrder(guid)` (reading ranks), `CanGuildPromote()`,
   `CanGuildDemote()`, `CanGuildRemove()` and `GuildControlGetRankFlags`: what
   your rank may do. Nobody can move anyone to or above their own rank.
-- **Being tested (3.5.0-test5):** whether one click runs several lines. If it
-  does, Apply works through the list a batch per click ("Apply: 6 left");
-  if not, one change per click, as GRM.
+- **Tested:** one click runs several lines (test5), up to **255 characters**
+  of macro text (test6: 12 of 14 lines ran, 245 characters; the 13th would
+  pass 255). The server took 12 rank changes from one click without
+  refusing any. So Apply packs as many lines as fit in 255 bytes per click
+  (about 12 one-step changes) and says how many are left ("Apply: 18 left").
 
 ## Who
 
@@ -107,8 +109,9 @@ rank changes and kicks); the officer log notes "by the rank tools, <who>".
 
 ## Steps
 
-1. Test builds: SetGuildRankOrder is forbidden (test4); next, whether one
-   click of a secure macro button runs several lines (test5).
+1. Test builds (done): SetGuildRankOrder is forbidden (test4); one click
+   of a secure macro button runs several lines (test5), up to 255
+   characters (test6).
 2. Permissions row and the two alt rank settings, in game and on NGM Peon
    (both lists, the parser, the dashboard's Permissions tab); Keep as is
    records.
