@@ -1163,7 +1163,7 @@ end
 --   HALL OF FAME: Fish caught (all time)
 --   1. Marc 1,204
 --   ...
---   Our guild leaderboards, kept by the NGM Addon (Nootropic Guild Manager): get it on CurseForge or Wago to be on them!
+--   Our guild leaderboards, kept by Nootropic Guild Manager (NGM Addon): get it on CurseForge or Wago to be on them!
 function HF:PostLines(key, period, month)
     local stat = self.BY_KEY[key]
     if not stat then return nil end
@@ -1176,7 +1176,7 @@ function HF:PostLines(key, period, month)
         if #lines > self.POST_TOP then break end
     end
     if #lines == 1 then return nil end
-    lines[#lines + 1] = "Our guild leaderboards, kept by the NGM Addon (Nootropic Guild Manager): get it on CurseForge or Wago to be on them!"
+    lines[#lines + 1] = "Our guild leaderboards, kept by Nootropic Guild Manager (NGM Addon): get it on CurseForge or Wago to be on them!"
     return lines
 end
 
