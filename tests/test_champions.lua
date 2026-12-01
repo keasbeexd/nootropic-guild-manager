@@ -195,30 +195,26 @@ assert(post[#post]:find("NGM Addon", 1, true) and post[#post]:find("CurseForge o
 for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
 assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
 assert(HF:PostLines("nope", "all", month) == nil)
--- (3.5) a secure macro button posts the card: "/g" lines, in order, one click
--- (the game blocks addon guild chat sent outside a click)
+-- (3.5) a secure macro button posts the card's first line (the game blocks
+-- addon guild chat outside a click); the rest follow a second apart
 HF.lastPost = nil -- (the announcement above started the 30 s gap too)
 local m1 = HF:CardMacro("kills", "all")
-assert(m1:find("^/g HALL OF FAME: Kills %(all time%)\n/g 1%. ") and #m1 <= 255, m1)
-local n = 0
-for _ in m1:gmatch("/g ") do n = n + 1 end
-assert(n == #post, "every line in one click")
+assert(m1 == "/g HALL OF FAME: Kills (all time)", m1)
+local timers2, sent2 = {}, {}
+local realAfter = C_Timer.After
+C_Timer.After = function(t, fn) timers2[#timers2 + 1] = { t = t, fn = fn } end
+SendChatMessage = function(msg, chan) sent2[#sent2 + 1] = msg end
 HF:CardRan("kills", "all")
+assert(#timers2 == #post - 1 and timers2[1].t == 1 and timers2[2].t == 2, "a second apart")
+for _, x in ipairs(timers2) do x.fn() end
+assert(#sent2 == #post - 1 and sent2[1]:find("^1%. ") and sent2[#sent2]:find("NGM Addon", 1, true), "in order")
+C_Timer.After = realAfter
 assert(HF:CardMacro("deaths", "all") == "", "30 s between posts")
-assert(HF:PostWait() > 0)
 GetTime = function() return 100 end
 assert(HF:CardMacro("deaths", "all") ~= "")
 GetTime = function() return 1 end
--- a post longer than 255 characters goes in more than one click
-local chunks = HF.Chunks({ string.rep("a", 200), string.rep("b", 200), "c" })
-assert(#chunks == 2 and chunks[1] == "/g " .. string.rep("a", 200) and chunks[2]:find("\n/g c$"), #chunks)
-for _, c in ipairs(chunks) do assert(#c <= 255) end
+-- one line never passes 255 with the /g in front
 assert(#HF.Chunks({ string.rep("x", 300) })[1] <= 255, "a very long line is cut to fit")
-HF.posting = nil
-HF:PostRan("t", function() return { string.rep("a", 200), string.rep("b", 200) } end)
-assert(HF:PostingLeft("t") == 1 and HF:PostMacro("t", function() return {} end):find("^/g b"), "the button holds the next part")
-HF:PostRan("t", function() return {} end)
-assert(HF:PostingLeft("t") == nil, "done")
 
 -- a member can't award themselves titles: champs in their own record is ignored
 put("Grud Sama", { kills = 50, deaths = 9 }, { kills = 50, deaths = 9, champs = 99 })

@@ -1084,9 +1084,7 @@ HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
 -- Posting lines to guild chat (3.5). On WoW: Forever an addon may post
 -- guild chat only during a click (3.5.0-test11: lines sent from a timer
 -- were blocked). A secure macro button gets past that, as other addons do:
--- its click runs "/g <line>" lines as if the player typed them, each its
--- own message, in order. One click runs at most 255 characters, so a long
--- post goes in more than one click (the button then says "Next").
+-- its click runs a "/g <line>" as if the player typed it.
 HF.MACRO_MAX = 255
 HF.POST_ABANDON = 120
 
@@ -1112,42 +1110,63 @@ function HF.Chunks(lines)
     return chunks
 end
 
--- A post under way for this button, or nil
-local function Under(self, tag)
-    local p = self.posting
-    if not p or p.tag ~= tag or GetTime() - (p.at or 0) > self.POST_ABANDON then return nil end
-    return p
-end
+-- (3.5.0-test12: even one click's "/g" lines arrive out of order, so lines
+-- must go out at least a moment apart.) The click posts the first line
+-- through the secure button; the rest follow from a timer, POST_STEP
+-- apart. 3.5.0-test11 saw timer-sent guild chat blocked while the Guild &
+-- Communities window was open; test13 checks it with that window closed.
+HF.POST_STEP = 1
 
--- The macro the button should hold now: the post's next part, or the
--- start of a new one (build: makes the lines). "" when there's nothing.
+-- The macro the button should hold now: the post's first line. "" when there's nothing.
 function HF:PostMacro(tag, build)
-    local p = Under(self, tag)
-    if p then return p.chunks[p.i] or "" end
     local lines = build()
-    return lines and HF.Chunks(lines)[1] or ""
+    if not (lines and lines[1]) then return "" end
+    return HF.Chunks({ lines[1] })[1] or ""
 end
 
--- Clicks left after this one for the post under way, or nil
-function HF:PostingLeft(tag)
-    local p = Under(self, tag)
-    return p and (#p.chunks - p.i + 1) or nil
-end
+function HF:PostingLeft() return nil end
 
--- After the button's click ran its macro: on to the next part (or done).
--- Returns true when this click started a post.
+-- After the button's click ran (the first line is out): the rest, a step apart.
 function HF:PostRan(tag, build)
-    local p = Under(self, tag)
-    if p then
-        p.i, p.at = p.i + 1, GetTime()
-        if p.i > #p.chunks then self.posting = nil end
-        return false
-    end
-    local chunks = HF.Chunks(build() or {})
+    local lines = build() or {}
     self.lastPost = GetTime()
-    self.posting = #chunks > 1 and { tag = tag, chunks = chunks, i = 2, at = GetTime() } or nil
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    for k = 2, #lines do
+        C_Timer.After((k - 1) * self.POST_STEP, function()
+            if InCombatLockdown and InCombatLockdown() then return end
+            pcall(send, lines[k], "GUILD")
+        end)
+    end
     return true
 end
+
+-- Announce Champions: the button's macro now ("" when there's nothing to
+-- post), and what to do after its click ran (the champions are marked
+-- announced when a post starts).
+function HF:AnnounceMacro()
+    if not self:CanAnnounce() then return "" end
+    local won = HF.PrevMonth(HF.Month())
+    return self:PostMacro("announce", function() return self:AnnounceLines(won) end)
+end
+
+function HF:AnnounceRan()
+    local won = HF.PrevMonth(HF.Month())
+    if not self:AnnounceLines(won) then return end
+    if self:PostRan("announce", function() return self:AnnounceLines(won) end) then
+        ns.Sync:Set("HA:" .. won, tostring(ns.DB:Now()))
+    end
+end
+
+------------------------------------------------------------------------
+-- Posting one card in guild chat (whoever may announce champions, by
+-- click, never automatic): a heading, its top 3 a line each, and where it
+-- comes from, so guildmates without the NGM Addon see it. Sent by a secure
+-- macro button (HF:PostMacro below): the game blocks addon guild chat
+-- outside a click.
+------------------------------------------------------------------------
+HF.POST_TOP = 3
+HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
+
 
 -- "November", "October" or "all time", for the period a card shows.
 function HF.PeriodName(period, month)
