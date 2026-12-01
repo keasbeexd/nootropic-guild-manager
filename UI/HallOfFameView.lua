@@ -144,10 +144,14 @@ function HV:FillCard(c, stat, data)
         local macro = canPost and #list > 0 and HF:CardMacro(stat.key, self:Period()) or ""
         c.Post:SetAttribute("macrotext", macro)
         c.Post:SetEnabled(macro ~= "")
-        -- a post longer than one click: the button sends the rest
-        c.Post:SetText(HF:CardPostingLeft(stat.key, self:Period()) and "Next" or "Post")
+        -- a post under way: "Next 2/5", wider and lit, one line a click
+        local prog = HF:CardProgress(stat.key, self:Period())
+        c.Post:SetText(prog and ("Next %d/%d"):format(prog.next, prog.total) or "Post")
+        c.Post:SetWidth(prog and 74 or 42)
+        if prog then c.Post:LockHighlight() else c.Post:UnlockHighlight() end
+        c.posting = prog ~= nil
     end
-    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", canPost and -54 or -8, -16)
+    c.Title:SetPoint("RIGHT", c, "TOPRIGHT", canPost and (c.posting and -86 or -54) or -8, -16)
     for i, r in ipairs(c.rows) do
         local p = list[i]
         if p then
@@ -251,10 +255,21 @@ function HV:ShowPostTip(btn, c)
     if not c.stat then return end
     local HF = ns.HallOfFame
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    local prog = HF:CardProgress(c.stat.key, self:Period())
+    if prog then
+        -- a post under way: what this click sends, and what's left
+        GameTooltip:AddLine(("Post line %d of %d"):format(prog.next, prog.total))
+        GameTooltip:AddLine("One line a click: the game lets addons post one chat line per click.", 1, 1, 1, true)
+        for k = prog.next, prog.total do
+            GameTooltip:AddLine((k == prog.next and "> " or "   ") .. prog.lines[k], k == prog.next and 1 or 0.6, k == prog.next and 0.82 or 0.6, k == prog.next and 0 or 0.6, true)
+        end
+        GameTooltip:Show()
+        return
+    end
     GameTooltip:AddLine("Post to guild chat")
     local lines = HF:PostLines(c.stat.key, self:Period())
     if lines then
-        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", in guild chat:", 1, 1, 1)
+        GameTooltip:AddLine("Posts this card's top " .. HF.POST_TOP .. ", " .. HF.PeriodName(self:Period()) .. ", in guild chat, one line a click (the button turns into Next):", 1, 1, 1, true)
         for _, l in ipairs(lines) do GameTooltip:AddLine(l, 0.25, 1, 0.25, true) end
     else
         GameTooltip:AddLine("Nobody is on this card yet.", 1, 1, 1, true)
@@ -377,7 +392,9 @@ function HV:Refresh()
         local macro = HF:AnnounceMacro()
         self.announceButton:SetAttribute("macrotext", macro)
         self.announceButton:SetEnabled(macro ~= "")
-        self.announceButton:SetText(HF:PostingLeft("announce") and "Announce: Next Part" or "Announce Champions")
+        local prog = HF:PostProgress("announce")
+        self.announceButton:SetText(prog and ("Announce: Next %d/%d"):format(prog.next, prog.total) or "Announce Champions")
+        if prog then self.announceButton:LockHighlight() else self.announceButton:UnlockHighlight() end
     end
     if data.peon then
         self.title:SetText("Hall of Fame  " .. GRAY .. "- from NGM Peon, for the whole guild|r")

@@ -195,41 +195,31 @@ assert(post[#post]:find("NGM Addon", 1, true) and post[#post]:find("CurseForge o
 for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
 assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
 assert(HF:PostLines("nope", "all", month) == nil)
--- (3.5) the click posts the card's first line through a secure macro
--- button; each next line goes out when our previous one shows in guild chat
+-- (3.5) one line per click: the button (a secure macro) holds the next line,
+-- "Next 2/5" after the first; the game blocks addon chat outside a click
 HF.lastPost = nil -- (the announcement above started the 30 s gap too)
-local m1 = HF:CardMacro("kills", "all")
-assert(m1 == "/g HALL OF FAME: Kills (all time)", m1)
-local sent2 = {}
-SendChatMessage = function(msg, chan) sent2[#sent2 + 1] = msg end
-HF:CardRan("kills", "all")
-assert(#sent2 == 0, "nothing more until the first line shows")
-HF:ChainNext("someone else", "Probably Shawn")
-HF:ChainNext(post[1], "Probably Shawn")
-assert(#sent2 == 0, "only our own line moves it on")
-for k = 1, #post - 1 do
-  HF:ChainNext(post[k], ns.PlayerFullName())
-  assert(sent2[k] == post[k + 1], "in order: " .. tostring(sent2[k]))
+assert(HF:CardMacro("kills", "all") == "/g HALL OF FAME: Kills (all time)")
+HF:CardRan("kills", "all") -- the first click ran
+local prog = HF:CardProgress("kills", "all")
+assert(prog and prog.next == 2 and prog.total == #post)
+for k = 2, #post do
+  assert(HF:CardMacro("kills", "all") == "/g " .. post[k], "line " .. k .. " in order")
+  HF:CardRan("kills", "all")
 end
-assert(#sent2 == #post - 1 and HF.chain == nil, "all sent, done")
+assert(HF:CardProgress("kills", "all") == nil, "every line posted")
 assert(HF:CardMacro("deaths", "all") == "", "30 s between posts")
 GetTime = function() return 100 end
 assert(HF:CardMacro("deaths", "all") ~= "")
--- the game holds a line back: the button carries on, a click per line
-sent2 = {}
+-- another card's button isn't the one carrying a post
 HF:CardRan("deaths", "all")
-local dl = HF:PostLines("deaths", "all", month)
-HF:ChainNext(dl[1], ns.PlayerFullName())
-assert(sent2[1] == dl[2])
-HF:ChainHeld() -- (blocked, or it never showed)
-assert(HF:CardPostingLeft("deaths", "all") == #dl - 1, tostring(HF:CardPostingLeft("deaths", "all")))
-assert(HF:CardMacro("deaths", "all") == "/g " .. dl[2], "the held line goes again, by click")
-HF:CardRan("deaths", "all")
-assert(HF:CardMacro("deaths", "all") == "/g " .. dl[3])
-HF.chain = nil
+assert(HF:CardProgress("kills", "all") == nil and HF:CardProgress("deaths", "all") ~= nil)
+-- a post nobody finishes is dropped after a while
+GetTime = function() return 100 + HF.POST_ABANDON + 1 end
+assert(HF:CardProgress("deaths", "all") == nil)
+HF.post = nil
 GetTime = function() return 1 end
 -- one line never passes 255 with the /g in front
-assert(#HF.Chunks({ string.rep("x", 300) })[1] <= 255, "a very long line is cut to fit")
+assert(#HF.MacroLine(string.rep("x", 300)) <= 255, "a very long line is cut to fit")
 
 -- a member can't award themselves titles: champs in their own record is ignored
 put("Grud Sama", { kills = 50, deaths = 9 }, { kills = 50, deaths = 9, champs = 99 })

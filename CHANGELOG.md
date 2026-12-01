@@ -4,7 +4,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## 3.5.0
 
-- **Hall of Fame posts as a list.** One click on a card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), its top 3 a line each, and where it's from, each its own guild chat line, in order (sent as if you typed them, the way the game allows). Announce Champions works the same way.
+- **Hall of Fame posts as a list.** A card's Post sends a heading ("HALL OF FAME: Fish caught (all time)"), then the button turns into **Next 2/5**: each click posts the next line (its top 3, then where it's from), always in order. The game lets addons post one chat line per click. Announce Champions works the same way.
 - **The Guild Info code can't be switched off by deleting it.** Once the Guild Master has set any permission, switch or lock, a missing line counts like a wrong one: everyone's permissions are Guild Master only until it's back. With every rule at its default, no line is needed.
 - **Nootropic Guild Manager (NGM Addon)** in the game's addon list, as on the addon sites.
 - **Rank Tools** (Find's Rank Tools button, `/ngm ranktools`), for ranks the Guild Master allows (Permissions: Use the rank tools; Guild Master only by default):
