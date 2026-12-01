@@ -38,7 +38,7 @@ function DV:Build()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
-    ns.Gamepad:Register(f, "window")
+    ns.Gamepad:Register(f, "window", { search = function() return DV.search end, menu = true, legend = true })
     W.SetTitle(f, "Do Not Whisper")
     self.frame = f
 
@@ -105,6 +105,7 @@ function DV:InitRow(row, e)
         row:SetHeight(ROW_H)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        if ns.Gamepad then ns.Gamepad:Menu(row) end -- X opens the right-click menu
         row.Name = row:CreateFontString(nil, "OVERLAY", "NGMFontText")
         row.Name:SetPoint("LEFT", 6, 0)
         row.Name:SetWidth(170)

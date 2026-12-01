@@ -457,6 +457,7 @@ end
 local function BuildRow(row)
     row:SetHeight(ROW_H)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if ns.Gamepad then ns.Gamepad:Menu(row) end -- X opens the right-click menu
     row.Stripe = row:CreateTexture(nil, "BACKGROUND")
     row.Stripe:SetAllPoints()
     row.Stripe:SetColorTexture(1, 1, 1, 0.035)

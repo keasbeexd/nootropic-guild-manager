@@ -113,6 +113,7 @@ local function Card(parent)
     c.Post:Hide()
     c:EnableMouse(true)
     c:SetScript("OnEnter", function(self) HV:ShowCardTip(self) end)
+    ns.Gamepad:Focusable(c) -- a controller can select the card for its tooltip
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return c
 end
@@ -267,7 +268,7 @@ function HV:Build(frame)
         end
         W.ShowMenu(btn, items)
     end)
-    W.Tooltip(periodBtn, "Period", "All time, or just this month or last month (UTC). November 2026, when WoW: Forever opened, counts from zero. Without NGM Peon, a member's first month after that counts from when they installed the NGM Addon.")
+    W.Tooltip(periodBtn, "Period", "All time, or just this month or last month (from midnight in the guild's time zone). November 2026, when WoW: Forever opened, counts from zero. Without NGM Peon, a member's first month after that counts from when they installed the NGM Addon.")
     self.periodButton = periodBtn
 
     -- officers: post last month's champions to guild chat (one click, never automatic)
@@ -418,7 +419,8 @@ function HV:Refresh()
     end
     note = note .. " A person's main and alts count as one."
     if period ~= "all" then
-        note = note .. (data.peon and " Months run in UTC." or " Months run in UTC; after November 2026, a member's first month counts from when they installed the NGM Addon.")
+        local months = ns.HallOfFame.MonthStart(ns.HallOfFame.Month()) and " Months start at midnight in the guild's time zone." or " Months run in UTC."
+        note = note .. (data.peon and months or months:sub(1, -2) .. "; after November 2026, a member's first month counts from when they installed the NGM Addon.")
     end
     if (data.hidden or 0) > 0 then
         note = note .. (" %d left out by officers."):format(data.hidden)

@@ -6,7 +6,8 @@
 
       HF:<member> = "1;<month>;<all time>;<this month>;<last month id>;<last month>"
 
-    <month> is the UTC month the record was written in (202611); each list
+    <month> is the month the record was written in (202611; HF.Month: the
+    guild's time zone from GS:months, else UTC); each list
     is "key=n,key=n" (keys in HF.STATS). "This month" and "last month" are
     worked out by the member's own copy from a snapshot taken the first time
     it reads the statistics in a new month, so the first month counts from
@@ -34,7 +35,7 @@ HF.PUBLISH_EVERY = 600 -- shared again at most every 10 minutes (and at login)
 -- key, statistic id(s), label, icon. A list of ids is added up.
 HF.STATS = {
     { key = "champs",   label = "Most Champion Wins", icon = "Interface\\Icons\\INV_Crown_01", computed = true, noChampion = true,
-      tip = "Champion titles: each card's leader for a month (all of them, on a tie) wins its title. Crowned on the 2nd of the next month (UTC) by NGM Peon, or without it by an officer's NGM Addon, so nobody can award themselves one." },
+      tip = "Champion titles: each card's leader for a month (all of them, on a tie) wins its title. Crowned on the 2nd of the next month (the guild's time zone) by NGM Peon, or without it by an officer's NGM Addon, so nobody can award themselves one." },
     { key = "social",   label = "Social Butterfly", icon = "Interface\\Icons\\Spell_Holy_MindVision", rate = 8, since = 1793491200,
       format = function(n) return ("%.1f h"):format(n / 4) end,
       tip = "Hours spent in guild chat conversations: 15-minute blocks where you and at least one guildmate both spoke (8 blocks a day at most). Only the count is shared, never what was said." },
@@ -73,15 +74,97 @@ HF.BOSS_IDS = {
 
 local function Me() return ns.PlayerFullName() end
 
--- UTC month as a number: 202611
-function HF.Month(t)
-    return tonumber(date("!%Y%m", t or time()))
-end
-
 function HF.PrevMonth(m)
     local y, mo = math.floor(m / 100), m % 100
     if mo == 1 then return (y - 1) * 100 + 12 end
     return y * 100 + mo - 1
+end
+
+function HF.NextMonth(m)
+    local y, mo = math.floor(m / 100), m % 100
+    if mo == 12 then return (y + 1) * 100 + 1 end
+    return y * 100 + mo + 1
+end
+
+-- Months follow the guild's time zone (3.4): GS:months holds when each
+-- month starts, "<first month>;<start>,<start>,..." (seconds, base 36, one
+-- per month in a row). NGM Peon writes it from its time zone (Event
+-- Settings); without NGM Peon, the Guild Master's copy writes it from their
+-- computer's clock. Every copy then turns the month at the same moment.
+-- Without it (or outside its range), months are UTC, as before 3.4.
+HF.MONTHS_BACK, HF.MONTHS_AHEAD = 2, 12
+
+function HF.DecodeMonths(v)
+    local first, list = (v or ""):match("^(%d%d%d%d%d%d);([%w,]+)$")
+    first = tonumber(first)
+    if not first or first % 100 < 1 or first % 100 > 12 then return nil end
+    local starts, prev = {}, nil
+    for x in list:gmatch("[^,]+") do
+        local t = tonumber(x, 36)
+        if not t or (prev and t <= prev) or #starts >= 40 then return nil end
+        starts[#starts + 1], prev = t, t
+    end
+    if #starts < 2 then return nil end
+    return { first = first, starts = starts }
+end
+
+function HF.EncodeMonths(first, starts)
+    local parts = {}
+    for i, t in ipairs(starts) do parts[i] = ns.Sync.Base36(math.floor(t)) end
+    return first .. ";" .. table.concat(parts, ",")
+end
+
+local monthsCache = {}
+local function Months()
+    local rec = ns.Sync and ns.Sync.Plan and ns.Sync:Plan("GS:months")
+    local v = rec and rec.v or ""
+    if monthsCache.v ~= v then monthsCache.v, monthsCache.d = v, HF.DecodeMonths(v) end
+    return monthsCache.d
+end
+
+-- The month (202611) a moment falls in.
+function HF.Month(t)
+    t = t or time()
+    local d = Months()
+    -- the last start only ends the month before it
+    if d and t >= d.starts[1] and t < d.starts[#d.starts] then
+        local m = d.first
+        for i = 2, #d.starts do
+            if t < d.starts[i] then return m end
+            m = HF.NextMonth(m)
+        end
+    end
+    return tonumber(date("!%Y%m", t))
+end
+
+-- When a month starts, or nil when GS:months doesn't say (then UTC).
+function HF.MonthStart(month)
+    local d = Months()
+    if not d then return nil end
+    local m = d.first
+    for i = 1, #d.starts do
+        if m == month then return d.starts[i] end
+        m = HF.NextMonth(m)
+    end
+    return nil
+end
+
+-- The Guild Master's copy, without NGM Peon: their clock's month starts
+-- (local midnight on the 1st). Returns true when it wrote them.
+function HF:WriteMonths(now)
+    now = now or ns.DB:Now()
+    if not (ns.DB.IsGuildMaster and ns.DB:IsGuildMaster() and ns.Sync.readyFor) then return false end
+    if ns.Sync.PeonGuild and ns.Sync:PeonGuild() then return false end -- NGM Peon's time zone
+    local first = tonumber(date("%Y%m", now))
+    for _ = 1, HF.MONTHS_BACK do first = HF.PrevMonth(first) end
+    local starts, m = {}, first
+    for i = 1, HF.MONTHS_BACK + HF.MONTHS_AHEAD + 1 do
+        starts[i] = time({ year = math.floor(m / 100), month = m % 100, day = 1, hour = 0, min = 0, sec = 0 })
+        m = HF.NextMonth(m)
+    end
+    local v = HF.EncodeMonths(first, starts)
+    if ns.Sync:Value("GS:months") == v then return false end
+    return ns.Sync:Set("GS:months", v) and true or false
 end
 
 ------------------------------------------------------------------------
@@ -634,7 +717,7 @@ end
 function HF:RecordChampions(now)
     now = now or ns.DB:Now()
     if not (ns.IsOfficer() and ns.Sync.readyFor) or self:PeonCrowns() then return false end
-    if tonumber(date("!%d", now)) < self.RECORD_ON_DAY then return false end
+    if now < HF.CrownTime(HF.Month(now)) then return false end
     -- crown from the board everyone sees, brought up to date first
     self:ShareBoards(HF.Month(now))
     local last = HF.PrevMonth(HF.Month(now))
@@ -807,8 +890,11 @@ local function UTCDay(y, m, d)
 end
 HF.UTCDay = UTCDay
 
--- When `month`'s champions-of-the-month-before are crowned.
+-- When `month`'s champions-of-the-month-before are crowned: the start of
+-- the 2nd (the guild's time zone, or UTC).
 function HF.CrownTime(month)
+    local start = HF.MonthStart(month)
+    if start then return start + (HF.RECORD_ON_DAY - 1) * 86400 end
     return UTCDay(math.floor(month / 100), month % 100, HF.RECORD_ON_DAY)
 end
 
@@ -1055,6 +1141,10 @@ function HF:Init()
     -- together don't both crown: the first one's record reaches the other)
     C_Timer.After(120 + math.random() * 60, record)
     C_Timer.NewTicker(3600, record)
+    -- the Guild Master, without NGM Peon: when months start (their clock)
+    local months = ns.Safe(function() HF:WriteMonths() end, "HallOfFame")
+    C_Timer.After(60, months)
+    C_Timer.NewTicker(3600, months)
     -- officers, without NGM Peon: the one board everyone sees
     local share = ns.Safe(function() HF:ShareBoards() end, "HallOfFame")
     C_Timer.After(90 + math.random() * 20, share)

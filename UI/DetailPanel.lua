@@ -534,6 +534,7 @@ local function BuildProfRow(parent)
     local r = CreateFrame("Button", nil, parent)
     r:SetSize(INNER, 22)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    if ns.Gamepad then ns.Gamepad:Menu(r) end -- X opens the right-click menu
     r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     r:GetHighlightTexture():SetAlpha(0.3)
 
@@ -649,6 +650,7 @@ function DP:RefreshRaids(e)
             r.Text:SetWidth(INNER)
             r.Text:SetJustifyH("LEFT")
             r:EnableMouse(true)
+            ns.Gamepad:Focusable(r) -- a controller can select it for its tooltip
             r:SetScript("OnEnter", function(self)
                 if not self.def.detail then return end
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

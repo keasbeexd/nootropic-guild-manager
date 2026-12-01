@@ -31,7 +31,7 @@ function RV:Build()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
-    ns.Gamepad:Register(f, "window")
+    ns.Gamepad:Register(f, "window", { search = function() return RV.search end, legend = true })
     self.frame = f
 
     local search = CreateFrame("EditBox", "NootropicGMRecipesSearch", f, "SearchBoxTemplate")
