@@ -604,25 +604,6 @@ function O:BuildPermissions()
         elseif perm.key == "imsg" then
             self.lockImsg = L:Check("Everyone uses the guild's install reminder text", "On: nobody can use their own text. Off: the guild's is where everyone starts.",
                 function(on) local ok, err = ns.DB:SetLock("imsg", on) if not ok and err then ns:Print(err) end O:Refresh() end)
-        elseif perm.key == "ranktools" then
-            -- the alt ranks sit with the rank tools (3.5, docs/RANKS.md)
-            self.rankRules = {}
-            for _, rr in ipairs({
-                { key = "alt", label = "Alt rank", hint = "The rank alts should have. Rank Tools lists every alt that isn't on it." },
-                { key = "offalt", label = "Officer alt rank", hint = "The rank for alts of officers (a main whose rank is an officer rank in the game). Not set: the Alt rank." },
-            }) do
-                local yy = L:Row(28)
-                local l2 = L.panel:CreateFontString(nil, "OVERLAY", "NGMFontText")
-                l2:SetPoint("TOPLEFT", 34, yy - 4)
-                l2:SetWidth(236)
-                l2:SetJustifyH("LEFT")
-                l2:SetText(rr.label)
-                local b2 = W.Button(L.panel, "", 210, 22)
-                b2:SetPoint("TOPLEFT", 276, yy)
-                b2:SetScript("OnClick", function(b) O:RankRuleMenu(b, rr.key) end)
-                W.Tooltip(b2, rr.label, rr.hint)
-                self.rankRules[#self.rankRules + 1] = { key = rr.key, btn = b2 }
-            end
         end
     end
     L:Header("Features, for the whole guild")
@@ -640,45 +621,10 @@ function O:BuildPermissions()
     return outer
 end
 
--- The alt rank pickers' text: the rank's name, or what not set means.
-function O:RankRuleText(key)
-    local DB = ns.DB
-    local idx = DB:RankRule(key)
-    if idx then
-        for _, r in ipairs(DB:GuildRanks()) do if r.index == idx then return r.name end end
-        return "Rank " .. (idx + 1)
-    end
-    return key == "offalt" and "Same as Alt rank" or "Not used"
-end
-
-function O:RankRuleMenu(owner, key)
-    local DB = ns.DB
-    local function Set(idx)
-        local ok, err = DB:SetRankRule(key, idx)
-        if not ok and err then ns:Print("|cffff2020" .. err .. "|r") end
-        O:Refresh()
-    end
-    local items = { { text = key == "offalt" and "Officer alt rank" or "Alt rank", isTitle = true } }
-    items[#items + 1] = { text = key == "offalt" and "Same as Alt rank" or "Not used", radio = true,
-        checked = function() return DB:RankRule(key) == nil end, func = function() Set(nil) end }
-    for _, r in ipairs(DB:GuildRanks()) do
-        if r.index ~= 0 then
-            items[#items + 1] = { text = r.name, radio = true,
-                checked = function() return DB:RankRule(key) == r.index end, func = function() Set(r.index) end }
-        end
-    end
-    W.ShowMenu(owner, items)
-end
-
 function O:RefreshPermControls()
     if not self.permRows then return end
     local DB, GR = ns.DB, ns.GuildRules
     local gm = DB:IsGuildMaster()
-    for _, rr in ipairs(self.rankRules or {}) do
-        rr.btn:SetText(self:RankRuleText(rr.key))
-        rr.btn:SetEnabled(gm)
-        rr.btn:SetAlpha(gm and 1 or 0.7)
-    end
     for _, row in ipairs(self.permRows) do
         row.btn:SetText(DB:PermText(row.key))
         -- too long for the button (a long rank name, say): without "(default)"

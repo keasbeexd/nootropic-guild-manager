@@ -201,7 +201,7 @@ function DC:Changes(since)
         local typ = key:match("^(%u+):")
         -- 3.1: events made in game and sign-ups too (not NGM Peon's own copies)
         -- 3.2: the Guild Master's rules (GS:perm_ / feat_ / lock_), so NGM Peon applies them too
-        local rule = typ == "GS" and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_") or key:find("^GS:rank_"))
+        local rule = typ == "GS" and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_"))
         if (typ == "M" or typ == "RL" or typ == "EG" or rule or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
             and ns.Sync.ValidValue(typ, rec.v) then
             out[#out + 1] = { key = key, v = rec.v or "", t = rec.t, a = rec.a }
@@ -420,7 +420,7 @@ function DC:ApplyPeon(code)
             -- 3.4: when Hall of Fame months start, in the guild's time zone
             or r.key == "GS:months"
             -- 3.2: rules the Guild Master set on the dashboard (written as them)
-            or (typ == "GS" and (r.key:find("^GS:perm_") or r.key:find("^GS:feat_") or r.key:find("^GS:lock_") or r.key:find("^GS:rank_")) ~= nil)
+            or (typ == "GS" and (r.key:find("^GS:perm_") or r.key:find("^GS:feat_") or r.key:find("^GS:lock_")) ~= nil)
         if not wanted then
             out.refused = out.refused + 1
         else

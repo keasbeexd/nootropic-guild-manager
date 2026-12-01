@@ -742,7 +742,7 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "L" then return self:Allowed(author, "officerlog") end
     if typ == "GS" then
         rest = rest or ""
-        if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest:sub(1, 5) == "rank_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
+        if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
         if rest:sub(1, 4) == "rmsg" then return self:Allowed(author, "rmsg") end
         if rest:sub(1, 4) == "imsg" then return self:Allowed(author, "imsg") end
         -- when Hall of Fame months start (3.4): NGM Peon's time zone, or the Guild Master's clock
@@ -809,7 +809,7 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
         -- officers may pass on anyone's; the author must still have been allowed
         return self:MayWriteEvent(author, rec.v, (self:Store("guild") or {})[ctx.key])
     end
-    if typ == "GS" and (rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest:sub(1, 5) == "rank_" or rest == "officers" or rest == "recruiters"
+    if typ == "GS" and (rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters"
         or rest:sub(1, 4) == "rmsg" or rest:sub(1, 4) == "imsg" or rest == "months") then
         -- (who may author it: PermitsAuthor, above)
         return Same(sender, author) or self:KnownOfficer(sender)
@@ -890,8 +890,6 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
     if (typ == "EV" or typ == "EG" or typ == "EL") and not rest:match("^%w+$") then return false end
     if typ == "ES" and not rest:match("^[gp]%w+:[^:]+$") then return false end
     if typ == "HB" and rest ~= "all" and rest ~= "month" and rest ~= "last" then return false end
-    -- alt ranks (3.5): a rank index or ""
-    if typ == "GS" and rest:sub(1, 5) == "rank_" and not ((rest == "rank_alt" or rest == "rank_offalt") and ((rec.v or "") == "" or rec.v:match("^%d$"))) then return false end
     if typ == "GS" and rest == "months" and (rec.v or "") ~= "" and not (#rec.v <= 400 and rec.v:match("^%d%d%d%d%d%d;[%w,]+$")) then return false end
     -- reminders only about guildmates, holding the time they were sent
     if typ == "IR" then
@@ -1160,7 +1158,7 @@ function S:Materialize(typ, key, member, rec)
     if typ == "GS" then
         -- a rule changed: worked out again on the next read, not a moment
         -- later (an open Permissions menu reads it straight away)
-        if ns.GuildRules and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_") or key:find("^GS:rank_")) then ns.GuildRules.effective = nil end
+        if ns.GuildRules and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_")) then ns.GuildRules.effective = nil end
         ns.Debounce("guildsettings", 0.1, function() ns:Fire("GUILD_SETTINGS_CHANGED") end)
         return
     elseif typ == "RP" then
