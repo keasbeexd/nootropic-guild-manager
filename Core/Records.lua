@@ -61,7 +61,9 @@
                            what isn't on Discord yet; GS:peongot: how far the
                            guild has NGM Peon's news, sent back to it); GS:perm_* (who may do what),
                            GS:officers and GS:recruiters (rank names, from the
-                           game's rank settings) only from the Guild Master
+                           game's rank settings) only from the Guild Master;
+                           GS:months (when Hall of Fame months start) from NGM
+                           Peon or the Guild Master
       L:<member>:<id>      officer log entry                 (officer scope)
       A:<id>               audit entry                       (officer scope)
       JN:<member>          when they joined: "time;inviter"  (officer scope)
@@ -568,7 +570,7 @@ end
 -- NGM Peon's bookkeeping, kept as guild settings so every copy has it: not
 -- something anyone changed, so not in Audit
 S.QUIET_SETTINGS = { ["GS:peonat"] = true, ["GS:peonhas"] = true, ["GS:peongot"] = true,
-    ["GS:evranks"] = true, ["GS:gamechat"] = true, ["GS:peon"] = true }
+    ["GS:evranks"] = true, ["GS:gamechat"] = true, ["GS:peon"] = true, ["GS:months"] = true }
 
 S.PARTS = { tank = true, healer = true, dps = true, going = true, tentative = true, absent = true }
 S.EVENT_KINDS = { "dungeon", "raid", "event" }
@@ -593,7 +595,7 @@ function S:KeepPeonOwn(key, rec)
     rec = { v = (Clean(rec.v):gsub("[%z\1-\30\127]", " ")), t = tonumber(rec.t), a = rec.a }
     local typ = key:match("^(%u+):")
     if not (typ and S.OWN_PEON[typ] and rec.a == S.PEON) then return false end
-    if typ == "GS" and key ~= "GS:peon" and key ~= "GS:evranks" and key ~= "GS:gamechat" then return false end
+    if typ == "GS" and key ~= "GS:peon" and key ~= "GS:evranks" and key ~= "GS:gamechat" and key ~= "GS:months" then return false end
     if not S.ValidValue(typ, rec.v) then return false end
     local own = self:PeonOwn()
     local cur = own[key]
@@ -743,6 +745,8 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
         if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
         if rest:sub(1, 4) == "rmsg" then return self:Allowed(author, "rmsg") end
         if rest:sub(1, 4) == "imsg" then return self:Allowed(author, "imsg") end
+        -- when Hall of Fame months start (3.4): NGM Peon's time zone, or the Guild Master's clock
+        if rest == "months" then return Same(author, S.PEON) or IsGuildMaster(author) end
     end
     return nil
 end
@@ -806,7 +810,7 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
         return self:MayWriteEvent(author, rec.v, (self:Store("guild") or {})[ctx.key])
     end
     if typ == "GS" and (rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters"
-        or rest:sub(1, 4) == "rmsg" or rest:sub(1, 4) == "imsg") then
+        or rest:sub(1, 4) == "rmsg" or rest:sub(1, 4) == "imsg" or rest == "months") then
         -- (who may author it: PermitsAuthor, above)
         return Same(sender, author) or self:KnownOfficer(sender)
     end
@@ -886,6 +890,7 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
     if (typ == "EV" or typ == "EG" or typ == "EL") and not rest:match("^%w+$") then return false end
     if typ == "ES" and not rest:match("^[gp]%w+:[^:]+$") then return false end
     if typ == "HB" and rest ~= "all" and rest ~= "month" and rest ~= "last" then return false end
+    if typ == "GS" and rest == "months" and (rec.v or "") ~= "" and not (#rec.v <= 400 and rec.v:match("^%d%d%d%d%d%d;[%w,]+$")) then return false end
     -- reminders only about guildmates, holding the time they were sent
     if typ == "IR" then
         if not RosterEntry(member) then return false end

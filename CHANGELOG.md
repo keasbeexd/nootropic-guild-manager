@@ -2,6 +2,12 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.4.0
+
+- **Hall of Fame months in the guild's time zone.** A month starts at midnight where the guild plays, not midnight UTC, so "This month" no longer turns over in the evening of the last day for guilds in the Americas. With NGM Peon it's the time zone in its Event Settings; without it, the Guild Master's computer clock. Champions are crowned on the 2nd in that time zone too.
+- **More controller support.** LB / RB switch tabs, X opens the selected row's right-click menu (Find, Recruitment, Do Not Whisper, column headers, professions in a profile) and Y jumps to the search box. A line along the bottom shows these while you play with a controller. Hall of Fame cards and raid readiness can be selected for their tooltips; the resize corner is skipped.
+- **Get Connected in the welcome tour.** For guilds using NGM Peon, the tour has a Get Connected page with each step and where it stands.
+
 ## 3.3.0
 
 - **Post the Hall of Fame in guild chat.** Each card has a Post button: one line with the card's top 3 for the period you're looking at, and where it comes from, so guildmates without the NGM Addon see it too. Who may post is the Permissions page's Hall of Fame row, now named "Post the Hall of Fame in guild chat" (it also covers Announce Champions).

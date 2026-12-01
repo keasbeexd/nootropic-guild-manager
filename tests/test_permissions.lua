@@ -121,4 +121,12 @@ check("Do Not Whisper: adding (everyone who may recruit)", S:CanWrite("DN:Spam2-
 check("...taking off: the default, ranks the game lets invite (mine may)", S:CanWrite("DN:Spam2-R", ""), true)
 ns.Recruit.GameInvite = function() return false end
 check("...without Invite Member, neither (recruiting needs it too)", S:CanWrite("DN:Spam2-R", "") or S:CanWrite("DN:Spam3-R", "1;x"), false)
+-- when Hall of Fame months start (3.4): NGM Peon's, or the Guild Master's
+local MV = "202609;" .. table.concat({ S.Base36(NOW), S.Base36(NOW + 1), S.Base36(NOW + 2) }, ",")
+check("an officer can't set when months start", rec("Mira Officer-R", "GS:months", "Mira Officer-R", MV), nil)
+check("the Guild Master can", rec("Gm Boss-R", "GS:months", "Gm Boss-R", MV), MV)
+local MV2 = "202610;" .. S.Base36(NOW + 5) .. "," .. S.Base36(NOW + 6)
+check("NGM Peon's, brought in by an officer", rec("Mira Officer-R", "GS:months", S.PEON, MV2), MV2)
+check("NGM Peon's from a member: refused", rec("Bob Member-R", "GS:months", S.PEON, MV), MV2)
+check("a malformed value is refused", rec("Gm Boss-R", "GS:months", "Gm Boss-R", "soon|cffff"), MV2)
 print("OK")

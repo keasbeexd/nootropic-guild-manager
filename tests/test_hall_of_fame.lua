@@ -65,6 +65,7 @@ HF.LAUNCH_MONTH = 0
 local stats = { [98] = "100", [60] = "10", [1197] = "1,000", [15031] = "2", [1098] = "3" }
 GetStatistic = function(id) return stats[id] or "--" end
 local month = 202611
+local realMonth = HF.Month
 HF.Month = function() return month end
 HF:Publish()
 local r = HF.Decode(ns.Sync:Value("HF:Me Self-R"))
@@ -210,4 +211,54 @@ local pb2 = HF:Boards("all", month)
 assert(not pb2.peon and not pb2.shared, "the addon's own boards")
 ns.Sync.Value = realValue
 officer = false
+
+-- 3.4: months follow the guild's time zone (GS:months)
+date, time = date or os.date, time or os.time -- the game's globals
+HF.Month = realMonth
+do
+  local realPlan = ns.Sync.Plan
+  local months
+  ns.Sync.Plan = function(self, k) if k == "GS:months" then return months and { v = months } end return realPlan(self, k) end
+  -- New York: November starts 04:00 UTC (summer time), December 05:00 UTC
+  local octStart, novStart, decStart, janStart = 1790827200, 1793505600, 1796101200, 1798779600
+  local B = ns.Sync.Base36
+  months = "202610;" .. table.concat({ B(octStart), B(novStart), B(decStart), B(janStart) }, ",")
+  -- 30 November 9 PM in New York is 1 December 02:00 UTC: still November
+  local evening = decStart - 3 * 3600
+  assert(tonumber(date("!%Y%m", evening)) == 202612)
+  assert(HF.Month(evening) == 202611, "still November in the guild's zone")
+  assert(HF.Month(decStart) == 202612 and HF.Month(octStart) == 202610)
+  -- outside what it covers: UTC, as before
+  assert(HF.Month(janStart + 86400) == tonumber(date("!%Y%m", janStart + 86400)))
+  assert(HF.Month(octStart - 86400) == 202609)
+  -- champions on the 2nd, midnight in the zone
+  assert(HF.MonthStart(202612) == decStart and HF.CrownTime(202612) == decStart + 86400)
+  assert(HF.MonthStart(202703) == nil and HF.CrownTime(202703) == HF.UTCDay(2027, 3, 2))
+  -- nonsense is ignored
+  months = "202613;abc"
+  assert(HF.DecodeMonths(months) == nil and HF.Month(evening) == 202612)
+  assert(HF.DecodeMonths("202610;" .. B(novStart) .. "," .. B(octStart)) == nil, "starts must go up")
+  -- the Guild Master's copy writes their clock's months, without NGM Peon
+  months = nil
+  ns.Sync.Plan = realPlan
+  local wrote
+  local realSet, realValue2 = ns.Sync.Set, ns.Sync.Value
+  ns.Sync.Set = function(_, k, v) wrote = { k, v } return true end
+  ns.Sync.Value = function(self, k) if k == "GS:peon" then return nil end return realValue2(self, k) end
+  ns.DB.IsGuildMaster = function() return false end
+  assert(HF:WriteMonths(NOW) == false and not wrote, "not the Guild Master")
+  ns.DB.IsGuildMaster = function() return true end
+  assert(HF:WriteMonths(NOW) == true and wrote[1] == "GS:months")
+  local d = HF.DecodeMonths(wrote[2])
+  assert(d and #d.starts == HF.MONTHS_BACK + HF.MONTHS_AHEAD + 1)
+  local here = tonumber(date("%Y%m", NOW))
+  assert(d.first == HF.PrevMonth(HF.PrevMonth(here)))
+  assert(d.starts[3] == time({ year = math.floor(here / 100), month = here % 100, day = 1, hour = 0, min = 0, sec = 0 }), "this month: midnight on the 1st, their clock")
+  -- a guild using NGM Peon: NGM Peon's time zone, the Guild Master's copy stays out
+  wrote = nil
+  ns.Sync.PeonGuild = function() return true end
+  assert(HF:WriteMonths(NOW) == false and not wrote)
+  ns.Sync.PeonGuild = nil
+  ns.Sync.Set, ns.Sync.Value, ns.DB.IsGuildMaster = realSet, realValue2, nil
+end
 print("OK")

@@ -1,4 +1,4 @@
-# Controller support (NGM Addon 3.1, finished in 3.4)
+# Controller support (NGM Addon 3.1, more in 3.4)
 
 Goal: use the whole NGM Addon with a gamepad. That means opening the window, moving between tabs, buttons, lists and fields, selecting, editing and closing.
 
@@ -63,25 +63,25 @@ Typing: an edit box takes focus on A. Text then needs a keyboard or the system's
 4. **Polish:** a selection that's easy to see on every tab, a sensible first control per tab, a scroll position that follows the selection.
 5. **Taint check** with `/console taintLog 1` through a full session: opening, every tab, combat, closing.
 
-## In-game checks for 3.4.0-test1
+## Beta test notes (3.4)
 
-With a controller, game in gamepad style:
+We don't have a controller to test with, so players test this for us. For a tester, with a controller and the game in gamepad style:
 
-1. Open the window. The legend shows along the bottom.
-2. LB / RB walk through the tabs both ways and wrap around. Then check LB / RB still do their usual thing in the game after the window closes.
-3. On Find, select a row with the D-pad and press X: the row's menu opens. Same for a column header (Columns menu).
-4. Y on Find and Audit puts the cursor in the search box. B gets out of it.
+1. Open the window. A line along the bottom shows LB / RB, X and Y.
+2. LB / RB walk through the tabs both ways and wrap around. After closing the window, LB / RB do their usual thing in the game again.
+3. On Find, select a row with the D-pad and press X: the row's menu opens. Same on a column header (Columns menu).
+4. Y on Find and Audit puts the cursor in the search box; B gets out of it.
 5. Hall of Fame: the D-pad reaches each card and shows its tooltip.
-6. Play Together (your own hours in Options): A toggles a block.
-7. The resize grip is skipped.
+6. Options, your Play Together hours: A toggles a block.
+7. The resize corner is skipped.
 8. Get into combat with the window open: it closes, and LB / RB / X / Y work as normal in the fight.
-9. Do Not Whisper and Who Can Craft windows: Y jumps to their search box; X opens a Do Not Whisper row's menu.
-10. Anything you can't reach or that does the wrong thing, on any tab (this is step 2).
+9. Do Not Whisper and Who Can Craft: Y jumps to the search box; X opens a Do Not Whisper row's menu.
+10. Anything that can't be reached or does the wrong thing, on any tab (step 2): what, where, and a screenshot. `/ngm bug` has any errors.
 
-Then `/console taintLog 1`, a session through every tab and one fight, and the `Logs/taint.log` file (step 5).
+If a tester can, `/console taintLog 1`, a session through every tab and one fight, then the `Logs/taint.log` file (step 5).
 
 ## Risks
 
 - **Taint:** calling Blizzard's wrapped functions is meant to be safe, but anything we hand to secure code (frames, callbacks) can spread taint. Every step gets a taint-log pass before release.
 - **Combat:** our windows close in combat, and step 1 never calls in during combat.
-- **No controller to test with on our side:** every step needs a test zip and someone with a controller.
+- **No controller to test with on our side:** players beta test each step (notes above).
