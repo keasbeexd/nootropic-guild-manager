@@ -26,19 +26,33 @@ rank, kicks or bans on its own.
 
 ## Who
 
-- A new Permissions row, **Rank tools** (default: only the Guild Master). The
-  game's own rank settings still apply on top: someone allowed here but
-  whose rank can't promote or remove simply can't do those.
+- A new Permissions row, **Use the rank tools** (`GS:perm_ranktools`, group
+  Members, default: only the Guild Master), on the NGM Addon's Permissions
+  page **and** NGM Peon's Permissions tab, as every row is (one list each
+  side: `ns.DB.PERMS` and ngm-hub `src/permissions.ts` `PERMS`). The game's
+  own rank settings still apply on top: someone allowed here but whose rank
+  can't promote or remove simply can't do those.
 - Officers and below only ever see members below their own rank.
 
 ## Alt ranks
 
-Set by the Guild Master in Options > Permissions (next to the rank tools row):
+Set by the Guild Master only, in two places that mirror each other: Options >
+Permissions in game (under the rank tools row) and NGM Peon's Permissions
+tab, a small "Alt ranks" part with the two pickers:
 
 - **Alt rank:** the rank alts should have (or "not used").
 - **Officer alt rank:** the rank for alts of officers (or "same as Alt rank").
   An officer is a main whose rank has the game's Officer setting, the same
   rule the NGM Addon uses everywhere.
+
+Kept as guild rules like the permissions: `GS:rank_alt` and
+`GS:rank_offalt` (a rank number, "" not used / same), written only by the
+Guild Master (in game, or on the dashboard as the Guild Master), part of the
+Guild Info fingerprint like every other rule, and travelling both ways
+exactly as the permission rows do: up with the Guild Master's update
+(NGM2 `R` lines; NGM Peon's parser takes `GS:rank_*` alongside
+`perm/feat/lock`), down with NGM Peon's code (written as the Guild Master).
+Changed on either side, newest wins.
 
 Which characters are alts comes from main/alt links (`M` records). With NGM
 Peon, links between characters on the same Battle.net account are verified
@@ -81,14 +95,19 @@ rank changes and kicks); the officer log notes "by the rank tools, <who>".
 
 ## NGM Peon
 
-Nothing new to send: rank changes reach NGM Peon with its roster sync (every
-6 hours, or Sync now), and rank roles follow as today. A later step could
-show "alts not on the alt rank" on the dashboard; not in 3.5.
+- **Mirrors the settings:** the **Use the rank tools** row and the **Alt
+  ranks** pickers on its Permissions tab (Guild Master edits, managers view),
+  in step with the game both ways (above).
+- **The ranks themselves** reach NGM Peon with its roster sync (every 6
+  hours, or Sync now), and rank roles follow as today.
+- Not in 3.5: listing "alts not on the alt rank" on the dashboard.
 
 ## Steps
 
 1. Test build: one Set rank from a click, then several from one click with
    a short timer, to learn whether each needs its own click.
-2. Permissions row, the two alt rank settings, Keep as is records.
+2. Permissions row and the two alt rank settings, in game and on NGM Peon
+   (both lists, the parser, the dashboard's Permissions tab); Keep as is
+   records.
 3. The window: Alts section, then Selected members (set rank, kick, ban).
 4. Tests, docs (README, PERMISSIONS.md), test zip for an in-game check.
