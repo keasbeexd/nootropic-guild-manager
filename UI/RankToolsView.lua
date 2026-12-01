@@ -306,6 +306,7 @@ function RV:ShowSelected()
     self:Tool("Untick All", 90, function() wipe(RV.selected); RV:Refresh(); RV:FindChanged() end)
     local setTo = self:Tool(self.target and ("Set Rank to: " .. RankName(self.target)) or "Set Rank to...", 170, function(b)
         local items = { { text = "Set rank to", isTitle = true } }
+        if #Ticked() == 0 then ns:Print("Rank Tools: tick someone first.") return end
         for _, r in ipairs(ns.DB:GuildRanks()) do
             if r.index > rt:MyRank() then
                 items[#items + 1] = { text = r.name, func = function()
@@ -316,6 +317,7 @@ function RV:ShowSelected()
                 end }
             end
         end
+        if #items == 1 then ns:Print(("Rank Tools: no rank below yours to give (your rank: %s)."):format(RankName(rt:MyRank()))) return end
         W.ShowMenu(b, items)
     end, "Any rank below your own, for everyone ticked.")
     setTo:SetEnabled(#list > 0)
@@ -432,13 +434,20 @@ end
 function RV:Prepare(lines, skipped)
     wipe(self.queue)
     for _, l in ipairs(lines) do self.queue[#self.queue + 1] = l end
-    if skipped and skipped > 0 then ns:Print(("%d left out: above what your rank may change."):format(skipped)) end
+    if skipped and skipped > 0 then ns:Print(("Rank Tools: %d left out: above what your rank may change (your rank: %s)."):format(skipped, RankName(RT():MyRank()))) end
+    if #self.queue > 0 then
+        ns:Print(("Rank Tools: %d change%s lined up. Click Apply (%d click%s)."):format(#self.queue, #self.queue == 1 and "" or "s", self:Clicks(), self:Clicks() == 1 and "" or "s"))
+    elseif not (skipped and skipped > 0) then
+        ns:Print("Rank Tools: nothing to change.")
+    end
+    if not self.secure then ns:Print("|cffff2020Rank Tools: the game gave no secure button, so Apply can't run.|r") end
     self:RefreshApply()
 end
 
 -- After a click ran its lines
 function RV:Ran()
-    RT().TakeBatch(self.queue)
+    local ran = RT().TakeBatch(self.queue)
+    if #ran > 0 then ns:Print(("Rank Tools: sent %s."):format(table.concat(ran, ", "))) end
     self:RefreshApply()
     if #self.queue == 0 then
         ns:Print("Rank Tools: all done.")

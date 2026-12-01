@@ -193,7 +193,13 @@ end
 ------------------------------------------------------------------------
 -- Who the rules move, and who's gone quiet
 ------------------------------------------------------------------------
+-- My rank index (0 = Guild Master): the game's own answer first
+-- (GetGuildInfo's third value), else my roster entry; 99 when unknown.
 function RT:MyRank()
+    if GetGuildInfo then
+        local ok, _, _, idx = pcall(GetGuildInfo, "player")
+        if ok and type(idx) == "number" then return idx end
+    end
     local me = ns.Roster.byName[ns.PlayerFullName()]
     return me and me.rankIndex or 99
 end
