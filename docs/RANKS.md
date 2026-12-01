@@ -26,64 +26,61 @@ rank, kicks or bans on its own.
 - **Tested:** one click runs several lines (test5), up to **255 characters**
   of macro text (test6: 12 of 14 lines ran, 245 characters; the 13th would
   pass 255). The server took 12 rank changes from one click without
-  refusing any. So Apply packs as many lines as fit in 255 bytes per click
-  (about 12 one-step changes) and says how many are left ("Apply: 18 left").
+  refusing any. So Apply sends **10 lines per click** (one rank step each),
+  fewer when long names would pass 255 bytes, and says how many are left
+  ("Apply: 18 left").
 
 ## Who
 
 - A new Permissions row, **Use the rank tools** (`GS:perm_ranktools`, group
   Members, default: only the Guild Master), on the NGM Addon's Permissions
-  page **and** NGM Peon's Permissions tab, as every row is (one list each
-  side: `ns.DB.PERMS` and ngm-hub `src/permissions.ts` `PERMS`). The game's
-  own rank settings still apply on top: someone allowed here but whose rank
-  can't promote or remove simply can't do those.
-- Officers and below only ever see members below their own rank.
+  page and NGM Peon's Permissions tab (one list each side, mirrored). The
+  game's own rank settings still apply on top: nobody can move anyone to or
+  above their own rank, or kick without the game's permission.
 
-## Alt ranks
+## Auto-rank rules (one list, in game and on NGM Peon)
 
-Set by the Guild Master only, in two places that mirror each other: Options >
-Permissions in game (under the rank tools row) and NGM Peon's Permissions
-tab, a small "Alt ranks" part with the two pickers:
+NGM Peon already has auto-ranks (Guild settings > Ranks: rules, "suggest
+demotions" after quiet days, an officer channel for its suggestions). They
+become one list shared with the game: edited in either place, the same
+rules, and Rank Tools applies their suggestions with a click. Kinds:
 
-- **Alt rank:** the rank alts should have (or "not used").
-- **Officer alt rank:** the rank for alts of officers (or "same as Alt rank").
-  An officer is a main whose rank has the game's Officer setting, the same
-  rule the NGM Addon uses everywhere.
+- **Members:** "Rank A -> Rank B when" any of: days in the guild, level,
+  Social Butterfly hours (last 30 days), linked to NGM Peon (today's rules).
+- **Alts:** "Alts whose main is on Rank A to Rank B -> Rank X", e.g. "alts
+  of mains on Veteran to Raider -> Alt", "alts of mains on Officer to Guild
+  Master -> Officer Alt" (the real rank names). This replaces separate alt
+  rank settings. Which characters are alts comes from main/alt links; with
+  NGM Peon, links between characters of one Battle.net account are verified
+  and false links corrected (as since 3.0).
+- **Quiet:** the existing "suggest demotions after N quiet days" (open:
+  see the questions below).
 
-Kept as guild rules like the permissions: `GS:rank_alt` and
-`GS:rank_offalt` (a rank number, "" not used / same), written only by the
-Guild Master (in game, or on the dashboard as the Guild Master), part of the
-Guild Info fingerprint like every other rule, and travelling both ways
-exactly as the permission rows do: up with the Guild Master's update
-(NGM2 `R` lines; NGM Peon's parser takes `GS:rank_*` alongside
-`perm/feat/lock`), down with NGM Peon's code (written as the Guild Master).
-Changed on either side, newest wins.
+Where they're worked out:
 
-Which characters are alts comes from main/alt links (`M` records). With NGM
-Peon, links between characters on the same Battle.net account are verified
-and a false link is corrected (as since 3.0), so the guild doesn't have to
-trust hand-made links.
-
-The tools list every alt not on its alt rank, and every character on an
-alt rank that isn't an alt any more (unlinked, or now a main), with the
-rank each should get. Nothing changes until someone clicks.
+- **In game,** from what the game knows: days in the guild (join dates),
+  level, mains and alts, last online.
+- **NGM Peon** adds what only it knows (Social Butterfly hours, linked or
+  not, Discord activity) and keeps posting its suggestions to the officer
+  channel; its code tells the game which members meet those conditions, so
+  the game's list matches the dashboard's.
 
 ## The window
 
-**Rank Tools**, opened from the Find tab (a button for those the row
-allows) and `/ngm ranktools` (not `/ngm ranks`: that's NGM Peon's Discord command):
+**Rank Tools**, opened from the Find tab (for those the row allows) and
+`/ngm ranktools` (not `/ngm ranks`: that's NGM Peon's Discord command):
 
-1. **Alts:** the list above, each line "Brindle Oak: Member -> Alt", ticked.
-   **Apply** changes the ticked ones.
-2. **Selected members:** while Rank Tools is open, Find gets a tick column
-   (it has none today); tick members (Find's filters help:
-   rank, level, last online, `is:alt`, `main:`...), then in Rank Tools pick
-   **Set rank to ...**, **Kick** or **Ban** (3.2's ban list: bans the
-   person, main and alts, then kicks those in the guild). A preview lists
-   exactly who and what before **Apply**.
-3. **Keep as is:** a character can be marked so the alt rules skip it (a
-   raid-ready alt kept on a raider rank, say). Shared with the guild, like
-   other officer data, and shown in the list.
+1. **Suggestions:** everyone an auto-rank rule moves, each line "Brindle Oak:
+   Member -> Alt (alts of Veteran to Raider)", ticked. **Apply** works
+   through them 10 lines a click.
+2. **Selected members:** set **any** rank for many at once, not only the
+   rules' ones. While Rank Tools is open, Find gets a tick column (it has
+   none today); tick members (Find's filters help: rank, level, last online,
+   `is:alt`, `main:`...), then **Set rank to ...** (any rank you may give),
+   **Kick** or **Ban** (3.2's ban list: bans the person, main and alts, then
+   kicks those in the guild). A preview lists who and what before **Apply**.
+3. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
+   raider rank, say). Shared with the guild, like other officer data.
 
 Every change shows in Audit and the roster log as today (the game reports
 rank changes and kicks); the officer log notes "by the rank tools, <who>".
@@ -92,28 +89,24 @@ rank changes and kicks); the officer log notes "by the rank tools, <who>".
 
 - Always a preview, always a click. Kicks and bans ask again with the
   number of people.
-- Stops at the first refused change and says why (rank too high, the game
-  restricted it, not allowed).
+- Stops at the first refused change and says why.
 - Never in combat; stops if combat or a restriction starts midway.
-- Nothing automatic, ever, including on login or a timer started without
-  a click.
+- Nothing automatic, ever, including on login or a timer started without a
+  click. NGM Peon only ever suggests.
 
 ## NGM Peon
 
-- **Mirrors the settings:** the **Use the rank tools** row and the **Alt
-  ranks** pickers on its Permissions tab (Guild Master edits, managers view),
-  in step with the game both ways (above).
+- **Mirrors:** the **Use the rank tools** row; the auto-rank rules and
+  settings, edited on the dashboard or in game, in step both ways.
 - **The ranks themselves** reach NGM Peon with its roster sync (every 6
   hours, or Sync now), and rank roles follow as today.
-- Not in 3.5: listing "alts not on the alt rank" on the dashboard.
 
 ## Steps
 
-1. Test builds (done): SetGuildRankOrder is forbidden (test4); one click
-   of a secure macro button runs several lines (test5), up to 255
-   characters (test6).
-2. Permissions row and the two alt rank settings, in game and on NGM Peon
-   (both lists, the parser, the dashboard's Permissions tab); Keep as is
-   records.
-3. The window: Alts section, then Selected members (set rank, kick, ban).
+1. Test builds (done): SetGuildRankOrder is forbidden (test4); one click of
+   a secure macro button runs several lines (test5), up to 255 characters
+   (test6).
+2. The row (done, both sides). The auto-rank rules shared both ways (the
+   Alts kind added on NGM Peon; a rules editor in game), Keep as is records.
+3. The window: Suggestions, then Selected members (any rank, kick, ban).
 4. Tests, docs (README, PERMISSIONS.md), test zip for an in-game check.
