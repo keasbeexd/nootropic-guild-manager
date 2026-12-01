@@ -53,8 +53,19 @@ rules, and Rank Tools applies their suggestions with a click. Kinds:
   rank settings. Which characters are alts comes from main/alt links; with
   NGM Peon, links between characters of one Battle.net account are verified
   and false links corrected (as since 3.0).
-- **Quiet:** the existing "suggest demotions after N quiet days" (open:
-  see the questions below).
+- **Quiet:** the existing "suggest demotions after N quiet days" stays a
+  notice, with no target rank (user, 2026-12-01): the same line NGM Peon posts
+  in the officer channel, "▼ Clifton Umbra (Trial) hasn't been active in game
+  or on Discord for 14 days.", also shows in Rank Tools' **Notices**.
+
+Who edits the rules (user, 2026-12-01): **the Use the rank tools row**, on
+both sides. Auto-ranks count as a rank tool: on the dashboard, the rules
+and auto-rank settings are for those whose best rank has the row (the
+Guild Master always), no longer every manager.
+
+Without NGM Peon (user, 2026-12-01): the rules work in game on their own,
+with the conditions the game knows; Social Butterfly hours and "linked"
+are only offered with NGM Peon.
 
 Where they're worked out:
 
@@ -73,13 +84,16 @@ Where they're worked out:
 1. **Suggestions:** everyone an auto-rank rule moves, each line "Brindle Oak:
    Member -> Alt (alts of Veteran to Raider)", ticked. **Apply** works
    through them 10 lines a click.
-2. **Selected members:** set **any** rank for many at once, not only the
+2. **Notices:** quiet members, as NGM Peon words them ("▼ Clifton Umbra
+   (Trial) hasn't been active in game or on Discord for 14 days."), with no
+   target: officers decide, using Selected members if they act.
+3. **Selected members:** set **any** rank for many at once, not only the
    rules' ones. While Rank Tools is open, Find gets a tick column (it has
    none today); tick members (Find's filters help: rank, level, last online,
    `is:alt`, `main:`...), then **Set rank to ...** (any rank you may give),
    **Kick** or **Ban** (3.2's ban list: bans the person, main and alts, then
    kicks those in the guild). A preview lists who and what before **Apply**.
-3. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
+4. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
    raider rank, say). Shared with the guild, like other officer data.
 
 Every change shows in Audit and the roster log as today (the game reports
