@@ -73,6 +73,17 @@ check("...a sync check asks for the rules", ns.checked, true)
 check("...every row only the Guild Master", GR:Value("perm_links"), "-")
 check("...even rows never set", GR:Value("perm_signup"), "-")
 check("...switches as they last matched", GR:Value("feat_fame"), "0")
+-- a lock (or a feature turned off) that never matched still holds: it hands nobody anything
+store["GS:lock_rmsg"] = { v = "1" }
+store["GS:feat_crafting"] = { v = "0" }
+GR:Refresh()
+check("...a lock that never matched still holds", GR:Value("lock_rmsg"), "1")
+check("...so does a feature turned off", GR:Value("feat_crafting"), "0")
+store["GS:feat_fame"] = { v = "" } -- the Guild Master turned it on: not until it matches
+GR:Refresh()
+check("...a feature turned back on waits for the code", GR:Value("feat_fame"), "0")
+store["GS:lock_rmsg"], store["GS:feat_crafting"], store["GS:feat_fame"] = nil, nil, { v = "0" }
+GR:Refresh()
 
 -- in combat (or any restriction): the Guild Info isn't read; the last code counts
 local before = reads

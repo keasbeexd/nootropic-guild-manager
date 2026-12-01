@@ -326,9 +326,10 @@ function O:BuildMain()
         count:SetText(ns.Recruit:LengthText(box:GetText() ~= "" and box:GetText() or ns.InstallReminder.DEFAULT)
             .. (box:GetText() == "" and "  (empty: the default text is used)" or ""))
     end
+    box:HookScript("OnEditFocusGained", function(eb) if ns.InstallReminder:ReadOnly() then eb:ClearFocus() end end)
     box:HookScript("OnTextChanged", function(eb, user)
         -- the guild's text is read-only here: it's changed by sharing yours
-        if user and ns.InstallReminder:UsingGuild() then eb:SetText(ns.InstallReminder:GuildText()) return end
+        if user and ns.InstallReminder:ReadOnly() then eb:SetText(ns.InstallReminder:ShownText()) return end
         if user then ns.InstallReminder:SetText(eb:GetText()) end
         update()
     end)
@@ -337,10 +338,11 @@ function O:BuildMain()
     default:SetPoint("TOPLEFT", 18, cy)
     default:SetScript("OnClick", function()
         ns.InstallReminder:SetText("")
-        box:SetText(ns.InstallReminder.DEFAULT)
+        box:SetText(ns.InstallReminder:ShownText())
         box:ClearFocus()
     end)
     count:SetPoint("LEFT", default, "RIGHT", 10, 0)
+    self.reminderDefault = default
     -- the guild's text (3.2, docs/PERMISSIONS.md)
     self.reminderGuild = L:Text(("x"):rep(120), "NGMFontDimSmall", 4)
     local gy = L:Row(26)
@@ -834,11 +836,14 @@ function O:Refresh()
     self.blizzRosterCheck:SetChecked(s.blizzRoster ~= false)
     self.learnCheck:SetChecked(ns.Profile:LearnEnabled())
     self.shareRecipesCheck:SetChecked(ns.Sharing:Get("recipes"))
-    if not self.reminderBox:HasFocus() then self.reminderBox:SetText(ns.InstallReminder:Text()) end
+    if not self.reminderBox:HasFocus() then self.reminderBox:SetText(ns.InstallReminder:ShownText()) end
     local IR = ns.InstallReminder
     local guildText, locked, using = IR:GuildText(), IR:Locked(), IR:UsingGuild()
-    self.reminderGuild:SetText(not guildText and "The guild has no shared text yet."
-        or locked and "Using the guild's text: the Guild Master set it for everyone."
+    local readOnly = IR:ReadOnly()
+    if self.reminderDefault then self.reminderDefault:SetEnabled(not readOnly) end
+    self.reminderGuild:SetText(locked and readOnly and ("This is the guild's text: the Guild Master set it for everyone, so it can't be changed here." .. (guildText and "" or " None is shared yet, so it's the NGM Addon's own."))
+        or locked and "Your reminders use the guild's text (locked for everyone). This box is yours: Share as the Guild's makes it the guild's."
+        or not guildText and "The guild has no shared text yet."
         or using and "Using the guild's text. You can use your own instead."
         or "Using your own text, not the guild's.")
     self.reminderSwitch:SetShown(guildText ~= nil and not locked)

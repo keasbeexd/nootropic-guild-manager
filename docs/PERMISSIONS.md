@@ -67,9 +67,14 @@ messages (the same rules as today's custom messages: class, race, level and
 zone, then the default), shared as one record per rule plus an index
 (`GS:rmsg_<id>`, `GS:rmsgs`), since a whole set can pass a record's 4,000
 bytes. A switch, **Everyone uses the guild's messages**, locks them: members
-can't use their own. Off, the guild's are the starting point and members may
-still write their own. The install reminder text works the same way
-(`GS:imsg`, with its own switch).
+can't use their own. Locked, every place that shows a message (the
+Recruitment tab's Default message, the Custom Messages window) shows the
+guild's, read-only; before anyone shared any, whispers use the NGM Addon's
+own Default message. Only the recruitment messages row's people keep editing
+their own there, since that's how they write the guild's (Share as the
+Guild's). Off, the guild's are the starting point and members may still
+write their own. The install reminder text works the same way (`GS:imsg`,
+with its own switch and the install reminder row).
 
 **Feature switches** (on/off for the whole guild, not by rank): Recruiting,
 Play Together, Upcoming Events, Overview, Who Can Craft, Hall of Fame, the
@@ -104,8 +109,9 @@ the game lets edit it can change.
   again when restrictions lift and with each roster update. If its own
   rules give a different fingerprint, it says "Guild rules not up to date",
   asks guildmates for them through guild sync, and meanwhile is **strict**:
-  every row only the Guild Master (switches and locks as they last matched,
-  since they hand nobody anything). A Guild Master who changes a rule and
+  every row only the Guild Master; switches and locks as they last matched,
+  plus any feature the current rules turn off or message they lock (those
+  hand nobody anything, so a copy that never matched still keeps them). A Guild Master who changes a rule and
   doesn't paste the new line leaves everyone strict, so the Permissions
   page and a chat line at login say so.
 - **Trust:** rules count only when they match the code. A copy can't push
