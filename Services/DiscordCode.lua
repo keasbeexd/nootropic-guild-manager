@@ -202,7 +202,9 @@ function DC:Changes(since)
         -- 3.1: events made in game and sign-ups too (not NGM Peon's own copies)
         -- 3.2: the Guild Master's rules (GS:perm_ / feat_ / lock_), so NGM Peon applies them too
         local rule = typ == "GS" and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_"))
-        if (typ == "M" or typ == "RL" or typ == "EG" or rule or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
+        -- 3.5: auto-rank rules and keep-as-is marks made in game (NGM Peon takes them from whoever may use the rank tools)
+        local ranks = (typ == "AR" or typ == "KP") and rec.a ~= (ns.Sync.PEON or "NGM Peon")
+        if (typ == "M" or typ == "RL" or typ == "EG" or rule or ranks or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
             and ns.Sync.ValidValue(typ, rec.v) then
             out[#out + 1] = { key = key, v = rec.v or "", t = rec.t, a = rec.a }
         end
@@ -419,6 +421,8 @@ function DC:ApplyPeon(code)
             or typ == "LK" or typ == "DX" or typ == "EL" or typ == "ES" or r.key == "GS:evranks" or r.key == "GS:gamechat"
             -- 3.4: when Hall of Fame months start, in the guild's time zone
             or r.key == "GS:months"
+            -- 3.5: auto-rank rules and settings, NGM Peon's rank notices, keep-as-is marks
+            or typ == "AR" or typ == "AN" or typ == "KP"
             -- 3.2: rules the Guild Master set on the dashboard (written as them)
             or (typ == "GS" and (r.key:find("^GS:perm_") or r.key:find("^GS:feat_") or r.key:find("^GS:lock_")) ~= nil)
         if not wanted then

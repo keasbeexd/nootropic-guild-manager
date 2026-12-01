@@ -113,6 +113,12 @@ S.TYPES = {
     LK = { scope = "guild",   noAudit = true, label = "Linked to NGM Peon" },
     DX = { scope = "guild",   noAudit = true, label = "Connected WoW to Discord" },
     EL = { scope = "guild",   noAudit = true, label = "NGM Peon's post for an event" },
+    -- 3.5 rank tools (docs/RANKS.md), in their own lane: auto-rank rules and
+    -- settings (AR:<id>, AR:settings), NGM Peon's notices (AN:<member>), and
+    -- characters the rules skip (KP:<member>)
+    AR = { scope = "guild",   label = "Auto-rank rule" },
+    AN = { scope = "guild",   noAudit = true, label = "NGM Peon's rank notice" },
+    KP = { scope = "guild",   label = "Keep rank as is" },
     HC = { scope = "officer", officer = true, noAudit = true, label = "Hall of Fame check" },
     JN = { scope = "officer", officer = true, noAudit = true, label = "Joined" },
     RK = { scope = "officer", officer = true, noAudit = true, label = "Rank since" },
@@ -407,15 +413,18 @@ S.Same, S.RosterEntry, S.IsGuildMaster = Same, RosterEntry, IsGuildMaster
 --            ES, LK, 3.1): their own lane for the same reason, as 3.0
 --            copies already know the events lane                     GUILD
 ------------------------------------------------------------------------
-S.LANES = { "guild", "recruit", "officer", "events", "plans" }
-S.LANE_STORE = { guild = "guild", recruit = "guild", officer = "officer", events = "guild", plans = "guild" }
-S.LANE_CHANNEL = { guild = "GUILD", recruit = "GUILD", officer = "OFFICER", events = "GUILD", plans = "GUILD" }
+S.LANES = { "guild", "recruit", "officer", "events", "plans", "ranks" }
+S.LANE_STORE = { guild = "guild", recruit = "guild", officer = "officer", events = "guild", plans = "guild", ranks = "guild" }
+S.LANE_CHANNEL = { guild = "GUILD", recruit = "GUILD", officer = "OFFICER", events = "GUILD", plans = "GUILD", ranks = "GUILD" }
+-- (ranks: 3.5's AR, AN, KP; their own lane, so 3.4 copies, which don't know
+-- the lane, never see them and never keep re-checking over them)
 
 function S.LaneOf(key)
     local typ = key:match("^(%u+):")
     if typ == "RS" then return "recruit" end
     if typ == "EV" then return "events" end
     if typ == "EG" or typ == "ES" or typ == "LK" or typ == "DX" or typ == "EL" then return "plans" end
+    if typ == "AR" or typ == "AN" or typ == "KP" then return "ranks" end
     local def = typ and S.TYPES[typ]
     return def and def.scope
 end
@@ -428,7 +437,7 @@ end
 function S:InLane(lane)
     if lane == "officer" then return ns.IsOfficer() end
     if lane == "recruit" then return self:MayRecruit() end
-    return lane == "guild" or lane == "events" or lane == "plans"
+    return lane == "guild" or lane == "events" or lane == "plans" or lane == "ranks"
 end
 
 -- Will guildmates accept other people's records of this lane from `name`?
@@ -578,7 +587,7 @@ S.EVENT_KINDS = { "dungeon", "raid", "event" }
 -- NGM Peon's records a member brought in for themselves (3.1): only
 -- officers may pass NGM Peon's records on to the guild, so a member's copy
 -- keeps them apart (g.peonOwn), out of guild sync. Read with Plan().
-S.OWN_PEON = { LK = true, DX = true, EL = true, ES = true, GS = true }
+S.OWN_PEON = { LK = true, DX = true, EL = true, ES = true, GS = true, AR = true, AN = true }
 S.OWN_PEON_KEEP = 60 * 86400
 
 function S:PeonOwn()
@@ -688,7 +697,7 @@ end
 function S:MayAuthor(name, typ, member, rest)
     local def = S.TYPES[typ]
     if not (def and name and name ~= "") then return false end
-    if typ == "LK" or typ == "DX" or typ == "EL" then return false end
+    if typ == "LK" or typ == "DX" or typ == "EL" or typ == "AN" then return false end
     if typ == "ES" then return Same(ns.DB:RootOf(name), member) or Same(name, member) end
     if typ == "EG" then
         if self:EventManager(name) then return true end
@@ -740,6 +749,11 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "HA" then return self:Allowed(author, "hofannounce") end
     if typ == "BN" then return self:Allowed(author, "ban") end
     if typ == "L" then return self:Allowed(author, "officerlog") end
+    -- 3.5 rank tools: rules and keep-as-is marks from whoever may use them
+    -- (rules from before 3.5 are NGM Peon's); notices only from NGM Peon
+    if typ == "AR" then return Same(author, S.PEON) or self:Allowed(author, "ranktools") end
+    if typ == "KP" then return self:Allowed(author, "ranktools") end
+    if typ == "AN" then return Same(author, S.PEON) end
     if typ == "GS" then
         rest = rest or ""
         if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
@@ -789,6 +803,9 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
     -- passing it on) may send one, so nobody can block reminders for the
     -- whole guild in someone else's name
     if typ == "IR" then return Same(sender, author) or self:KnownOfficer(sender) end
+    -- rank tools (3.5): the author's rule (PermitsAuthor) holds; passed on by
+    -- the author or an officer
+    if typ == "AR" or typ == "KP" or typ == "AN" then return Same(sender, author) or self:KnownOfficer(sender) end
     if def.anyone then return true end
     -- events made in game, sign-ups and links (docs/EVENTS.md)
     if typ == "EG" or typ == "ES" or typ == "LK" or typ == "DX" or typ == "EL" then
@@ -890,6 +907,21 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
     if (typ == "EV" or typ == "EG" or typ == "EL") and not rest:match("^%w+$") then return false end
     if typ == "ES" and not rest:match("^[gp]%w+:[^:]+$") then return false end
     if typ == "HB" and rest ~= "all" and rest ~= "month" and rest ~= "last" then return false end
+    -- rank tools (3.5): AR:<id> a rule, AR:settings "promote;quiet days",
+    -- AN:<member> NGM Peon's notice, KP:<member> "1" (all: "" = withdrawn)
+    if typ == "AR" then
+        local v = rec.v or ""
+        if not (rest:match("^[0-9a-z]+$") and #rest <= 12) then return false end
+        if v ~= "" then
+            if rest == "settings" then
+                if not v:match("^[01];%d?%d?%d?$") then return false end
+            elseif not (v:match("^m;%d;%d;%d*;%d*;%d*;[01]$") or v:match("^a;%d;%d;%d$")) then
+                return false
+            end
+        end
+    end
+    if typ == "AN" and (rec.v or "") ~= "" and not (rec.v:match("^[ra];%d$") or rec.v:match("^q;%d+$")) then return false end
+    if typ == "KP" and (rec.v or "") ~= "" and rec.v ~= "1" then return false end
     if typ == "GS" and rest == "months" and (rec.v or "") ~= "" and not (#rec.v <= 400 and rec.v:match("^%d%d%d%d%d%d;[%w,]+$")) then return false end
     -- reminders only about guildmates, holding the time they were sent
     if typ == "IR" then
@@ -1169,6 +1201,10 @@ function S:Materialize(typ, key, member, rec)
         return
     elseif typ == "IR" then
         ns.Debounce("reminderschanged", 0.3, function() ns:Fire("MEMBER_CHANGED") end)
+        return
+    elseif typ == "AR" or typ == "AN" or typ == "KP" then
+        -- the rank tools' rules, notices and marks (Services/RankTools.lua)
+        ns.Debounce("rankschanged", 0.3, function() ns:Fire("RANKS_CHANGED") end)
         return
     elseif typ == "EV" or typ == "EG" or typ == "ES" or typ == "LK" or typ == "DX" or typ == "EL" then
         -- events are about the guild, not a member (Services/Events.lua)
