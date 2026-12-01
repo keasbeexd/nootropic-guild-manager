@@ -153,12 +153,13 @@ local lines = HF:AnnounceLines(202611)
 assert(lines and #lines == 1 and lines[1]:find("^Congrats to November's Hall of Fame champions! Quests completed: Marc Priest & Probably Shawn;"), lines[1])
 for _, l in ipairs(lines) do assert(#l <= 255) end
 local said = {}
-SendChatMessage = function(msg, chan) said[#said + 1] = chan .. ":" .. msg end
-assert(HF:Announce())
-assert(#said == 1 and said[1]:find("^GUILD:Congrats"))
+-- (3.5) the Announce button is a secure macro button: its macro is the lines as /g
+local am = HF:AnnounceMacro()
+assert(am:find("^/g Congrats") and #am <= 255, am)
+HF:AnnounceRan() -- its click ran
 local at, by = HF:LastAnnounced(202611)
 assert(at == NOW and by == "Marc Priest")
-assert(HF:Announce() and #said == 2, "officers can announce again (not greyed out)")
+assert(HF:AnnounceMacro() ~= "", "officers can announce again (not greyed out)")
 -- Shawn announced; then a recount by Marc changed them: every officer sees it
 guild.sync.guild["HA:202611"] = { v = tostring(NOW - 3600), t = NOW - 3600, a = "Probably Shawn" }
 local hw = guild.sync.guild["HW:202611"]
@@ -194,35 +195,30 @@ assert(post[#post]:find("NGM Addon", 1, true) and post[#post]:find("CurseForge o
 for _, l in ipairs(post) do assert(#l <= 255 and not l:find("|", 1, true)) end
 assert(HF.PeriodName("month", 202612) == "December" and HF.PeriodName("last", 202701) == "December" and HF.PeriodName("all") == "all time")
 assert(HF:PostLines("nope", "all", month) == nil)
--- lines go one at a time, in order: the first from the click, the rest on a timer
-local timers = {}
-C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
-said = {}
-assert(HF:Post("kills", "all"))
-assert(#said == 1 and said[1] == "GUILD:HALL OF FAME: Kills (all time)", said[1])
-HF.lastPost = nil -- (past the 30 s wait: still refused while the first is going out)
-local ok0, why0 = HF:Post("deaths", "all")
-assert(not ok0 and why0:find("Still posting", 1, true))
-while #timers > 0 do table.remove(timers, 1)() end
-assert(#said == #post and said[2]:find("^GUILD:1%. ") and said[#said]:find("NGM Addon", 1, true), #said)
--- a restriction starting mid-post stops it
-said = {}
-HF.lastPost = nil
-assert(HF:Post("deaths", "all"))
-local realLock = InCombatLockdown
-InCombatLockdown = function() return true end
-while #timers > 0 do table.remove(timers, 1)() end
-assert(#said == 1 and not HF.sending, "stopped after the first line")
-InCombatLockdown = realLock
-C_Timer.After = function() end
-HF.lastPost = GetTime()
-said = { "x" }
-local ok, why = HF:Post("kills", "all")
-assert(not ok and why:find("Wait", 1, true) and #said == 1, "30 s between posts")
+-- (3.5) a secure macro button posts the card: "/g" lines, in order, one click
+-- (the game blocks addon guild chat sent outside a click)
+HF.lastPost = nil -- (the announcement above started the 30 s gap too)
+local m1 = HF:CardMacro("kills", "all")
+assert(m1:find("^/g HALL OF FAME: Kills %(all time%)\n/g 1%. ") and #m1 <= 255, m1)
+local n = 0
+for _ in m1:gmatch("/g ") do n = n + 1 end
+assert(n == #post, "every line in one click")
+HF:CardRan("kills", "all")
+assert(HF:CardMacro("deaths", "all") == "", "30 s between posts")
+assert(HF:PostWait() > 0)
 GetTime = function() return 100 end
-assert(HF:Post("deaths", "all") and #said == 2)
-HF.sending = nil
+assert(HF:CardMacro("deaths", "all") ~= "")
 GetTime = function() return 1 end
+-- a post longer than 255 characters goes in more than one click
+local chunks = HF.Chunks({ string.rep("a", 200), string.rep("b", 200), "c" })
+assert(#chunks == 2 and chunks[1] == "/g " .. string.rep("a", 200) and chunks[2]:find("\n/g c$"), #chunks)
+for _, c in ipairs(chunks) do assert(#c <= 255) end
+assert(#HF.Chunks({ string.rep("x", 300) })[1] <= 255, "a very long line is cut to fit")
+HF.posting = nil
+HF:PostRan("t", function() return { string.rep("a", 200), string.rep("b", 200) } end)
+assert(HF:PostingLeft("t") == 1 and HF:PostMacro("t", function() return {} end):find("^/g b"), "the button holds the next part")
+HF:PostRan("t", function() return {} end)
+assert(HF:PostingLeft("t") == nil, "done")
 
 -- a member can't award themselves titles: champs in their own record is ignored
 put("Grud Sama", { kills = 50, deaths = 9 }, { kills = 50, deaths = 9, champs = 99 })

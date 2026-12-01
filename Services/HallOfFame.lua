@@ -1053,65 +1053,100 @@ function HF:CanAnnounce()
 end
 
 -- Sends the lines to guild chat (call from a click). true, or false and why.
-function HF:Announce()
+-- Announce Champions: the button's macro now ("" when there's nothing to
+-- post), and what to do after its click ran (the champions are marked
+-- announced when a post starts).
+function HF:AnnounceMacro()
+    if not self:CanAnnounce() then return "" end
     local won = HF.PrevMonth(HF.Month())
-    if not self:CanAnnounce() then return false, "Officers only." end
-    local lines = self:AnnounceLines(won)
-    if not lines then return false, self:PeonCrowns() and "Last month's champions aren't here yet (NGM Peon crowns them on the 2nd; they come in with /ngm peon or NGM Desktop)." or "Last month's champions aren't recorded yet (an officer's NGM Addon does it on the 2nd)." end
-    if self.sending then return false, "Still posting the last one." end
-    self:SendLines(lines)
-    ns.Sync:Set("HA:" .. won, tostring(ns.DB:Now()))
-    return true
+    return self:PostMacro("announce", function() return self:AnnounceLines(won) end)
+end
+
+function HF:AnnounceRan()
+    local won = HF.PrevMonth(HF.Month())
+    if not self:AnnounceLines(won) then return end
+    if self:PostRan("announce", function() return self:AnnounceLines(won) end) then
+        ns.Sync:Set("HA:" .. won, tostring(ns.DB:Now()))
+    end
 end
 
 ------------------------------------------------------------------------
 -- Posting one card in guild chat (whoever may announce champions, by
 -- click, never automatic): a heading, its top 3 a line each, and where it
--- comes from, so guildmates without the NGM Addon see it. Lines sent
--- together can arrive in any order (seen in 3.2.2-test1), so they go one at
--- a time (3.5): the first from the click, the rest a second apart. The
--- game allows guild chat from a timer outside its restrictions (combat,
--- encounters...; C_ChatInfo.SendChatMessage HasRestrictions), so a post
--- stops if one starts.
+-- comes from, so guildmates without the NGM Addon see it. Sent by a secure
+-- macro button (HF:PostMacro below): the game blocks addon guild chat
+-- outside a click.
 ------------------------------------------------------------------------
 HF.POST_TOP = 3
 HF.POST_GAP = 30 -- seconds between posts from one copy: no chat floods
-HF.POST_STEP = 1 -- seconds between a post's lines
 
-local function ChatRestricted()
-    if InCombatLockdown and InCombatLockdown() then return true end
-    local CI = rawget(_G, "C_ChatInfo")
-    if CI and CI.InChatMessagingLockdown then
-        local ok, on = pcall(CI.InChatMessagingLockdown)
-        if ok and on then return true end
-    end
-    return ns.GuildRules and ns.GuildRules.Restricted and ns.GuildRules.Restricted() or false
+
+-- Posting lines to guild chat (3.5). On WoW: Forever an addon may post
+-- guild chat only during a click (3.5.0-test11: lines sent from a timer
+-- were blocked). A secure macro button gets past that, as other addons do:
+-- its click runs "/g <line>" lines as if the player typed them, each its
+-- own message, in order. One click runs at most 255 characters, so a long
+-- post goes in more than one click (the button then says "Next").
+HF.MACRO_MAX = 255
+HF.POST_ABANDON = 120
+
+local function GuildWord()
+    local s = rawget(_G, "SLASH_GUILD1")
+    return (type(s) == "string" and s ~= "") and s or "/g"
 end
-HF.ChatRestricted = ChatRestricted
 
--- Sends lines to guild chat in order: the first now (from the click), the
--- rest POST_STEP apart. Stops if the game starts restricting chat.
-function HF:SendLines(lines)
-    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-    local i = 0
-    local function step()
-        i = i + 1
-        local line = lines[i]
-        if not line then self.sending = nil return end
-        if i > 1 and (ChatRestricted() or not (IsInGuild and IsInGuild())) then
-            self.sending = nil
-            ns:Print("Stopped posting: the game doesn't allow addons to chat right now. Post again later.")
-            return
-        end
-        pcall(send, line, "GUILD")
-        if lines[i + 1] and C_Timer and C_Timer.After then
-            C_Timer.After(self.POST_STEP, step)
+-- The lines as macro texts for one click each (never past MACRO_MAX)
+function HF.Chunks(lines)
+    local word = GuildWord() .. " "
+    local chunks, cur = {}, nil
+    for _, line in ipairs(lines or {}) do
+        local l = word .. line:gsub("[\r\n]+", " "):sub(1, HF.MACRO_MAX - #word)
+        if cur and #cur + 1 + #l <= HF.MACRO_MAX then
+            cur = cur .. "\n" .. l
         else
-            self.sending = nil
+            if cur then chunks[#chunks + 1] = cur end
+            cur = l
         end
     end
-    self.sending = true
-    step()
+    if cur then chunks[#chunks + 1] = cur end
+    return chunks
+end
+
+-- A post under way for this button, or nil
+local function Under(self, tag)
+    local p = self.posting
+    if not p or p.tag ~= tag or GetTime() - (p.at or 0) > self.POST_ABANDON then return nil end
+    return p
+end
+
+-- The macro the button should hold now: the post's next part, or the
+-- start of a new one (build: makes the lines). "" when there's nothing.
+function HF:PostMacro(tag, build)
+    local p = Under(self, tag)
+    if p then return p.chunks[p.i] or "" end
+    local lines = build()
+    return lines and HF.Chunks(lines)[1] or ""
+end
+
+-- Clicks left after this one for the post under way, or nil
+function HF:PostingLeft(tag)
+    local p = Under(self, tag)
+    return p and (#p.chunks - p.i + 1) or nil
+end
+
+-- After the button's click ran its macro: on to the next part (or done).
+-- Returns true when this click started a post.
+function HF:PostRan(tag, build)
+    local p = Under(self, tag)
+    if p then
+        p.i, p.at = p.i + 1, GetTime()
+        if p.i > #p.chunks then self.posting = nil end
+        return false
+    end
+    local chunks = HF.Chunks(build() or {})
+    self.lastPost = GetTime()
+    self.posting = #chunks > 1 and { tag = tag, chunks = chunks, i = 2, at = GetTime() } or nil
+    return true
 end
 
 -- "November", "October" or "all time", for the period a card shows.
@@ -1155,17 +1190,22 @@ function HF:PostWait()
 end
 
 -- Sends one card to guild chat (call from a click). true, or false and why.
-function HF:Post(key, period)
-    if not self:CanPost() then return false, "Only ranks the Guild Master allows (Permissions: Hall of Fame)." end
-    local wait = self:PostWait()
-    if wait > 0 then return false, ("Wait %d seconds before posting again."):format(wait) end
-    if self.sending then return false, "Still posting the last one." end
-    local lines = self:PostLines(key, period)
-    if not lines then return false, "Nobody is on that card yet." end
-    self:SendLines(lines)
-    self.lastPost = GetTime()
-    return true
+-- A card's Post button: its macro now ("" while it may not post), and
+-- what to do after its click ran.
+local function CardTag(key, period) return "card:" .. key .. ":" .. tostring(period) end
+
+function HF:CardMacro(key, period)
+    if not self:CanPost() then return "" end
+    local tag = CardTag(key, period)
+    if not self:PostingLeft(tag) and self:PostWait() > 0 then return "" end
+    return self:PostMacro(tag, function() return self:PostLines(key, period) end)
 end
+
+function HF:CardRan(key, period)
+    self:PostRan(CardTag(key, period), function() return self:PostLines(key, period) end)
+end
+
+function HF:CardPostingLeft(key, period) return self:PostingLeft(CardTag(key, period)) end
 
 function HF:Init()
     -- the statistics change with nearly every kill: note it, and share at
