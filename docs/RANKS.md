@@ -87,12 +87,13 @@ Where they're worked out:
 2. **Notices:** quiet members, as NGM Peon words them ("▼ Clifton Umbra
    (Trial) hasn't been active in game or on Discord for 14 days."), with no
    target: officers decide, using Selected members if they act.
-3. **Selected members:** set **any** rank for many at once, not only the
-   rules' ones. While Rank Tools is open, Find gets a tick column (it has
-   none today); tick members (Find's filters help: rank, level, last online,
-   `is:alt`, `main:`...), then **Set rank to ...** (any rank you may give),
-   **Kick** or **Ban** (3.2's ban list: bans the person, main and alts, then
-   kicks those in the guild). A preview lists who and what before **Apply**.
+3. **Selected members:** set **any** rank below your own for many at once,
+   not only the rules' ones. **Take Find's List** adds everyone Find shows
+   (search and filter there first: rank, level, last online, `is:alt`,
+   `main:`...); untick any in Rank Tools, then **Set Rank to ...**, **Kick**
+   or **Ban** (3.2's ban list: bans the person, main and alts, then lines up
+   kicking those in the guild). (Built this way instead of a tick column on
+   Find: Find's rows stay as they are.)
 4. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
    raider rank, say). Shared with the guild, like other officer data.
 

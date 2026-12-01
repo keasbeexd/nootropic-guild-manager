@@ -436,6 +436,9 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.BugReport:TaintLog()
     elseif cmd == "bug" or cmd == "report" then
         ns.BugReport:Open()
+    elseif cmd == "ranktools" or cmd == "ranktool" then
+        -- 3.5: the Rank Tools window (docs/RANKS.md)
+        ns.RankToolsView:Open()
     elseif cmd == "diag" then
         local me = ns.PlayerFullName()
         ns:Print(("Version %s, playing as %s%s. Sync: %s."):format(ns.version, me,

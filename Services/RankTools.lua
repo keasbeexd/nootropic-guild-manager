@@ -62,16 +62,24 @@ end
 
 function RT.KickLine(name) return RT.Slash("GUILD_UNINVITE", "/gremove") .. " " .. name end
 
--- The next click's lines from a queue (taken off it): up to PER_CLICK, and
--- never past MAX_BYTES together.
-function RT.TakeBatch(queue)
+-- The next click's lines (a look, the queue is left as it is): up to
+-- PER_CLICK, and never past MAX_BYTES together.
+function RT.PeekBatch(queue)
     local out, bytes = {}, 0
-    while queue[1] and #out < RT.PER_CLICK do
-        local add = #queue[1] + (#out > 0 and 1 or 0)
+    for i = 1, #queue do
+        if #out >= RT.PER_CLICK then break end
+        local add = #queue[i] + (#out > 0 and 1 or 0)
         if #out > 0 and bytes + add > RT.MAX_BYTES then break end
-        out[#out + 1] = table.remove(queue, 1)
+        out[#out + 1] = queue[i]
         bytes = bytes + add
     end
+    return out
+end
+
+-- The same lines, taken off the queue (after the click that ran them).
+function RT.TakeBatch(queue)
+    local out = RT.PeekBatch(queue)
+    for _ = 1, #out do table.remove(queue, 1) end
     return out
 end
 

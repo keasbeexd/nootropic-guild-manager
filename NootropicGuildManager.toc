@@ -63,6 +63,7 @@ UI\HallOfFameView.lua
 UI\RecruitView.lua
 UI\DNWView.lua
 UI\BanView.lua
+UI\RankToolsView.lua
 UI\RecipesView.lua
 UI\InvitePrompt.lua
 UI\DiscordCodeView.lua

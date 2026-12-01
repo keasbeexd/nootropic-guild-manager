@@ -428,6 +428,13 @@ function RV:BuildToolbar(page, frame)
 
     local craft = W.Button(page, "Who Can Craft?", 120, 22)
     craft:SetPoint("RIGHT", filter, "LEFT", -6, 0)
+    -- 3.5: Rank Tools, for those the Permissions row allows (Find's list is where it starts)
+    local rankTools = W.Button(page, "Rank Tools", 100, 22)
+    rankTools:SetPoint("RIGHT", craft, "LEFT", -6, 0)
+    rankTools:SetScript("OnClick", function() ns.RankToolsView:Open() end)
+    W.Tooltip(rankTools, "Rank Tools", "The auto-rank rules' suggestions, and setting ranks, kicking or banning many at once (Find's list as it's shown). Also /ngm ranktools.")
+    rankTools:Hide()
+    self.rankToolsBtn = rankTools
     craft:SetScript("OnClick", function() ns.RecipesView:Open() end)
     W.Tooltip(craft, "Who can craft it?", "Search the recipes guildmates share and see who can make it. Recipes are shared automatically when someone with the NGM Addon opens one of their profession windows. Also /ngm craft <name>.")
 
@@ -1142,6 +1149,8 @@ function RV:Refresh()
     if s.sortKey and not COL[s.sortKey] then s.sortKey = "rank" end -- from an older version
     local list = ns.Roster:Query(self.query, self:QueryOptions())
     ns.Roster:Sort(list, s.sortKey, s.sortAsc, true)
+    self.lastList = list -- (Rank Tools takes Find's list as it's shown)
+    if self.rankToolsBtn then self.rankToolsBtn:SetShown(ns.DB:HasPerm("ranktools")) end
     for i, e in ipairs(list) do e._stripe = (i % 2 == 0) end
 
     local provider = CreateDataProvider(list)
