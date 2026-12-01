@@ -5,24 +5,27 @@ guild's alt ranks without anyone tracking them by hand. Like GRM's macro
 tool, but every change is still a click: the NGM Addon never changes a
 rank, kicks or bans on its own.
 
-## What the game gives us (WoW: Forever UI source, branch `forever`)
+## What the game gives us (WoW: Forever UI source, branch `forever`, and test builds)
 
-- `C_GuildInfo.SetGuildRankOrder(guid, rankOrder)`: sets a member straight to a
-  rank. This is what Blizzard's own guild roster menu calls, after
-  `C_GuildInfo.IsGuildRankAssignmentAllowed(guid, rankOrder)`. Marked
-  `HasRestrictions`: blocked while the game restricts addons (combat,
-  encounters...), so the tools close in combat like our other windows.
-- `C_GuildInfo.Promote(name)` / `Demote(name)`: one rank step (no restriction
-  flag). Not needed when we can set the rank directly.
-- `C_GuildInfo.RemoveFromGuild(guid)` (`HasRestrictions`) and
-  `C_GuildInfo.Uninvite(name)`: kick.
-- `CanGuildPromote()`, `CanGuildDemote()`, `CanGuildRemove()`, and
-  `C_GuildInfo.GuildControlGetRankFlags`: what your rank may do. Nobody can
-  set a rank at or above their own.
-- **Unknown until a test build:** whether each call needs its own click (a
-  hardware event). If it does, the tools work through the list one member
-  per click ("Next: 3 left"), as GRM does; if not, a few per second after one
-  click.
+- **Changing ranks and kicking directly is forbidden to addons.**
+  `C_GuildInfo.SetGuildRankOrder` (what Blizzard's own roster menu calls)
+  was refused as forbidden in 3.5.0-test4, from a typed command and from a
+  timer alike. `Promote`, `Demote` and `Uninvite` are the game's **secure
+  slash commands** (`/gpromote`, `/gdemote`, `/gremove`), registered with
+  `SlashCommandUtil.CheckAddSecureSlashCommand`, so addon code can't call
+  them either.
+- **What works: a secure macro button the player clicks**, as GRM's
+  "macros": a `SecureActionButtonTemplate` button with `type = "macro"` and
+  `macrotext` holding the lines (`/gdemote Brindle Oak`), set outside combat.
+  Each click runs its lines (`C_Macro.RunMacroText`). Each `/gpromote` or
+  `/gdemote` moves someone one rank, so "set to rank X" is that many lines.
+  The slash words come from the game's own (localized) `SLASH_GUILD_*1`.
+- `C_GuildInfo.GetGuildRankOrder(guid)` (reading ranks), `CanGuildPromote()`,
+  `CanGuildDemote()`, `CanGuildRemove()` and `GuildControlGetRankFlags`: what
+  your rank may do. Nobody can move anyone to or above their own rank.
+- **Being tested (3.5.0-test5):** whether one click runs several lines. If it
+  does, Apply works through the list a batch per click ("Apply: 6 left");
+  if not, one change per click, as GRM.
 
 ## Who
 
@@ -104,8 +107,8 @@ rank changes and kicks); the officer log notes "by the rank tools, <who>".
 
 ## Steps
 
-1. Test build: one Set rank from a click, then several from one click with
-   a short timer, to learn whether each needs its own click.
+1. Test builds: SetGuildRankOrder is forbidden (test4); next, whether one
+   click of a secure macro button runs several lines (test5).
 2. Permissions row and the two alt rank settings, in game and on NGM Peon
    (both lists, the parser, the dashboard's Permissions tab); Keep as is
    records.

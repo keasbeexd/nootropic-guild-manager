@@ -14,4 +14,12 @@ assert(RT:Find("Marc") == nil, "two Marcs: both names needed")
 assert(RT:Find("Marc Stone").full == "Marc Stone")
 assert(RT:Find("Grud Sama").full == "Grud Sama-Realm", "a realm tag doesn't matter")
 assert(RT:Find("Oak") == nil and RT:Find("") == nil, "a second name alone isn't enough")
+-- macro lines: one /gdemote per step down, one /gpromote per step up, two-part names whole
+local L = RT.Lines("Brindle Oak", 3, 5)
+assert(#L == 2 and L[1] == "/gdemote Brindle Oak", L[1])
+L = RT.Lines("Brindle Oak", 5, 4)
+assert(#L == 1 and L[1] == "/gpromote Brindle Oak")
+assert(#RT.Lines("X Y", 4, 4) == 0)
+SLASH_GUILD_PROMOTE1 = "/gbefoerdern"
+assert(RT.Lines("X Y", 5, 4)[1] == "/gbefoerdern X Y", "the game's own (localized) word")
 print("OK")

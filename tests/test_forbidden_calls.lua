@@ -4,7 +4,12 @@
 -- the Guild Info only in Services/GuildRules.lua, which reads it only while
 -- the game restricts nothing. (Comments may name them.)
 local ROOT = arg[1]
-local BANNED = { "C_GuildInfo%.GetInfoText", "C_GuildInfo%.SetInfoText", "GetGuildInfoText", "SetGuildInfoText", "C_Discord" }
+-- 3.5.0-test4: changing a rank directly was refused as forbidden too; rank
+-- changes and kicks go through the game's own slash commands in a secure
+-- macro button the player clicks (Services/RankTools.lua)
+local BANNED = { "C_GuildInfo%.GetInfoText", "C_GuildInfo%.SetInfoText", "GetGuildInfoText", "SetGuildInfoText", "C_Discord",
+    "SetGuildRankOrder", "C_GuildInfo%.Promote", "C_GuildInfo%.Demote", "C_GuildInfo%.Uninvite", "C_GuildInfo%.RemoveFromGuild",
+    "GuildPromote", "GuildDemote", "GuildUninvite" }
 local ALLOWED = { ["Services/GuildRules.lua"] = { ["C_GuildInfo%.GetInfoText"] = true } }
 local bad = 0
 local p = io.popen('find "' .. ROOT .. '/Core" "' .. ROOT .. '/Services" "' .. ROOT .. '/UI" -name "*.lua"')

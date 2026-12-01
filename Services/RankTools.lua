@@ -1,22 +1,30 @@
 --[[
     Nootropic Guild Manager - Rank tools (3.5, docs/RANKS.md)
-    Step 1, a probe for the test build: does the game let an addon change a
-    rank from a timer, or does each change need its own click? (Blizzard's
-    docs mark C_GuildInfo.SetGuildRankOrder as HasRestrictions, but say
-    nothing about a hardware event.)
+    WoW: Forever forbids addons to change ranks or kick themselves:
+    C_GuildInfo.SetGuildRankOrder was refused as forbidden from a typed
+    command and from a timer alike (3.5.0-test4). Promote, demote and remove
+    are the game's secure slash commands (/gpromote, /gdemote, /gremove:
+    SlashCommandUtil.CheckAddSecureSlashCommand), which a secure button can
+    run as a macro when the player clicks it, as GRM's "macros" do. Each
+    /gpromote or /gdemote moves someone one rank.
 
-    /ngm ranktest <name>: moves that guildmate one rank down (or up, if
-    they're on the lowest rank) straight from the command, then, two seconds
-    later from a timer, back to where they were, and says what happened.
-    Only someone your rank may change; nothing else is touched.
+    Step 1, a probe for the test build: can one click run several lines?
+    /ngm ranktest <name> opens a small window with one button; its click
+    runs "/gdemote <name>" then "/gpromote <name>" (or the other way round
+    for someone on the lowest rank), so they end where they started, and the
+    window says how many of the two the game carried out.
 ]]
 local _, ns = ...
 local RT = {}
 ns.RankTools = RT
 
-RT.PROBE_WAIT = 2
+RT.PROBE_WAIT = 3
 
-local function GI() return rawget(_G, "C_GuildInfo") end
+-- The game's own slash words (localized), with the English ones as a fallback.
+function RT.Slash(key, fallback)
+    local s = rawget(_G, "SLASH_" .. key .. "1")
+    return (type(s) == "string" and s ~= "") and s or fallback
+end
 
 -- The guildmate for a typed name, or nil. WoW: Forever names have two
 -- parts: "Brindle Oak" (any case, extra spaces ignored) always works; the
@@ -35,23 +43,59 @@ end
 
 -- Where a member is now (1 = Guild Master), from the game.
 function RT:RankOrder(guid)
-    local gi = GI()
+    local gi = rawget(_G, "C_GuildInfo")
     if not (gi and gi.GetGuildRankOrder and guid) then return nil end
     local ok, order = pcall(gi.GetGuildRankOrder, guid)
     return ok and order or nil
 end
 
--- Sets a member's rank. true, or false and why.
-function RT:SetRank(guid, order)
-    local gi = GI()
-    if not (gi and gi.SetGuildRankOrder) then return false, "the game has no SetGuildRankOrder" end
-    if gi.IsGuildRankAssignmentAllowed then
-        local ok, allowed = pcall(gi.IsGuildRankAssignmentAllowed, guid, order)
-        if ok and not allowed then return false, "the game doesn't allow that rank for them" end
-    end
-    local ok, err = pcall(gi.SetGuildRankOrder, guid, order)
-    if not ok then return false, tostring(err) end
-    return true
+-- The macro lines that move `name` from rank order `from` to `to` (one
+-- /gdemote per step down, one /gpromote per step up).
+function RT.Lines(name, from, to)
+    local lines = {}
+    local word = to > from and RT.Slash("GUILD_DEMOTE", "/gdemote") or RT.Slash("GUILD_PROMOTE", "/gpromote")
+    for _ = 1, math.abs(to - from) do lines[#lines + 1] = word .. " " .. name end
+    return lines
+end
+
+------------------------------------------------------------------------
+-- The probe window (test build)
+------------------------------------------------------------------------
+function RT:BuildProbe()
+    if self.probe then return self.probe end
+    local f = CreateFrame("Frame", "NootropicGMRankTest", UIParent, "BasicFrameTemplateWithInset")
+    f:SetSize(380, 170)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:Hide()
+    tinsert(UISpecialFrames, f:GetName())
+    if ns.Widgets and ns.Widgets.SetTitle then ns.Widgets.SetTitle(f, "Rank tools test") end
+    f.Text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.Text:SetPoint("TOPLEFT", 16, -34)
+    f.Text:SetPoint("RIGHT", -16, 0)
+    f.Text:SetJustifyH("LEFT")
+    -- the game runs the macro only from this secure button, on a click
+    local b = CreateFrame("Button", "NootropicGMRankTestButton", f, "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    b:SetSize(200, 26)
+    b:SetPoint("BOTTOM", 0, 16)
+    b:SetText("Run the test")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "macro")
+    b:HookScript("PostClick", function() RT:Watch() end)
+    f.Button = b
+    -- the game's own lines about rank changes, counted while a test runs
+    f:RegisterEvent("CHAT_MSG_SYSTEM")
+    f:SetScript("OnEvent", function(_, _, text)
+        if not RT.watching or type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return end
+        if text:find(RT.watching, 1, true) then RT.seen = RT.seen + 1 end
+    end)
+    self.probe = f
+    return f
 end
 
 function RT:Probe(name)
@@ -64,20 +108,31 @@ function RT:Probe(name)
     if not (from and myOrder) then ns:Print("Rank test: the game didn't say the ranks.") return end
     if from <= myOrder + 1 then ns:Print(("Rank test: %s isn't below your rank by enough to move them."):format(e.short)) return end
     local ranks = GuildControlGetNumRanks and GuildControlGetNumRanks() or 10
-    local to = from < ranks and from + 1 or from - 1
-    local ok, why = self:SetRank(e.guid, to)
-    ns:Print(("Rank test, from your command: %s rank %d -> %d: %s."):format(e.short, from, to, ok and "sent" or ("refused (" .. why .. ")")))
-    if not ok then return end
+    local away = from < ranks and from + 1 or from - 1
+    local name2 = ns.ChatName and ns.ChatName(e.full) or e.short
+    local lines = {}
+    for _, l in ipairs(self.Lines(name2, from, away)) do lines[#lines + 1] = l end
+    for _, l in ipairs(self.Lines(name2, away, from)) do lines[#lines + 1] = l end
+    local f = self:BuildProbe()
+    f.Button:SetAttribute("macrotext", table.concat(lines, "\n"))
+    self.target, self.from, self.lines = e, from, lines
+    f.Text:SetText(("One click runs these two lines:\n|cffffffff%s|r\n|cffffffff%s|r\n%s ends on the rank they're on now, if the game runs both."):format(lines[1], lines[2], e.short))
+    f:Show()
+end
+
+-- After the click: what the game did.
+function RT:Watch()
+    local e = self.target
+    -- (PostClick comes for the press and the release: count from the first)
+    if not e or self.watching then return end
+    self.watching, self.seen = e.short, 0
     C_Timer.After(self.PROBE_WAIT, function()
-        local now1 = RT:RankOrder(e.guid)
-        local ok2, why2 = RT:SetRank(e.guid, from)
-        ns:Print(("Rank test, from a timer (no click): back to rank %d: %s."):format(from, ok2 and "sent" or ("refused (" .. why2 .. ")")))
-        C_Timer.After(RT.PROBE_WAIT, function()
-            local now2 = RT:RankOrder(e.guid)
-            ns:Print(("Rank test result: after the command they were on rank %s, after the timer on rank %s. %s"):format(
-                tostring(now1), tostring(now2),
-                now2 == from and "|cff40ff40Timers work: one click can change many.|r"
-                    or "|cffff8040The timer's change didn't happen: each change needs its own click.|r (Put them back by hand.)"))
-        end)
+        local seen, now = RT.seen, RT:RankOrder(e.guid)
+        RT.watching = nil
+        local verdict = (seen >= 2 and now == RT.from) and "|cff40ff40Both lines ran: one click can do several changes.|r"
+            or seen == 1 and ("|cffff8040Only the first line ran: one change per click.|r Put %s back on their rank by hand."):format(e.short)
+            or "|cffff2020Nothing ran.|r"
+        ns:Print(("Rank test: the game reported %d of 2 rank changes for %s; now on rank %s (was %d). %s"):format(seen, e.short, tostring(now), RT.from, verdict))
+        if RT.probe then RT.probe:Hide() end
     end)
 end
