@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.4.1
+
+- **Locked messages really are locked.** With "Everyone uses the guild's messages" on, the Recruitment tab's Default message and the Custom Messages window show the guild's messages and can't be edited (only whoever may write the guild's messages edits theirs, to share). The same for the install reminder text. Before, members could still type their own there, and if the guild hadn't shared any messages yet, or a copy's rules didn't match the Guild Info code, their own were sent.
+
 ## 3.4.0
 
 - **Hall of Fame months in the guild's time zone.** A month starts at midnight where the guild plays, not midnight UTC, so "This month" no longer turns over in the evening of the last day for guilds in the Americas. With NGM Peon it's the time zone in its Event Settings; without it, the Guild Master's computer clock. Champions are crowned on the 2nd in that time zone too.

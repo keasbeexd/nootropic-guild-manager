@@ -156,6 +156,7 @@ end
 -- Adds the built-in message (turned on) for every class that doesn't have
 -- one in the list, or only for the classes in `only`. Returns how many were added.
 function MS:AddClassDefaults(r, silent, only)
+    if not r and self:ReadOnly() then return 0 end -- (from the window; migrations pass r)
     r = r or Settings()
     if not r then return 0 end
     local have = {}
@@ -215,6 +216,7 @@ end
 
 
 function MS:New()
+    if self:ReadOnly() then return end -- the guild's messages: read-only here
     local r = Settings()
     if not r then return end
     local rule = self:Blank(r)
@@ -224,6 +226,7 @@ function MS:New()
 end
 
 function MS:Duplicate(id)
+    if self:ReadOnly() then return end -- the guild's messages: read-only here
     local r = Settings()
     local src, i = self:Get(id)
     if not (r and src) then return end
@@ -245,6 +248,7 @@ function MS:Duplicate(id)
 end
 
 function MS:Delete(id)
+    if self:ReadOnly() then return end -- the guild's messages: read-only here
     local r = Settings()
     local _, i = self:Get(id)
     if r and i then
@@ -255,6 +259,7 @@ end
 
 -- Moves a rule up (-1) or down (+1) in priority.
 function MS:Move(id, delta)
+    if self:ReadOnly() then return end -- the guild's messages: read-only here
     local r = Settings()
     local _, i = self:Get(id)
     if not (r and i) then return end
@@ -265,6 +270,7 @@ function MS:Move(id, delta)
 end
 
 function MS:Update(id, field, value)
+    if self:ReadOnly() then return end -- the guild's messages: read-only here
     local rule = self:Get(id)
     if not rule then return end
     rule[field] = value
@@ -273,7 +279,7 @@ end
 
 function MS:SetUseRules(on)
     local r = Settings()
-    if r then
+    if r and not self:ReadOnly() then
         r.useRules = on and true or false
         Changed()
     end
@@ -352,10 +358,40 @@ end
 
 function MS:Locked() return ns.DB:Rule("lock_rmsg") == "1" end
 
--- Are this character's whispers using the guild's messages?
+-- Are this character's whispers using the guild's messages? Locked: always,
+-- even before anyone shared them (then the NGM Addon's own default message).
 function MS:UsingGuild()
+    if self:Locked() then return true end
     if not self:GuildSet() then return false end
-    return self:Locked() or not (Settings() or {}).ownMessages
+    return not (Settings() or {}).ownMessages
+end
+
+-- Shown but not editable: whispers use the guild's messages, and you may
+-- not write them (whoever may writes them by editing their own, then Share)
+function MS:ReadOnly()
+    return self:UsingGuild() and not ns.DB:HasPerm("rmsg")
+end
+
+-- The messages the window shows: the guild's when read-only, else yours
+function MS:ShownRules()
+    if self:ReadOnly() then
+        local set = self:GuildSet()
+        return set and set.rules or {}
+    end
+    return self:Rules()
+end
+
+function MS:ShownGet(id)
+    for i, rule in ipairs(self:ShownRules()) do
+        if rule.id == id then return rule, i end
+    end
+end
+
+-- The guild's Default message as whispers use it (the NGM Addon's own when
+-- the guild has none)
+function MS:GuildDefault()
+    local set = self:GuildSet()
+    return (set and set.default ~= "") and set.default or D.DEFAULT_WHISPER
 end
 
 function MS:SetOwn(on)
@@ -385,12 +421,12 @@ end
 function MS:Pick(p)
     if self:UsingGuild() then
         local set = self:GuildSet()
-        if set.useRules then
+        if set and set.useRules then
             for _, rule in ipairs(set.rules) do
                 if self:Matches(rule, p) then return rule.text, rule end
             end
         end
-        return set.default ~= "" and set.default or D.DEFAULT_WHISPER, nil
+        return self:GuildDefault(), nil
     end
     local r = Settings()
     if not r then return "", nil end
@@ -543,6 +579,7 @@ end
 
 -- mode: "add" (after your messages) or "replace". Returns count, problems.
 function MS:Import(text, mode)
+    if self:ReadOnly() then return 0, { "Your whispers use the guild's messages, so yours can't be changed now." } end
     local r = Settings()
     if not r then return 0, { "Join a guild first." } end
     local parsed, problems = self:Parse(text)

@@ -103,11 +103,16 @@ function GR:Refresh()
         g.rulesMatched = { code = code, rules = raw } -- the last rules that matched
     else
         -- not matching: strict. Every row only the Guild Master until the
-        -- rules match again (switches and locks as they last matched:
-        -- they hand nobody anything)
+        -- rules match again. Switches and locks: as they last matched, and
+        -- also whatever the Guild Master's current rules turn off or lock
+        -- (those hand nobody anything; leaving them out would: a copy that
+        -- never matched had no lock at all)
         local strict = {}
         for k, v in pairs((g.rulesMatched and g.rulesMatched.rules) or {}) do
             if not k:find("^perm_") then strict[k] = v end
+        end
+        for k, v in pairs(raw) do
+            if (k:find("^lock_") and v == "1") or (k:find("^feat_") and v == "0") then strict[k] = v end
         end
         for _, p in ipairs(ns.DB.PERMS or {}) do strict["perm_" .. p.key] = "-" end
         self.effective = strict

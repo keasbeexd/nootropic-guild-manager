@@ -181,7 +181,7 @@ function MV:BuildList(f)
     self.down = SmallIconButton(f, "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up", "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down", "Lower priority")
     self.down:SetPoint("LEFT", self.up, "RIGHT", -2, 0)
     self.down:SetScript("OnClick", function() if MV.selected then ns.Messages:Move(MV.selected, 1) end end)
-    self.copyBtn, self.delBtn = copy, del
+    self.copyBtn, self.delBtn, self.newBtn = copy, del, new
 
     local import = W.Button(f, "Import...", 70, 22, "alt")
     import:SetPoint("TOPLEFT", new, "BOTTOMLEFT", 0, -4)
@@ -239,6 +239,7 @@ function MV:InitRow(row, item)
     row.rule = rule
     row.Num:SetText(item.index)
     row.On:SetChecked(rule.enabled)
+    row.On:SetEnabled(not ns.Messages:ReadOnly())
     row.Name:SetText(rule.name ~= "" and rule.name or "(no name)")
     row.Name:SetAlpha(rule.enabled and 1 or 0.5)
     row.Info:SetText(ns.Messages:Summary(rule))
@@ -388,6 +389,10 @@ function MV:BuildEditor(f)
     self.matchInfo:SetWidth(EW - 4)
     self.matchInfo:SetJustifyH("LEFT")
 
+    -- the guild's messages are shown, never edited here
+    for _, eb in ipairs({ self.nameBox, self.textBox, self.zoneBox, self.minLevel, self.maxLevel }) do
+        eb:HookScript("OnEditFocusGained", function(b) if ns.Messages:ReadOnly() then b:ClearFocus() end end)
+    end
     self.editorWidgets = { nameLabel, self.nameBox, classLabel, raceLabel, lvlLabel,
         self.minLevel, to, self.maxLevel, zoneLabel, self.zoneBox, msgLabel, self.count, ef, tokens, self.preview, self.matchInfo }
     for _, b in ipairs(self.classButtons) do self.editorWidgets[#self.editorWidgets + 1] = b end
@@ -396,7 +401,7 @@ end
 
 function MV:ToggleSet(field, key)
     local rule = self.selected and ns.Messages:Get(self.selected)
-    if not rule then return end
+    if not rule or ns.Messages:ReadOnly() then return end
     local set = {}
     for k, v in pairs(rule[field]) do set[k] = v end
     set[key] = not set[key] or nil
@@ -445,13 +450,18 @@ end
 function MV:RefreshGuildBar()
     local bar, MS = self.guildBar, ns.Messages
     if not bar then return end
-    local set, locked, using = MS:GuildSet(), MS:Locked(), MS:UsingGuild()
-    if not set then
-        bar.Text:SetText("Your whispers use your messages. The guild has no shared ones yet.")
+    local set, locked, using, readOnly = MS:GuildSet(), MS:Locked(), MS:UsingGuild(), MS:ReadOnly()
+    if locked and readOnly then
+        bar.Text:SetText("|cffffd100These are the guild's messages|r: the Guild Master set them for everyone, so they can't be changed here."
+            .. (set and "" or " None are shared yet: everyone gets the NGM Addon's own Default message."))
     elseif locked then
-        bar.Text:SetText("|cffffd100Your whispers use the guild's messages|r: the Guild Master set it for everyone. Yours are kept for later.")
+        bar.Text:SetText("|cffffd100Your whispers use the guild's messages|r (locked for everyone). These are yours: Share as the Guild's makes them the guild's.")
+    elseif not set then
+        bar.Text:SetText("Your whispers use your messages. The guild has no shared ones yet.")
+    elseif readOnly then
+        bar.Text:SetText("|cffffd100These are the guild's messages|r, which your whispers use. Use My Own to write yours.")
     elseif using then
-        bar.Text:SetText("|cffffd100Your whispers use the guild's messages.|r You can write your own instead.")
+        bar.Text:SetText("|cffffd100Your whispers use the guild's messages.|r These are yours: Share as the Guild's makes them the guild's.")
     else
         bar.Text:SetText("Your whispers use your own messages, not the guild's.")
     end
@@ -463,8 +473,9 @@ end
 function MV:Refresh(loadTexts)
     if not self.frame then return end
     self:RefreshGuildBar()
-    local rules = ns.Messages:Rules()
-    if self.selected and not ns.Messages:Get(self.selected) then self.selected = nil end
+    local readOnly = ns.Messages:ReadOnly()
+    local rules = ns.Messages:ShownRules()
+    if self.selected and not ns.Messages:ShownGet(self.selected) then self.selected = nil end
     if not self.selected and rules[1] then
         self.selected = rules[1].id
         loadTexts = true
@@ -476,11 +487,18 @@ function MV:Refresh(loadTexts)
     self.listEmpty:SetShown(#rules == 0)
 
     local rule, index = nil, nil
-    if self.selected then rule, index = ns.Messages:Get(self.selected) end
-    self.copyBtn:SetEnabled(rule ~= nil)
-    self.delBtn:SetEnabled(rule ~= nil)
-    self.up:SetEnabled(rule ~= nil and index > 1)
-    self.down:SetEnabled(rule ~= nil and index < #rules)
+    if self.selected then rule, index = ns.Messages:ShownGet(self.selected) end
+    self.copyBtn:SetEnabled(rule ~= nil and not readOnly)
+    self.delBtn:SetEnabled(rule ~= nil and not readOnly)
+    self.up:SetEnabled(rule ~= nil and index > 1 and not readOnly)
+    self.down:SetEnabled(rule ~= nil and index < #rules and not readOnly)
+    self.newBtn:SetEnabled(not readOnly)
+    self.importBtn:SetEnabled(not readOnly)
+    self.defaultsBtn:SetEnabled(not readOnly)
+    for _, b in ipairs(self.classButtons) do b:SetEnabled(not readOnly) end
+    for _, b in ipairs(self.raceButtons) do b:SetEnabled(not readOnly) end
+    self.listEmpty:SetText(readOnly and "The guild has no custom messages: everyone gets its Default message."
+        or "No custom messages yet. Click New to make one.")
 
     for _, w in ipairs(self.editorWidgets) do w:SetShown(rule ~= nil) end
     self.noSelection:SetShown(rule == nil)
@@ -511,7 +529,7 @@ end
 
 -- Preview, character count, and which players in the list get this message.
 function MV:RefreshEditorInfo()
-    local rule = self.selected and ns.Messages:Get(self.selected)
+    local rule = self.selected and ns.Messages:ShownGet(self.selected)
     if not rule or not self.preview then return end
     local text = rule.text or ""
     self.count:SetText(ns.Recruit:LengthText(text))

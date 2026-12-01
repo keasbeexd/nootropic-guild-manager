@@ -92,6 +92,12 @@ function RCV:Build(frame)
     ns:On("MESSAGES_CHANGED", function()
         if page:IsVisible() then ns.Debounce("recruitview", 0.05, function() RCV:Refresh() end) end
     end)
+    -- the guild's messages or the Guild Master's lock changed: the panel follows
+    for _, event in ipairs({ "GUILD_SETTINGS_CHANGED", "GUILD_RULES_CHANGED" }) do
+        ns:On(event, function()
+            if page:IsVisible() then ns.Debounce("recruitmsgs", 0.1, function() RCV:LoadSettings() end) end
+        end)
+    end
     -- zone and levels follow you (unless you typed your own)
     for _, event in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD" }) do
         ns:RegisterEvent(event, function()
@@ -643,15 +649,25 @@ function RCV:BuildPanel(page, inset)
     local dhint = panel:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
     dhint:SetPoint("LEFT", dlabel, "RIGHT", 6, 0)
     dhint:SetText("(when no custom message fits)")
+    -- using the guild's messages: says so, and the box shows theirs
+    self.guildNote = panel:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+    self.guildNote:SetPoint("TOPLEFT", dlabel, "BOTTOMLEFT", 0, -4)
+    self.guildNote:SetWidth(IW)
+    self.guildNote:SetJustifyH("LEFT")
+    self.guildNote:Hide()
 
     local editorFrame, box = W.ScrollEditor(panel, D.WHISPER_MAX)
-    editorFrame:SetPoint("TOPLEFT", dlabel, "BOTTOMLEFT", 2, -6)
+    editorFrame:SetPoint("TOPLEFT", self.guildNote, "BOTTOMLEFT", 2, -6)
     editorFrame:SetSize(IW - 4, 66)
     box:SetFontObject("NGMFontTextSmall")
     box:SetWidth(IW - 22)
     box:HookScript("OnTextChanged", function(self, user)
         if user then ns.Recruit:SetDefault(self:GetText()) end
         RCV:RefreshPreview()
+    end)
+    -- the guild's messages can't be edited here
+    box:HookScript("OnEditFocusGained", function(self)
+        if ns.Messages:ReadOnly() then self:ClearFocus() end
     end)
     self.editor = box
 
@@ -738,20 +754,43 @@ function RCV:RefreshPreview()
     local r = ns.Recruit:Settings()
     local sample = { short = "Thrall", full = "Thrall", classFile = "WARRIOR", className = "Warrior", level = 42,
         race = "Orc", zone = "Durotar" }
-    local text = ns.Recruit:Format(r and r.default or "", sample)
+    local raw = ns.Messages:ReadOnly() and ns.Messages:GuildDefault() or (r and r.default or "")
+    local text = ns.Recruit:Format(raw, sample)
     self.preview:SetText((ns.GOLD .. "Preview:|r ") .. (text ~= "" and ("|cffff80ff" .. text .. "|r") or "|cff9d9d9d(empty)|r")
-        .. "  |cff6e6e6e" .. ns.Recruit:LengthText(r and r.default or "") .. "|r")
+        .. "  |cff6e6e6e" .. ns.Recruit:LengthText(raw) .. "|r")
     self:FitPanel()
 end
 
 function RCV:RefreshRulesInfo()
     local r = ns.Recruit:Settings()
     if not (r and self.rulesInfo) then return end
+    local MS = ns.Messages
+    local using, guild = MS:UsingGuild(), MS:ReadOnly() -- guild: shown read-only
+    local set = guild and MS:GuildSet() or nil
+    local rules = guild and (set and set.rules or {}) or (r.rules or {})
+    local useRules = guild and (set and set.useRules or false) or r.useRules
     local on = 0
-    for _, rule in ipairs(r.rules or {}) do if rule.enabled then on = on + 1 end end
-    self.useRulesCheck:SetChecked(r.useRules)
-    self.rulesInfo:SetText(("%d message%s, %d on"):format(#(r.rules or {}), #(r.rules or {}) == 1 and "" or "s", on))
-    self.rulesButton:SetAlpha(r.useRules and 1 or 0.6)
+    for _, rule in ipairs(rules) do if rule.enabled then on = on + 1 end end
+    self.useRulesCheck:SetChecked(useRules)
+    self.useRulesCheck:SetEnabled(not guild)
+    self.rulesInfo:SetText(("%s%d message%s, %d on"):format(guild and "The guild's: " or "", #rules, #rules == 1 and "" or "s", on))
+    self.rulesButton:SetAlpha(useRules and 1 or 0.6)
+    -- the guild's messages: say so, show theirs in the box
+    if self.guildNote then
+        if guild then
+            self.guildNote:SetText(MS:Locked()
+                and ("|cffffd100Your whispers use the guild's messages|r: the Guild Master set it for everyone." .. (MS:GuildSet() and "" or " The guild hasn't shared any yet, so this is the NGM Addon's own."))
+                or "|cffffd100Your whispers use the guild's messages.|r To write your own: Custom Messages..., Use My Own.")
+        elseif using then
+            -- you may write the guild's: these are yours, shared with Share as the guild's
+            self.guildNote:SetText("|cffffd100Your whispers use the guild's messages.|r These are yours: Custom Messages..., Share as the Guild's makes them the guild's.")
+        end
+        self.guildNote:SetShown(using)
+        self.guildNote:SetHeight(using and (self.guildNote:GetStringHeight() or 12) or 1)
+    end
+    if self.editor and not self.editor:HasFocus() then
+        self.editor:SetText(guild and MS:GuildDefault() or (r.default or ""))
+    end
 end
 
 -- Zone and level boxes: your zone and level unless you typed your own.
@@ -777,9 +816,8 @@ function RCV:LoadSettings()
     self.hideCheck:SetChecked(q.hideContacted)
     if not self.nameBox:HasFocus() then self.nameBox:SetText(q.name or "") end
     self:RefreshFilterInfo()
-    if not self.editor:HasFocus() then self.editor:SetText(r.default or "") end
+    self:RefreshRulesInfo() -- (fills the box: yours, or the guild's)
     self:RefreshPreview()
-    self:RefreshRulesInfo()
 end
 
 ------------------------------------------------------------------------

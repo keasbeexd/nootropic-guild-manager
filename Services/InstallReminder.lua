@@ -32,8 +32,23 @@ end
 
 function IR:Locked() return ns.DB:Rule("lock_imsg") == "1" end
 
+-- Locked: always the guild's, even before anyone shared it (then the
+-- NGM Addon's own text)
 function IR:UsingGuild()
-    return self:GuildText() ~= nil and (self:Locked() or not ns.DB:Settings().ownReminder)
+    if self:Locked() then return true end
+    return self:GuildText() ~= nil and not ns.DB:Settings().ownReminder
+end
+
+-- Shown but not editable: the guild's text is used and you may not write it
+-- (whoever may writes it by editing their own, then Share)
+function IR:ReadOnly()
+    return self:UsingGuild() and not ns.DB:HasPerm("imsg")
+end
+
+-- What the Options box shows: the guild's when read-only, else yours
+function IR:ShownText()
+    if self:ReadOnly() then return self:GuildText() or self.DEFAULT end
+    return self:OwnText()
 end
 
 function IR:SetOwn(on)
@@ -52,11 +67,12 @@ function IR:OwnText()
 end
 
 function IR:Text()
-    if self:UsingGuild() then return self:GuildText() end
+    if self:UsingGuild() then return self:GuildText() or self.DEFAULT end
     return self:OwnText()
 end
 
 function IR:SetText(text)
+    if self:ReadOnly() then return end
     text = ns.Trim(text or "")
     ns.DB:Settings().installReminder = (text ~= "" and text ~= self.DEFAULT) and text or nil
 end

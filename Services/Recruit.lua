@@ -452,7 +452,8 @@ end
 
 function RC:SetDefault(text)
     local r = self:Settings()
-    if r then r.default = text end
+    -- using the guild's messages: yours stay as they were
+    if r and not ns.Messages:ReadOnly() then r.default = text end
 end
 
 local function GuildTag()

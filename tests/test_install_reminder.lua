@@ -26,7 +26,10 @@ function ns.DB:Settings() return settings end
 function ns.DB:EnsureMember(f) guild.members[f] = guild.members[f] or {} return guild.members[f] end
 local featureOn, mayRemind = true, true
 function ns.DB:FeatureOn() return featureOn end
-function ns.DB:HasPerm(k) if k == "remind" then return mayRemind end return true end
+local mayWrite = true
+function ns.DB:HasPerm(k) if k == "remind" then return mayRemind end if k == "imsg" then return mayWrite end return true end
+local rules = {}
+function ns.DB:Rule(k) return rules[k] end
 ns.Roster = { byName = { ["Marc Priest"] = { rankIndex = 0 }, ["Grud Sama"] = { rankIndex = 4 }, ["Probably Shawn"] = { rankIndex = 1 } } }
 C_Timer = { After = function() end }
 GetTime = function() return 100 end
@@ -104,5 +107,30 @@ do
     featureOn, mayRemind = true, false
     assert(select(2, ns.InstallReminder:Can(e)):find("Permissions", 1, true))
     mayRemind = true
+end
+
+-- the Guild Master's lock (3.4 fix): shown, never edited, even before any text is shared
+do
+  local IR = ns.InstallReminder
+  settings.installReminder, settings.ownReminder = "My own text, $first", true
+  guild.sync.guild["GS:imsg"] = nil
+  assert(IR:Text():find("My own text"), "no lock: yours")
+  rules.lock_imsg = "1"
+  mayWrite = false
+  assert(IR:UsingGuild() and IR:ReadOnly(), "locked: the guild's, even with none shared")
+  assert(IR:Text() == IR.DEFAULT and IR:ShownText() == IR.DEFAULT, "none shared: the NGM Addon's own text")
+  IR:SetText("sneaky")
+  assert(settings.installReminder == "My own text, $first", "read-only: no change")
+  guild.sync.guild["GS:imsg"] = { v = "The guild's text, $first", t = NOW, a = "Marc Priest" }
+  assert(IR:Text() == "The guild's text, $first" and IR:ShownText() == IR:Text())
+  -- whoever may write it edits their own, then shares it
+  mayWrite = true
+  assert(IR:UsingGuild() and not IR:ReadOnly())
+  assert(IR:Text() == "The guild's text, $first", "whispers still use the guild's")
+  assert(IR:ShownText():find("My own text"), "the box shows theirs to share")
+  IR:SetText("New draft, $first")
+  assert(settings.installReminder == "New draft, $first")
+  rules.lock_imsg, settings.ownReminder, settings.installReminder = nil, nil, nil
+  guild.sync.guild["GS:imsg"] = nil
 end
 print("OK")
