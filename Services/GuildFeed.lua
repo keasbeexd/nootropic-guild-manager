@@ -6,11 +6,11 @@
     guild chat. As NGM Peon's guild feed, minus what the game already says
     (promotions, demotions, leaves and kicks are its own lines):
       level-ups        "Pip reached level 31!"
-      max level        "Pip reached level 60, the highest!" (3.6)
-      joins            "Pip joined the guild, invited by Marc." (3.6): takes
+      max level        "Pip reached level 60, the highest!" (3.5.2)
+      joins            "Pip joined the guild, invited by Marc." (3.5.2): takes
                        the place of the game's line, with the inviter from
                        the guild event log when the game lets us read it
-      name changes     "Pip is now Pippa." (3.6; same character, new name)
+      name changes     "Pip is now Pippa." (3.5.2; same character, new name)
     Your own level-ups are left to the game. The first roster after a login
     or /reload only notes everyone's level and name, so nothing is announced
     twice.

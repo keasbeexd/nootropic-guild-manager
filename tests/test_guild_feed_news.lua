@@ -1,4 +1,4 @@
--- Test: the Guild Feed's 3.6 lines, as NGM Peon's guild feed minus what the
+-- Test: the Guild Feed's 3.5.2 lines, as NGM Peon's guild feed minus what the
 -- game says itself: max level (its own sound), name changes (same character),
 -- and joins in place of the game's line, with who invited them from the
 -- guild event log, or without when the log has none.

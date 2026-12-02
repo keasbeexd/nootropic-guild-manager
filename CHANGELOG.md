@@ -2,7 +2,7 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
-## 3.6.0
+## 3.5.2
 
 - **More of NGM Peon's guild feed in your chat** (Options, Guild Feed), each with its own switch. Promotions, demotions and leaves are left to the game's own lines.
   - **Who invited new members:** "Pip joined the guild, invited by Marc." in place of the game's "has joined the guild" line, with its own sound (NGM Bells). Without an inviter in the game's guild log, the line goes out without one.
