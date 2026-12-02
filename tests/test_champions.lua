@@ -150,7 +150,9 @@ assert(#HF:TitlesFor("Marc Priest", 202701) == 0, "a month later the titles are 
 
 -- announcing them: lines under 255, who announced last
 local lines = HF:AnnounceLines(202611)
-assert(lines and #lines == 1 and lines[1]:find("^Congrats to November's Hall of Fame champions! Quests completed: Marc Priest & Probably Shawn;"), lines[1])
+assert(lines and lines[1] == "Congrats to November's Hall of Fame champions!", lines and lines[1])
+assert(lines[2] == "Quests completed: Marc Priest & Probably Shawn", lines[2])
+assert(#lines > 2, "a line per category")
 for _, l in ipairs(lines) do assert(#l <= 255) end
 local said = {}
 -- (3.5) the Announce button is a secure macro button: its macro is the lines as /g
@@ -170,7 +172,7 @@ assert(status.text:find("Corrected", 1, true) and status.text:find("by Marc Prie
 hw.t, hw.a = NOW - 7200, savedA
 assert(HF:AnnounceStatus(202611).text:find("^Last announced .- by Probably Shawn%.$"), "crowned before the announcement: no correction")
 hw.t = savedT
--- many winners: split into several lines, each under 255
+-- many winners: a line per category, each under 255
 local many = {}
 for _, st in ipairs(HF.STATS) do if not st.noChampion then many[st.key] = { winners = {
   { key = "Abcdefghijkl Abcdefghijkl" }, { key = "Bbcdefghijkl Abcdefghijkl" } } } end end
@@ -178,12 +180,14 @@ guild.sync.guild["HW:202610"] = { v = HF.EncodeChampions(many), t = 1, a = "Marc
 ns.Roster.byName["Abcdefghijkl Abcdefghijkl"] = { full = "Abcdefghijkl Abcdefghijkl", short = "Abcdefghijkl Abcdefghijkl" }
 ns.Roster.byName["Bbcdefghijkl Abcdefghijkl"] = { full = "Bbcdefghijkl Abcdefghijkl", short = "Bbcdefghijkl Abcdefghijkl" }
 lines = HF:AnnounceLines(202610)
-assert(#lines > 1)
+local cats = 0
+for _, st in ipairs(HF.STATS) do if not st.noChampion then cats = cats + 1 end end
+assert(#lines == cats + 1, #lines)
 for _, l in ipairs(lines) do assert(#l <= 255, #l) end
 -- names that aren't guildmates never reach guild chat
 guild.sync.guild["HW:202610"].v = "quests=Visit my site,Marc Priest"
 lines = HF:AnnounceLines(202610)
-assert(#lines == 1 and not lines[1]:find("Visit", 1, true) and lines[1]:find("Quests completed: Marc Priest", 1, true))
+assert(#lines == 2 and not lines[2]:find("Visit", 1, true) and lines[2] == "Quests completed: Marc Priest", lines[2])
 guild.sync.guild["HW:202610"] = nil
 
 -- posting one card (3.5): a heading, a line per place (top 5 guildmates), where it's from; 30 s apart
