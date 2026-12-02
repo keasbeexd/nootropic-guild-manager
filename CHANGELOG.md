@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.5.3
+
+- **The window stays shut in combat.** Since 3.5.0 the game blocked opening it in a fight (from the Guild & Communities tab, the minimap button or a key), and counted it as a blocked action. Now it says "Not in combat" instead, and closes as a fight starts.
+
 ## 3.5.2
 
 - **More of NGM Peon's guild feed in your chat** (Options, Guild Feed), each with its own switch. Promotions, demotions and leaves are left to the game's own lines.
