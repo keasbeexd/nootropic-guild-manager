@@ -996,12 +996,15 @@ end
 ------------------------------------------------------------------------
 HF.CHAT_MAX = 255
 
--- Guild chat lines for `won`'s champions (people's short names), each under 255.
+-- Guild chat lines for `won`'s champions (people's short names): a heading,
+-- then one line per category, each under 255.
+--   Congrats to November's Hall of Fame champions!
+--   Quests completed: Marc & Shawn
 function HF:AnnounceLines(won)
     local rec = ns.Sync:Get("HW:" .. won)
     if not rec then return nil end
     local champs = HF.DecodeChampions(rec.v)
-    local parts = {}
+    local lines = { ("Congrats to %s's Hall of Fame champions!"):format(HF.MonthName(won)) }
     for _, s in ipairs(self.STATS) do
         -- only current guildmates' names go into guild chat
         local short = {}
@@ -1009,20 +1012,9 @@ function HF:AnnounceLines(won)
             local e = ns.Roster.byName[n]
             if e then short[#short + 1] = e.short end
         end
-        if #short > 0 then parts[#parts + 1] = s.label .. ": " .. table.concat(short, " & ") end
+        if #short > 0 then lines[#lines + 1] = (s.label .. ": " .. table.concat(short, " & ")):sub(1, self.CHAT_MAX) end
     end
-    if #parts == 0 then return nil end
-    local lines = {}
-    local cur = ("Congrats to %s's Hall of Fame champions! "):format(HF.MonthName(won))
-    for i, part in ipairs(parts) do
-        local piece = part .. (i < #parts and "; " or ".")
-        if #cur + #piece > self.CHAT_MAX then
-            lines[#lines + 1] = ns.Trim(cur)
-            cur = ""
-        end
-        cur = cur .. piece
-    end
-    lines[#lines + 1] = ns.Trim(cur)
+    if #lines == 1 then return nil end
     return lines
 end
 
