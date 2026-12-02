@@ -49,6 +49,11 @@ function UI:Create()
     end)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
+    -- The Hall of Fame's Post buttons are secure, which makes the whole window
+    -- protected: the game blocks showing, hiding or moving it in combat. So it
+    -- closes as combat starts (still allowed at that moment) and stays shut.
+    f:RegisterEvent("PLAYER_REGEN_DISABLED")
+    f:SetScript("OnEvent", function(self) self:Hide() end)
     ns.Gamepad:Register(f, "window", {
         tabs = function(step) UI:CycleTab(step) end,
         search = function() return UI:SearchBox() end,
@@ -422,6 +427,7 @@ function UI:LayoutTabs()
 end
 
 function UI:SelectTab(id)
+    if self:InCombat(true) then return end
     local f = self.frame
     if not self:IsTabAvailable(id) then id = UI.TAB_ROSTER end
     self.tab = id
@@ -640,6 +646,7 @@ function UI:RestorePosition()
 end
 
 function UI:ResetPosition()
+    if self:InCombat() then return false end
     local s = ns.DB:Settings()
     s.framePos = nil
     s.frameSize = { w = FRAME_W, h = FRAME_H }
@@ -647,22 +654,32 @@ function UI:ResetPosition()
         self.frame:SetSize(FRAME_W, FRAME_H)
         self:RestorePosition()
     end
+    return true
 end
 
 ------------------------------------------------------------------------
 -- Public
 ------------------------------------------------------------------------
+-- True in combat, after saying so: the window is protected (see Create).
+function UI:InCombat(quiet)
+    if not (InCombatLockdown and InCombatLockdown()) then return false end
+    if not quiet then ns:Print("Not in combat. Try again after the fight.") end
+    return true
+end
+
 function UI:Show()
+    if self:InCombat() then return end
     self:Create():Show()
 end
 
 function UI:Hide()
-    if self.frame then self.frame:Hide() end
+    if self.frame and not self:InCombat(true) then self.frame:Hide() end
 end
 
 -- Opens the window on a tab (and refreshes it right away). If the window is
 -- already showing that tab, closes it instead, so one click toggles.
 function UI:OpenTab(id, toggle)
+    if self:InCombat() then return end
     local f = self:Create()
     if toggle and f:IsShown() and self.tab == id then
         f:Hide()
@@ -674,6 +691,7 @@ function UI:OpenTab(id, toggle)
 end
 
 function UI:Toggle()
+    if self:InCombat() then return end
     local f = self:Create()
     f:SetShown(not f:IsShown())
 end
@@ -694,6 +712,7 @@ function NootropicGuildManager_OpenTab(id)
 end
 
 function UI:SetSearch(text)
+    if self:InCombat(true) then return end
     self:Create()
     self:SelectTab(1)
     ns.RosterView:SetSearch(text)

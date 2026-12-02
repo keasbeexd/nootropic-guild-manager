@@ -496,8 +496,7 @@ SlashCmdList.NOOTROPICGM = function(msg)
     elseif cmd == "minimap" then
         ns.Minimap:ToggleShown()
     elseif cmd == "reset" then
-        ns.UI:ResetPosition()
-        ns:Print("Window size and position reset.")
+        if ns.UI:ResetPosition() then ns:Print("Window size and position reset.") end
     else
         PrintHelp()
     end
