@@ -1,12 +1,19 @@
 --[[
-    Nootropic Guild Manager - Guild Feed: level-ups in chat
-    When a guildmate's level goes up in the game's roster, a line in your
-    chat ("Pip reached level 31!"), and a sound if you like (Options, Guild
-    Feed; pick it there: the NGM Addon's own, a few of the game's, or any
-    from LibSharedMedia when another addon brings it). Only in your own chat
-    window: nothing is ever sent to guild chat.
+    Nootropic Guild Manager - Guild Feed: guild news in your chat
+    Lines in your own chat window, each with a sound if you like (Options,
+    Guild Feed; the NGM Addon's own, a few of the game's, or any from
+    LibSharedMedia when another addon brings it). Nothing is ever sent to
+    guild chat. As NGM Peon's guild feed, minus what the game already says
+    (promotions, demotions, leaves and kicks are its own lines):
+      level-ups        "Pip reached level 31!"
+      max level        "Pip reached level 60, the highest!" (3.6)
+      joins            "Pip joined the guild, invited by Marc." (3.6): takes
+                       the place of the game's line, with the inviter from
+                       the guild event log when the game lets us read it
+      name changes     "Pip is now Pippa." (3.6; same character, new name)
     Your own level-ups are left to the game. The first roster after a login
-    or /reload only notes everyone's level, so nothing is announced twice.
+    or /reload only notes everyone's level and name, so nothing is announced
+    twice.
     (New events from NGM Peon: Services/Events.lua, E:Announce.)
 ]]
 local _, ns = ...
@@ -39,10 +46,14 @@ F.GAME_SOUNDS = {
 }
 F.OFF = "off"
 -- each feed's setting, and what plays when its choice is gone
+-- (default: the sound before one is picked; none means Off)
 F.FEEDS = {
     levelUp = { choice = "levelUpSoundChoice", fallback = "ngm:chime" },
     event = { choice = "eventSoundChoice", fallback = "ngm:horn" },
+    maxLevel = { choice = "maxLevelSoundChoice", fallback = "ngm:fanfare", default = "ngm:fanfare" },
+    join = { choice = "joinSoundChoice", fallback = "ngm:bells", default = "ngm:bells" },
 }
+F.JOIN_WAIT = 4 -- seconds to wait for the guild event log (who invited them)
 
 -- LibSharedMedia-3.0, only when another addon loaded it (we don't bring it)
 local function SharedMedia()
@@ -95,6 +106,7 @@ end
 function F:SoundKey(feed)
     local f = F.FEEDS[feed]
     local key = ns.DB:Settings()[f.choice]
+    if key == nil then key = f.default end
     if key == nil or key == F.OFF then return F.OFF end
     if self:ResolveSound(key) then return key end
     return f.fallback
@@ -120,7 +132,7 @@ function F:PlayFeed(feed)
     if key ~= F.OFF then self:PlaySound(key) end
 end
 
-local last -- full name -> level, as of the previous roster
+local last, lastGuid -- full name -> level, guid -> full name, as of the previous roster
 
 -- Who levelled since the last roster: { { full, short, classFile, level } }
 function F.Changes(members, before)
@@ -133,29 +145,161 @@ function F.Changes(members, before)
     return out
 end
 
+-- Who changed name since the last roster (same character): { { e, from } }
+function F.Renames(members, before)
+    local out = {}
+    for _, e in ipairs(members) do
+        local was = e.guid and before[e.guid]
+        if was and was ~= e.full then out[#out + 1] = { e = e, from = was } end
+    end
+    return out
+end
+
+local function MaxLevel()
+    return ns.Recruit and ns.Recruit.MaxLevel and ns.Recruit:MaxLevel() or 60
+end
+
+local function Colored(e, name)
+    return ("|c%s%s|r"):format(ns.ClassHex(e and e.classFile), name)
+end
+
 function F:OnRoster()
     local members = ns.Roster.members or {}
     if #members == 0 then return end
-    local now = {}
-    for _, e in ipairs(members) do now[e.full] = e.level end
+    local now, guids = {}, {}
+    for _, e in ipairs(members) do
+        now[e.full] = e.level
+        if e.guid then guids[e.guid] = e.full end
+    end
     if last then
         local s = ns.DB:Settings()
-        if s.levelUps ~= false and ns.DB:FeatureOn("levelups") then
-            local me, told = ns.PlayerFullName(), 0
+        local me, told, sound = ns.PlayerFullName(), 0, nil
+        if ns.DB:FeatureOn("levelups") and (s.levelUps ~= false or s.maxLevel ~= false) then
+            local top = MaxLevel()
             for _, e in ipairs(F.Changes(members, last)) do
                 if e.full ~= me and told < F.MAX_LINES then
-                    told = told + 1
-                    ns:Print(("|c%s%s|r reached level %d!"):format(ns.ClassHex(e.classFile), e.short or e.full, e.level))
+                    if e.level >= top and s.maxLevel ~= false then
+                        told = told + 1
+                        ns:Print(("%s reached level %d, the highest!"):format(Colored(e, e.short or e.full), e.level))
+                        sound = "maxLevel"
+                    elseif e.level < top and s.levelUps ~= false then
+                        told = told + 1
+                        ns:Print(("%s reached level %d!"):format(Colored(e, e.short or e.full), e.level))
+                        sound = sound or "levelUp"
+                    end
                 end
             end
-            if told > 0 then F:PlayFeed("levelUp") end
+        end
+        if lastGuid and s.nameChanges ~= false then
+            for _, r in ipairs(F.Renames(members, lastGuid)) do
+                if told < F.MAX_LINES then
+                    told = told + 1
+                    ns:Print(("%s is now %s."):format(ns.ShortName(r.from), Colored(r.e, r.e.short or r.e.full)))
+                end
+            end
+        end
+        if sound then F:PlayFeed(sound) end
+    end
+    last, lastGuid = now, guids
+end
+
+------------------------------------------------------------------------
+-- Joins: the game's "Pip has joined the guild." becomes our line, with
+-- who invited them (the guild event log's "invite" entry, read when the
+-- game answers QueryGuildEventLog; without it, the line goes out anyway).
+------------------------------------------------------------------------
+local pending = {} -- full name -> true while we wait for the event log
+
+local function Escape(s) return (s:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")) end
+
+-- "^(.+) has joined the guild%.$", from the game's own string (any language)
+function F.JoinPattern()
+    local s = rawget(_G, "ERR_GUILD_JOIN_S")
+    if type(s) ~= "string" or not s:find("%s", 1, true) then s = "%s has joined the guild." end
+    return "^" .. Escape(s):gsub("%%%%s", "(.+)") .. "$"
+end
+
+function F:JoinsOn() return ns.DB:Settings().joins ~= false end
+
+local function SameName(a, b)
+    a, b = ns.NormalizeName(a), ns.NormalizeName(b)
+    if not (a and b) then return false end
+    if a == b then return true end
+    -- one side with a surname, the other without: the first names
+    if not (a:find(" ", 1, true) and b:find(" ", 1, true)) then
+        return a:match("^(%S+)") == b:match("^(%S+)")
+    end
+    return false
+end
+
+-- Who invited `name`: the newest "invite" for them in the event log, from
+-- the last hour or so. nil when the log has none (or we may not read it).
+function F:Inviter(name)
+    if not (GetNumGuildEvents and GetGuildEventInfo) then return nil end
+    local ok, n = pcall(GetNumGuildEvents)
+    if not ok then return nil end
+    local best, bestAge
+    for i = 1, n or 0 do
+        local typ, p1, p2, _, y, mo, d, h = GetGuildEventInfo(i)
+        if typ == "invite" and p1 and p1 ~= "" and p2 and SameName(p2, name) then
+            local age = (((y or 0) * 365 + (mo or 0) * 30 + (d or 0)) * 24) + (h or 0)
+            if age <= 1 and (not bestAge or age <= bestAge) then best, bestAge = p1, age end
         end
     end
-    last = now
+    return best and ns.ShortName(ns.NormalizeName(best)) or nil
+end
+
+function F.JoinLine(name, by, classFile)
+    local who = ("|c%s%s|r"):format(ns.ClassHex(classFile), ns.ShortName(name))
+    if by then return ("%s joined the guild, invited by %s."):format(who, by) end
+    return ("%s joined the guild."):format(who)
+end
+
+function F:TellJoin(full)
+    if not pending[full] then return end
+    pending[full] = nil
+    local e = ns.Roster and ns.Roster.byName and ns.Roster.byName[full]
+    ns:Print(F.JoinLine(full, self:Inviter(full), e and e.classFile))
+    self:PlayFeed("join")
+end
+
+function F:OnJoin(name)
+    local full = ns.NormalizeName(name)
+    if not full or full == ns.PlayerFullName() or pending[full] then return end
+    pending[full] = true
+    if QueryGuildEventLog then pcall(QueryGuildEventLog) end
+    if C_Timer then C_Timer.After(self.JOIN_WAIT, function() F:TellJoin(full) end) else self:TellJoin(full) end
+end
+
+-- the event log came in: anyone waiting whose inviter is in it goes now
+function F:OnEventLog()
+    for full in pairs(pending) do
+        if self:Inviter(full) then self:TellJoin(full) end
+    end
 end
 
 function F:Init()
     ns:On("ROSTER_UPDATED", function() F:OnRoster() end)
+    local pattern = F.JoinPattern()
+    local function joined(msg)
+        if type(msg) ~= "string" or (issecretvalue and issecretvalue(msg)) then return nil end
+        local name = msg:match(pattern)
+        if name and ns.NormalizeName(name) ~= ns.PlayerFullName() then return name end
+    end
+    ns:RegisterEvent("CHAT_MSG_SYSTEM", function(_, msg)
+        if not F:JoinsOn() then return end
+        local name = joined(msg)
+        if name then F:OnJoin(name) end
+    end)
+    ns:RegisterEvent("GUILD_EVENT_LOG_UPDATE", function() F:OnEventLog() end)
+    -- the game's own join line is replaced by ours while joins are on
+    local util = rawget(_G, "ChatFrameUtil")
+    local add = (util and util.AddMessageEventFilter) or rawget(_G, "ChatFrame_AddMessageEventFilter")
+    if add then
+        pcall(add, "CHAT_MSG_SYSTEM", function(_, _, msg)
+            return F:JoinsOn() and joined(msg) ~= nil
+        end)
+    end
     -- our sounds, for other addons' sound pickers too (PLAYER_LOGIN: every
     -- addon that brings LibSharedMedia has loaded)
     local lsm = SharedMedia()

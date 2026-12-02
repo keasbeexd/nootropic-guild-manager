@@ -290,6 +290,17 @@ function O:BuildMain()
         "A line when someone in the guild levels up (\"Pip reached level 31!\"), while you're online.",
         function(on) ns.DB:Settings().levelUps = on; O:Refresh() end)
     self.levelUpSoundPicker = SoundPicker(L, "levelUp", "Level-up sound")
+    self.maxLevelCheck = L:Check("Show guild max levels",
+        "A line when someone in the guild reaches the highest level (\"Pip reached level 60, the highest!\").",
+        function(on) ns.DB:Settings().maxLevel = on; O:Refresh() end)
+    self.maxLevelSoundPicker = SoundPicker(L, "maxLevel", "Max level sound")
+    self.joinsCheck = L:Check("Show who invited new members",
+        "In place of the game's \"Pip has joined the guild.\": the same line with who invited them, when the game's guild log has it.",
+        function(on) ns.DB:Settings().joins = on; O:Refresh() end)
+    self.joinSoundPicker = SoundPicker(L, "join", "Join sound")
+    self.nameChangesCheck = L:Check("Show name changes",
+        "A line when someone in the guild changes their character's name (\"Pip is now Pippa.\").",
+        function(on) ns.DB:Settings().nameChanges = on; O:Refresh() end)
 
     L:Space(4)
 
@@ -827,7 +838,11 @@ function O:Refresh()
     self.addonCountCheck:SetChecked(s.showAddonCount ~= false)
     self.eventNoticesCheck:SetChecked(s.eventNotices ~= false)
     self.levelUpsCheck:SetChecked(s.levelUps ~= false)
-    for _, pick in ipairs({ { self.eventSoundPicker, s.eventNotices ~= false }, { self.levelUpSoundPicker, s.levelUps ~= false } }) do
+    self.maxLevelCheck:SetChecked(s.maxLevel ~= false)
+    self.joinsCheck:SetChecked(s.joins ~= false)
+    self.nameChangesCheck:SetChecked(s.nameChanges ~= false)
+    for _, pick in ipairs({ { self.eventSoundPicker, s.eventNotices ~= false }, { self.levelUpSoundPicker, s.levelUps ~= false },
+        { self.maxLevelSoundPicker, s.maxLevel ~= false }, { self.joinSoundPicker, s.joins ~= false } }) do
         pick[1]:SetText(ns.GuildFeed:SoundName(ns.GuildFeed:SoundKey(pick[1].feed)))
         SetUsable(pick[1], pick[2]) -- no line, no sound
     end
