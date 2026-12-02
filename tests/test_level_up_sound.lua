@@ -12,6 +12,7 @@ local played, files = {}, {}
 local ns = {
     DB = { Settings = function() return settings end },
     On = function(_, ev, fn) handlers[ev] = fn end,
+    RegisterEvent = function(_, ev, fn) handlers[ev] = fn end,
     PlaySound = function(kit) played[#played + 1] = kit end,
 }
 PlaySoundFile = function(f) files[#files + 1] = f end
