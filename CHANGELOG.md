@@ -10,6 +10,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 - **The Audit keeps your place:** clicking a member opens their profile beside it instead of jumping to Find. Right-click opens the menu.
 - **Announce Champions posts a line per card,** a click each, after a heading.
 - **Every card shows the guild's total** ("Guild: ...") when you're not on it, the same with or without NGM Peon.
+- **The Audit reads guild settings in words,** like: Hall of Fame card "Fish caught" turned off, or Hall of Fame: linking required. Before, it showed record names.
 
 ## 3.5.3
 

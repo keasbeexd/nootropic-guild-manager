@@ -144,7 +144,37 @@ function AU:Describe(e)
             end
             return ("Permission \"%s\" set to %s"):format(def.label, Who(new))
         end
-        return "Guild setting changed: " .. (e.ref or "?")
+        local ref = e.ref or ""
+        -- the Hall of Fame's card switches (GS:feat_card_<card> "0": off)
+        local card = ref:match("^feat_card_(.+)$")
+        if card then
+            local label = card
+            for _, s in ipairs(ns.HallOfFame and ns.HallOfFame.STATS or {}) do
+                if s.key == card then label = s.label end
+            end
+            return ("Hall of Fame card \"%s\" turned %s"):format(label, new == "0" and "off" or "on")
+        end
+        -- feature switches (GS:feat_<key> "0": off for the guild)
+        local feat = ref:match("^feat_(.+)$")
+        if feat then
+            local label = feat
+            for _, f in ipairs(ns.DB.FEATURES or {}) do
+                if f.key == feat then label = f.label end
+            end
+            return ("\"%s\" turned %s for the guild"):format(label, new == "0" and "off" or "on")
+        end
+        -- locks (GS:lock_<key> "1": on)
+        local on = new == "1"
+        if ref == "lock_famelink" then
+            return "Hall of Fame: linking " .. (on and "required" or "no longer required")
+        elseif ref == "lock_fameaddon" then
+            return "Hall of Fame: NGM Addon " .. (on and "required" or "no longer required")
+        elseif ref == "lock_rmsg" then
+            return "Everyone uses the guild's recruitment messages: " .. (on and "on" or "off")
+        elseif ref == "lock_imsg" then
+            return "Everyone uses the guild's install reminder text: " .. (on and "on" or "off")
+        end
+        return "Guild setting changed: " .. (ref ~= "" and ref or "?")
     elseif t == "CN" then
         local function D2(v) return (v or ""):match("^([^;]*)") or "" end
         local od, nd = D2(old), D2(new)
