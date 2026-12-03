@@ -627,15 +627,69 @@ function O:BuildPermissions()
             O:Refresh()
         end)
     end
+    -- the Hall of Fame (3.5.4): who's on the boards, and which cards are on
+    L:Header("Hall of Fame")
+    do
+        local ry = L:Row(28)
+        local label = L.panel:CreateFontString(nil, "OVERLAY", "NGMFontText")
+        label:SetPoint("TOPLEFT", 20, ry - 4)
+        label:SetWidth(250)
+        label:SetJustifyH("LEFT")
+        label:SetText("Who is on the boards")
+        local btn = W.Button(L.panel, "", 240, 22)
+        btn:SetPoint("TOPLEFT", 276, ry)
+        btn:SetScript("OnClick", function(b) O:FameReqMenu(b) end)
+        W.Tooltip(btn, "Who is on the boards", "For every card and champion title, in game, on NGM Peon's dashboard and in Discord. A person counts if any of their characters does. Without NGM Peon nobody can link, so it's NGM Addon users.")
+        self.fameReq = btn
+    end
+    L:Header("Hall of Fame cards")
+    L:Text("Off, a card is hidden for everyone: no champion title, not posted, not in Most Champion Wins. Its numbers are kept.", "NGMFontDimSmall")
+    self.cardChecks = {}
+    for _, c in ipairs(ns.HallOfFame.STATS) do
+        self.cardChecks[c.key] = L:Check(c.label, c.tip or "", function(on)
+            local ok, err = ns.DB:SetFeature("card_" .. c.key, on)
+            if not ok and err then ns:Print(err) end
+            O:Refresh()
+            if ns.HallOfFameView and ns.HallOfFameView.Refresh then ns.HallOfFameView:Refresh() end
+        end)
+    end
     L:Text("Who's an officer and who may invite follow the game's own rank settings (Guild Control: Officer, and Invite Member). Officer data (the Officer Log, the Audit) only ever reaches officer ranks: those rows can only be narrowed.", "NGMFontDimSmall")
     L:Finish()
     return outer
+end
+
+-- Who is on the Hall of Fame's boards (the Guild Master's pick)
+function O:FameReqMenu(owner)
+    local items = {}
+    for _, r in ipairs(ns.DB.FAME_REQUIREMENTS) do
+        items[#items + 1] = { text = r.label, radio = true,
+            checked = function() return (ns.DB:FameRequirement()) == r.key end,
+            func = function()
+                local ok, err = ns.DB:SetFameRequirement(r.key)
+                if not ok and err then ns:Print(err) end
+                O:Refresh()
+                if ns.HallOfFameView and ns.HallOfFameView.Refresh then ns.HallOfFameView:Refresh() end
+            end }
+    end
+    W.ShowMenu(owner, items)
 end
 
 function O:RefreshPermControls()
     if not self.permRows then return end
     local DB, GR = ns.DB, ns.GuildRules
     local gm = DB:IsGuildMaster()
+    if self.fameReq then
+        local req, fixed = DB:FameRequirement()
+        for _, r in ipairs(DB.FAME_REQUIREMENTS) do
+            if r.key == req then self.fameReq:SetText(fixed and "NGM Addon users (no NGM Peon)" or r.label) end
+        end
+        self.fameReq:SetEnabled(gm and not fixed)
+        self.fameReq:SetAlpha((gm and not fixed) and 1 or 0.7)
+    end
+    for key, cb in pairs(self.cardChecks or {}) do
+        cb:SetChecked(DB:CardOn(key))
+        cb:SetEnabled(gm)
+    end
     for _, row in ipairs(self.permRows) do
         row.btn:SetText(DB:PermText(row.key))
         -- too long for the button (a long rank name, say): without "(default)"

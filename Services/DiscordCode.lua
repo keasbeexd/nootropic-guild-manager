@@ -27,6 +27,10 @@
         motd<TAB>t<TAB>text         the guild's message of the day as this game
                                     last read it (3.5, for NGM Peon's {motd}
                                     tag; the Guild Master's and officers' codes)
+        addon<TAB>name,name,...     guildmates seen with the NGM Addon (3.5.4,
+                                    the Hall of Fame's "Linking and NGM Addon
+                                    required" and NGM Peon's Get connected;
+                                    the Guild Master's and officers' codes)
         H<TAB>starts<TAB>ends<TAB>title<TAB>description
                                     the game's holidays, next 30 days (3.1;
                                     Services/GameCalendar.lua); reset and H
@@ -140,6 +144,7 @@ function DC:MakeUpdate(region, guild, ranks, update)
         lines[#lines + 1] = "R\t" .. r.key .. "\t" .. B36(r.t) .. "\t" .. r.a .. "\t" .. r.v
     end
     if update.motd then lines[#lines + 1] = "motd\t" .. B36(update.motd.at) .. "\t" .. Flat(update.motd.text, 255) end
+    if update.addon then lines[#lines + 1] = "addon\t" .. table.concat(update.addon, ",") end
     local cal = update.calendar
     if cal then
         lines[#lines + 1] = "reset\t" .. B36(cal.daily or 0) .. "\t" .. B36(cal.weekly or 0)
@@ -177,6 +182,20 @@ end
 -- The game's resets and holidays for NGM Peon (Discord Events), from a read
 -- in the last two days; nil without one.
 DC.CALENDAR_FRESH = 2 * 86400
+-- Guildmates seen with the NGM Addon (3.5.4): what Find shows (any of a
+-- person's characters syncing). Only from officers' copies: NGM Peon only
+-- takes it from the Guild Master's and officers' codes.
+function DC:AddonUsers()
+    if not (ns.IsOfficer and ns.IsOfficer()) then return nil end
+    local out = {}
+    for _, e in ipairs((ns.Roster and ns.Roster.members) or {}) do
+        local name = (e.full or ""):gsub("[,\t\r\n]", "")
+        if e.hasAddon and name ~= "" and #name <= 60 then out[#out + 1] = name end
+    end
+    table.sort(out)
+    return out
+end
+
 function DC:Calendar()
     local GC = ns.GameCalendar
     local got = GC and GC:Get()
@@ -314,7 +333,7 @@ function DC:ForMyGuild(mode)
     local bg, border, emblem
     if ns.Accent then bg, border, emblem = ns.Accent:Tabard() end
     local tabard = (bg and border) and { bg = bg, border = border, emblem = emblem } or nil
-    local code = self:MakeUpdate(region, guild, ranks, { since = since, upto = upto, hours = hours, records = records, tabard = tabard, calendar = self:Calendar(), motd = self:ReadMotd(), version = ns.version, got = self:PeonGot() })
+    local code = self:MakeUpdate(region, guild, ranks, { since = since, upto = upto, hours = hours, records = records, tabard = tabard, calendar = self:Calendar(), motd = self:ReadMotd(), addon = self:AddonUsers(), version = ns.version, got = self:PeonGot() })
     g.peon.made = upto
     if gm then g.peon.ranks = self.RankSignature(ranks) end
     return code, nil, since == 0, #records, since
@@ -586,7 +605,7 @@ function DC:ForDesktop()
     if peon.has then since = math.max(0, peon.has - self.ARRIVAL)
     elseif peon.made then since = math.max(0, peon.made - self.OVERLAP) end
     local records = self:Changes(since)
-    local hours, tabard, calendar, motd
+    local hours, tabard, calendar, motd, addon
     if officer then
         hours = self:Hours()
         if hours and since > 0 and peon.hoursHash and ns.Sync.Hash(self.HoursValue(hours)) == peon.hoursHash then hours = nil end
@@ -595,6 +614,7 @@ function DC:ForDesktop()
         tabard = (bg and border) and { bg = bg, border = border, emblem = emblem } or nil
         calendar = self:Calendar()
         motd = self:ReadMotd()
+        addon = self:AddonUsers()
     else
         -- the player's own characters: this one, its main and the main's alts
         local me = ns.PlayerFullName()
@@ -612,7 +632,7 @@ function DC:ForDesktop()
         end
         records = mine
     end
-    return self:MakeUpdate(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, motd = motd, version = ns.version })
+    return self:MakeUpdate(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, motd = motd, addon = addon, version = ns.version })
 end
 
 -- NGM Desktop's news: the app keeps NGM Peon's code (the same one the

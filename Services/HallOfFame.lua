@@ -58,6 +58,18 @@ HF.STATS = {
 HF.BY_KEY = {}
 for _, s in ipairs(HF.STATS) do HF.BY_KEY[s.key] = s end
 
+-- Is a card on? (the Guild Master's switch, 3.5.4) Off: not shown, no
+-- champion title, not posted, not in Most Champion Wins. Its numbers are
+-- still read and shared, so turning it back on loses nothing.
+function HF.On(key) return not (ns.DB and ns.DB.CardOn) or ns.DB:CardOn(key) end
+
+-- The cards that are on, in order.
+function HF:Cards()
+    local out = {}
+    for _, s in ipairs(self.STATS) do if HF.On(s.key) then out[#out + 1] = s end end
+    return out
+end
+
 -- Formats a statistic's value for display.
 function HF.Format(stat, n)
     if stat and stat.format then return stat.format(n or 0) end
@@ -431,16 +443,27 @@ function HF:OwnBoards(period, month)
     local wins = self:Wins(period, month)
     local boards, totals, sharing, noAddon, hidden, flagged, left = {}, {}, 0, 0, 0, 0, {}
     for _, s in ipairs(self.STATS) do boards[s.key] = {} end
+    -- without NGM Peon nobody can link, and these boards only ever had
+    -- people sharing from the NGM Addon: nothing to leave out
+    local req, fixed = "none", true
+    if ns.DB.FameRequirement then req, fixed = ns.DB:FameRequirement() end
+    if fixed then req = "none" end
     for _, key in ipairs(order) do
         local g = groups[key]
         g.e = g.e or g.chars[1] -- main not in the guild: their first alt
-        local sum, any, hasAddon, isHidden, isFlagged = {}, false, false, false, false
+        local sum, any, hasAddon, isHidden, isFlagged, isLinked = {}, false, false, false, false, false
         for _, c in ipairs(g.chars) do
             if c.hasAddon then hasAddon = true end
             if self:Hidden(c.full) then isHidden = true end
             if self:Implausible(c.full) then isFlagged = true end
+            if ns.Sync.Linked and ns.Sync:Linked(c.full) then isLinked = true end
         end
-        if isHidden then
+        -- the Guild Master's requirement (3.5.4): linked to NGM Peon, and/or
+        -- with the NGM Addon (a person counts if any of their characters does)
+        local unmet = (req ~= "none" and not isLinked) or (req == "addon" and not hasAddon)
+        if unmet then
+            left[key] = true
+        elseif isHidden then
             hidden, left[key] = hidden + 1, true
         elseif isFlagged then
             flagged, left[key] = flagged + 1, true
@@ -661,7 +684,7 @@ function HF:Champions(month)
     local data = self:Boards("last", month)
     local out = {}
     for _, s in ipairs(self.STATS) do
-        if not s.noChampion then
+        if not s.noChampion and HF.On(s.key) then
             local list = data.boards[s.key]
             local top = list[1] and list[1].n or 0
             if top > 0 then
@@ -766,7 +789,7 @@ function HF:Recount(now)
     local changed, notes = false, {}
     local final = {}
     for _, s in ipairs(self.STATS) do
-        if not s.noChampion then
+        if not s.noChampion and HF.On(s.key) then
             local names = recorded[s.key] or {}
             local crownedN = -1
             local isWinner = {}
@@ -822,8 +845,10 @@ function HF:Wins(period, month)
     for key, rec in pairs(ns.Sync:Store("guild") or {}) do
         local m = key:match("^HW:(%d+)$")
         if m and (not want or tonumber(m) == want) then
-            for _, names in pairs(HF.DecodeChampions(rec.v)) do
-                for _, n in ipairs(names) do out[n] = (out[n] or 0) + 1 end
+            for card, names in pairs(HF.DecodeChampions(rec.v)) do
+                if HF.On(card) then -- cards turned off don't count
+                    for _, n in ipairs(names) do out[n] = (out[n] or 0) + 1 end
+                end
             end
         end
     end
@@ -978,7 +1003,7 @@ function HF:TitlesFor(full, month)
     local rec = person and ns.Sync:Get("HW:" .. won)
     if not rec then return out, won end
     local champs = HF.DecodeChampions(rec.v)
-    for _, s in ipairs(self.STATS) do
+    for _, s in ipairs(self:Cards()) do
         for _, n in ipairs(champs[s.key] or {}) do
             if n == person then out[#out + 1] = s.label break end
         end
@@ -1009,7 +1034,7 @@ function HF:AnnounceLines(won)
     if not rec then return nil end
     local champs = HF.DecodeChampions(rec.v)
     local lines = { ("Congrats to %s's Hall of Fame champions!"):format(HF.MonthName(won)) }
-    for _, s in ipairs(self.STATS) do
+    for _, s in ipairs(self:Cards()) do
         -- only current guildmates' names go into guild chat
         local short = {}
         for _, n in ipairs(champs[s.key] or {}) do

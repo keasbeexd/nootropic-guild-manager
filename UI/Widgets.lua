@@ -290,6 +290,9 @@ local function ShowLegacy(items)
     ToggleDropDownMenu(1, nil, legacyDropdown, "cursor", 0, 0)
 end
 
+-- Our items into a Blizzard menu description (Menu.ModifyMenu's root)
+W.BuildMenu = BuildModern
+
 function W.ShowMenu(owner, items)
     if MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(owner, function(_, root) BuildModern(root, items) end)

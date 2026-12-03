@@ -432,6 +432,25 @@ do
     _G.NGMPeonDesktop = nil
 end
 
+-- who has the NGM Addon (3.5.4): officers' codes only, names that can't break the line
+do
+  local R2 = { { name = "GM", officer = true, invite = true }, { name = "M", officer = false, invite = false } }
+  local code = DC:MakeUpdate("us", "G", R2, { since = 0, upto = 1, records = {}, addon = { "Marc Priest", "Pip Tink" } })
+  local body = DC.Base64UrlDecode(code:match("^NGM2%.([^.]+)%."))
+  assert(body:find("\naddon\tMarc Priest,Pip Tink", 1, true), body)
+  local realRoster, realOfficer = ns.Roster, ns.IsOfficer
+  ns.Roster = { members = { { full = "Pip Tink", hasAddon = true }, { full = "Zed, Odd", hasAddon = true }, { full = "Ann Ash", hasAddon = false }, { full = "Marc Priest", hasAddon = true } } }
+  ns.IsOfficer = function() return true end
+  local list = DC:AddonUsers()
+  assert(table.concat(list, "|") == "Marc Priest|Pip Tink|Zed Odd", table.concat(list, "|"))
+  ns.IsOfficer = function() return false end
+  assert(DC:AddonUsers() == nil, "members don't send it")
+  ns.Roster, ns.IsOfficer = realRoster, realOfficer
+  -- without it (an older NGM Addon's code): no line
+  local plain = DC.Base64UrlDecode(DC:MakeUpdate("us", "G", R2, { since = 0, upto = 1, records = {} }):match("^NGM2%.([^.]+)%."))
+  assert(not plain:find("\naddon\t", 1, true))
+end
+
 -- the message of the day (3.5): a line in the update code, read only when the game allows
 do
   local R2 = { { name = "GM", officer = true, invite = true }, { name = "M", officer = false, invite = false } }

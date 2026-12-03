@@ -122,37 +122,8 @@ function GR:AddMenu(owner, root, contextData)
     if not self:Enabled() then return end
     local e = MenuEntry(owner, contextData)
     if not e then return end
-    local full = e.full
-    root:CreateDivider()
-    root:CreateTitle("Nootropic Guild Manager")
-    root:CreateButton("Profile", function() GR:OpenProfile(ns.Roster.byName[full]) end)
-    local remind = ns.InstallReminder:MenuItem(e)
-    if remind then
-        local b = root:CreateButton(remind.text, remind.func)
-        if remind.disabled and b.SetEnabled then b:SetEnabled(false) end
-    end
-    if ns.DB:HasPerm("ban") and e.rankIndex ~= 0 and full ~= ns.PlayerFullName() then
-        if ns.Bans:IsBanned(full) then
-            root:CreateButton("Unban", function()
-                local n, err = ns.Bans:Unban(full)
-                ns:Print(n and (e.short .. " is no longer banned.") or ("|cffff2020" .. (err or "That didn't work.") .. "|r"))
-            end)
-        else
-            root:CreateButton("Ban from the guild...", function() ns.BanView:AskBan(full) end)
-        end
-    end
-    if ns.DB:CanEditLinks() then
-        local sub = root:CreateButton("Main / Alt")
-        local cur = ns.Roster.byName[full]
-        if cur and cur.isAlt then
-            sub:CreateButton("Change main...", function() GR:OpenProfile(cur); ns.DetailPanel:PickMainFor(full) end)
-            sub:CreateButton("Make " .. cur.short .. " the main", function() ns.DB:MakeMain(full) end)
-            sub:CreateButton("Unlink from " .. (cur.mainShort or "main"), function() ns.DB:ClearMain(full) end)
-        else
-            sub:CreateButton("Mark as alt of...", function() GR:OpenProfile(cur); ns.DetailPanel:PickMainFor(full) end)
-            sub:CreateButton("Add an alt...", function() GR:OpenProfile(cur); ns.DetailPanel:PickAltFor(full) end)
-        end
-    end
+    -- the same menu as Find's and the Audit's (UI/MemberMenu.lua), under Blizzard's own entries
+    ns.MemberMenu:AddTo(root, ns.Roster.byName[e.full] or e, { openProfile = function(full) GR:OpenProfile(ns.Roster.byName[full]) end })
 end
 
 ------------------------------------------------------------------------

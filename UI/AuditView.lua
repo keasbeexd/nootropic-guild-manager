@@ -148,12 +148,18 @@ function AV:InitRow(row, e)
         row.Who = Text(row)
         row.Member = Text(row)
         row.Change = Text(row)
-        row:SetScript("OnClick", function(self)
+        -- click: their profile beside the Audit (you stay where you were);
+        -- right-click: the same menu as Find's (UI/MemberMenu.lua)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, button)
             local g = self.entry
             local m = g and g.memberCount == 1 and g.member
-            if m and ns.Roster.byName[m] then
-                ns.UI:SelectTab(ns.UI.TAB_ROSTER)
-                ns.RosterView:Select(m)
+            local e = m and ns.Roster.byName[m]
+            if not e then return end
+            if button == "RightButton" then
+                ns.MemberMenu:Show(self, e)
+            else
+                ns.DetailPanel:Show(m, ns.UI.frame)
             end
         end)
         row:SetScript("OnEnter", function(self)
@@ -169,7 +175,7 @@ function AV:InitRow(row, e)
             end
             GameTooltip:AddDoubleLine("Changed by", ns.Audit.Who(g.author), ns.Theme.C.yellow[1], ns.Theme.C.yellow[2], ns.Theme.C.yellow[3], 1, 1, 1)
             GameTooltip:AddDoubleLine("When", ns.FormatDate(g.t), ns.Theme.C.yellow[1], ns.Theme.C.yellow[2], ns.Theme.C.yellow[3], 1, 1, 1)
-            if g.memberCount == 1 then GameTooltip:AddLine("Click to open " .. ns.ShortName(g.member) .. "'s profile.", 0.5, 0.5, 0.5) end
+            if g.memberCount == 1 and ns.Roster.byName[g.member] then GameTooltip:AddLine("Click for " .. ns.ShortName(g.member) .. "'s profile, right-click for quick actions.", 0.5, 0.5, 0.5) end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
