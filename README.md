@@ -40,7 +40,9 @@ and connect it on NGM Peon's dashboard.
   heatmap of when the guild plays.
 - **Hall of Fame** — guild leaderboards from everyone's character
   statistics: quests, kills, dungeon bosses, deaths and more, all time or by
-  month. With NGM Peon, the whole guild's, the same as on Discord.
+  month. With NGM Peon, the whole guild's, the same as on Discord. The
+  Guild Master picks who's on the boards (anyone, linked members, or linked
+  members with the NGM Addon) and which cards are on.
 - **Upcoming Events** — the guild's dungeons, raids and nights from NGM
   Peon: when, who's coming and where to sign up in Discord. A new one is
   announced in your chat when it arrives. Below them, the game's own
@@ -61,8 +63,9 @@ and connect it on NGM Peon's dashboard.
   Discord" once NGM Desktop has it) until NGM Peon confirms it. NGM Peon's
   dashboard says "Not in game yet" the other way.
 - **Get Connected:** with NGM Peon, a short checklist of what puts your game
-  and Discord together (linking your characters, and Discord in WoW so your
-  guild chat shows in Discord as you), with where each stands. It opens by
+  and Discord together (an up-to-date NGM Addon, linking your characters, and
+  Discord in WoW so your guild chat shows in Discord as you), with where each
+  stands; NGM Peon's dashboard shows the same steps on My settings. It opens by
   itself while a step is left; `/ngm connect` any time.
 - **Controller:** the NGM Addon's windows join the game's gamepad interface,
   so a controller moves between their buttons, lists and boxes. LB / RB
@@ -76,16 +79,23 @@ and connect it on NGM Peon's dashboard.
 - **Profiles** — spec, roles, professions with skill levels, Discord,
   usual play hours, raid readiness (Onyxia attunement, the
   Barrow Deeps key) and your own private notes.
-- **On the game's guild roster** — richer tooltips, and Profile
-  and Main / Alt on the right-click menu.
+- **On the game's guild roster** — richer tooltips, and the NGM Addon's
+  right-click menu (the same as on Find and the Audit: profile, main / alt,
+  rank, ban and more).
 - **Recruiting** — `/who` for players without a guild, whispers that read
   like you typed them, a guild-wide 14-day re-whisper lockout, a shared Do
   Not Whisper list, and an Invite prompt when someone says yes.
 - **For officers** — an audit of every change, including joins, leaves,
   kicks, promotions and level-ups from the guild log; an officer log; join
   dates and "rank since" on every profile.
-- **Guild Master permissions** — choose which ranks may edit their own
-  profile, link alts, edit others' profiles and recruit.
+- **Rank Tools** — auto-rank rules (shared with NGM Peon), quiet members,
+  and changing many members' ranks at once, a click per 10 changes.
+- **Ban list** — ban a player with all their characters; a warning if
+  anyone invites them again.
+- **Guild Master permissions** — who may do what, rank by rank (profiles,
+  events, recruiting, bans, rank tools, the Audit, the Hall of Fame and
+  more), guild-wide feature switches, and a Guild Info line so nobody else
+  can change them.
 - **Safe sync** — every copy checks who sent each change, so nobody can
   forge someone's profile or the Guild Master's settings. Your private notes
   never leave your computer.
