@@ -308,28 +308,31 @@ function DB:FeatureOn(key) return self:Rule("feat_" .. key) ~= "0" end
 
 -- The Hall of Fame's rules (3.5.4, docs/RELEASE-3.5.4.md), the Guild
 -- Master's, in the records 3.5 copies already take from them and fingerprint:
--- who's on the boards (GS:lock_famelink "1": linked members only, and
--- GS:lock_fameaddon "1" too: who also have the NGM Addon), and a switch per
+-- who's on the boards (GS:lock_famelink "1": linked members only;
+-- GS:lock_fameaddon "1": members with the NGM Addon only; both: both), and a switch per
 -- card (GS:feat_card_<card> "0": off). The same on NGM Peon's Permissions tab.
 DB.FAME_REQUIREMENTS = {
     { key = "none",  label = "No requirements" },
     { key = "link",  label = "Linking required" },
-    { key = "addon", label = "Linking and NGM Addon required" },
+    { key = "addon", label = "NGM Addon required" },
+    { key = "both",  label = "Linking and NGM Addon required" },
 }
 
--- "none", "link" or "addon". Without NGM Peon, nobody can link: the boards
--- only ever had people with the NGM Addon, so it's "addon" (fixed).
+-- "none", "link", "addon" or "both". Without NGM Peon nobody can link and
+-- the boards only ever had people with the NGM Addon: "addon", fixed (the
+-- Permissions page doesn't show the choice then).
 function DB:FameRequirement()
     if not (ns.Sync.PeonGuild and ns.Sync:PeonGuild()) then return "addon", true end
-    if self:Rule("lock_famelink") ~= "1" then return "none" end
-    return self:Rule("lock_fameaddon") == "1" and "addon" or "link"
+    local link, addon = self:Rule("lock_famelink") == "1", self:Rule("lock_fameaddon") == "1"
+    if link and addon then return "both" end
+    return link and "link" or addon and "addon" or "none"
 end
 
 function DB:SetFameRequirement(req)
     if not self:IsGuildMaster() then return nil, "Only the Guild Master can change this." end
-    local ok, err = ns.Sync:Set("GS:lock_famelink", req ~= "none" and "1" or "")
+    local ok, err = ns.Sync:Set("GS:lock_famelink", (req == "link" or req == "both") and "1" or "")
     if not ok then return ok, err end
-    return ns.Sync:Set("GS:lock_fameaddon", req == "addon" and "1" or "")
+    return ns.Sync:Set("GS:lock_fameaddon", (req == "addon" or req == "both") and "1" or "")
 end
 
 function DB:CardOn(key) return self:FeatureOn("card_" .. key) end

@@ -28,10 +28,11 @@ One choice for the whole guild, by the Guild Master:
 |---|---|
 | No requirements | everyone in the guild |
 | Linking required | people with a character linked to NGM Peon (`/ngm link`) |
+| NGM Addon required | people with the NGM Addon on one of their characters, linked or not |
 | Linking and NGM Addon required | linked people who also have the NGM Addon on one of their characters |
 
-- **Without NGM Peon** the choice is fixed, shown greyed out as "NGM Addon
-  users (no NGM Peon)". Nothing changes for these guilds: the
+- **Without NGM Peon** the choice isn't shown (user, 2026-12-02): nobody
+  can link, and the boards only ever had NGM Addon users. Nothing changes for these guilds: the
   NGM Addon's own boards only ever had people with the NGM Addon.
 - **Champion titles follow the boards**: only people who pass can win. Titles
   already given stay.
@@ -46,7 +47,7 @@ them in the Guild Info line (no false "strict" on copies that haven't
 updated):
 
 - `GS:lock_famelink` = "1": linking required
-- `GS:lock_fameaddon` = "1": NGM Addon required too (only with famelink)
+- `GS:lock_fameaddon` = "1": NGM Addon required (with famelink too: both)
 
 The Permissions page shows one picker made from the two. NGM Peon's
 `LOCKS` list gets both (its Permissions tab shows the same picker).

@@ -4,7 +4,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## 3.5.4
 
-- **Who is on the Hall of Fame** (Options > Permissions, Guild Master): No requirements, Linking required, or Linking and NGM Addon required. Champion titles follow. Without NGM Peon nobody can link, so it stays NGM Addon users.
+- **Who is on the Hall of Fame** (Options > Permissions, Guild Master, with NGM Peon): No requirements, Linking required, NGM Addon required, or Linking and NGM Addon required. Champion titles follow. Without NGM Peon it isn't needed (the boards are NGM Addon users already), so it isn't shown.
 - **Turn Hall of Fame cards off** (the same page): an off card is hidden, gives no title, isn't posted and doesn't count toward Most Champion Wins. Its numbers are kept. Both choices are on NGM Peon's Permissions tab too.
 - **One right-click menu everywhere:** Find, the Audit tab and the game's guild roster now have the same entries, with **Ban** and **Rank** (promote, demote, set rank, remove, keep as is) added. Rank entries open Rank Tools filled in; click Apply there.
 - **The Audit keeps your place:** clicking a member opens their profile beside it instead of jumping to Find. Right-click opens the menu.

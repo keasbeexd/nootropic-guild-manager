@@ -301,10 +301,11 @@ do
   assert(everyone == "Big Main-R,Me Self-R", everyone)
   assert(names("link", false) == "Big Main-R", "linked through the alt: the person counts")
   ns.Roster.byName["Big Main-R"].hasAddon, ns.Roster.byName["Big Alt-R"].hasAddon = false, false
-  assert(names("addon", false) == "", "linked, but no NGM Addon")
+  assert(names("both", false) == "", "linked, but no NGM Addon")
+  assert(names("addon", false) == "Me Self-R", "NGM Addon only: linked or not")
   assert(names("addon", true) == everyone, "without NGM Peon: nothing is left out")
   assert(HF:OwnBoards("all", now).left["Big Main-R"] == nil)
-  ns.DB.FameRequirement = function() return "addon", false end
+  ns.DB.FameRequirement = function() return "both", false end
   assert(HF:OwnBoards("all", now).left["Big Main-R"], "left out: dropped from the shared board too")
   ns.DB.FameRequirement, ns.Sync.Linked = nil, nil
   for f, rec in pairs(saved) do guild.sync.guild["HF:" .. f] = rec end

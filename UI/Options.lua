@@ -627,21 +627,7 @@ function O:BuildPermissions()
             O:Refresh()
         end)
     end
-    -- the Hall of Fame (3.5.4): who's on the boards, and which cards are on
-    L:Header("Hall of Fame")
-    do
-        local ry = L:Row(28)
-        local label = L.panel:CreateFontString(nil, "OVERLAY", "NGMFontText")
-        label:SetPoint("TOPLEFT", 20, ry - 4)
-        label:SetWidth(250)
-        label:SetJustifyH("LEFT")
-        label:SetText("Who is on the boards")
-        local btn = W.Button(L.panel, "", 240, 22)
-        btn:SetPoint("TOPLEFT", 276, ry)
-        btn:SetScript("OnClick", function(b) O:FameReqMenu(b) end)
-        W.Tooltip(btn, "Who is on the boards", "For every card and champion title, in game, on NGM Peon's dashboard and in Discord. A person counts if any of their characters does. Without NGM Peon nobody can link, so it's NGM Addon users.")
-        self.fameReq = btn
-    end
+    -- the Hall of Fame (3.5.4): which cards are on, and (with NGM Peon) who's on the boards
     L:Header("Hall of Fame cards")
     L:Text("Off, a card is hidden for everyone: no champion title, not posted, not in Most Champion Wins. Its numbers are kept.", "NGMFontDimSmall")
     self.cardChecks = {}
@@ -652,6 +638,21 @@ function O:BuildPermissions()
             O:Refresh()
             if ns.HallOfFameView and ns.HallOfFameView.Refresh then ns.HallOfFameView:Refresh() end
         end)
+    end
+    -- only with NGM Peon: without it nobody can link, and the boards only
+    -- ever had NGM Addon users, so there's nothing to choose (hidden)
+    do
+        local ry = L:Row(28)
+        local label = L.panel:CreateFontString(nil, "OVERLAY", "NGMFontText")
+        label:SetPoint("TOPLEFT", 20, ry - 4)
+        label:SetWidth(250)
+        label:SetJustifyH("LEFT")
+        label:SetText("Who is on the boards")
+        local btn = W.Button(L.panel, "", 240, 22)
+        btn:SetPoint("TOPLEFT", 276, ry)
+        btn:SetScript("OnClick", function(b) O:FameReqMenu(b) end)
+        W.Tooltip(btn, "Who is on the boards", "For every card and champion title, in game, on NGM Peon's dashboard and in Discord. A person counts if any of their characters does.")
+        self.fameReq, self.fameReqLabel = btn, label
     end
     L:Text("Who's an officer and who may invite follow the game's own rank settings (Guild Control: Officer, and Invite Member). Officer data (the Officer Log, the Audit) only ever reaches officer ranks: those rows can only be narrowed.", "NGMFontDimSmall")
     L:Finish()
@@ -680,11 +681,13 @@ function O:RefreshPermControls()
     local gm = DB:IsGuildMaster()
     if self.fameReq then
         local req, fixed = DB:FameRequirement()
+        self.fameReq:SetShown(not fixed)
+        self.fameReqLabel:SetShown(not fixed)
         for _, r in ipairs(DB.FAME_REQUIREMENTS) do
-            if r.key == req then self.fameReq:SetText(fixed and "NGM Addon users (no NGM Peon)" or r.label) end
+            if r.key == req then self.fameReq:SetText(r.label) end
         end
-        self.fameReq:SetEnabled(gm and not fixed)
-        self.fameReq:SetAlpha((gm and not fixed) and 1 or 0.7)
+        self.fameReq:SetEnabled(gm)
+        self.fameReq:SetAlpha(gm and 1 or 0.7)
     end
     for key, cb in pairs(self.cardChecks or {}) do
         cb:SetChecked(DB:CardOn(key))

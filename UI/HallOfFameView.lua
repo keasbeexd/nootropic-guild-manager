@@ -475,6 +475,8 @@ function HV:Refresh()
     if not fixed and req == "link" then
         note = note .. " Only members linked to NGM Peon are listed (the Guild Master's choice)."
     elseif not fixed and req == "addon" then
+        note = note .. " Only members with the NGM Addon are listed (the Guild Master's choice)."
+    elseif not fixed and req == "both" then
         note = note .. " Only members linked to NGM Peon who have the NGM Addon are listed (the Guild Master's choice)."
     end
     if period ~= "all" then

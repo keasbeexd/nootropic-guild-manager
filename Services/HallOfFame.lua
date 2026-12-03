@@ -458,9 +458,9 @@ function HF:OwnBoards(period, month)
             if self:Implausible(c.full) then isFlagged = true end
             if ns.Sync.Linked and ns.Sync:Linked(c.full) then isLinked = true end
         end
-        -- the Guild Master's requirement (3.5.4): linked to NGM Peon, and/or
-        -- with the NGM Addon (a person counts if any of their characters does)
-        local unmet = (req ~= "none" and not isLinked) or (req == "addon" and not hasAddon)
+        -- the Guild Master's requirement (3.5.4): linked to NGM Peon, with
+        -- the NGM Addon, or both (a person counts if any of their characters does)
+        local unmet = ((req == "link" or req == "both") and not isLinked) or ((req == "addon" or req == "both") and not hasAddon)
         if unmet then
             left[key] = true
         elseif isHidden then
