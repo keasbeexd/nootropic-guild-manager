@@ -6,7 +6,9 @@ of Fame and friendly recruiting, shared between everyone in the guild who runs i
 
 <img src="docs/logo.svg" width="96" alt="The NGM Addon's herald banner: blue, on a gilt rod, sealed in red wax with an N">
 
-![The Find tab in 3.0, in the guild's colors: every guildmate with level, class, spec, main or alt, location, professions, rank and addon version](docs/screenshots/1-find.png)
+![Nootropic Guild Manager: your whole guild in one window. The Find, Hall of Fame, Upcoming Events and Who Can Craft? windows](docs/screenshots/0-main.png)
+
+![The Find tab, in the guild's colors: every guildmate with level, class, spec, main or alt, location, professions, rank, public note and addon version](docs/screenshots/1-find.png)
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/keasbeexd) [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor_on-GitHub-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/keasbeexd)
 
@@ -118,6 +120,8 @@ In-game shots from the <Nootropic> guild. Other players' names are blurred.
 | **Play Together**: who to play with right now | **Who Can Craft?**: every recipe the guild knows |
 | ![Character profile: spec, rank, alts, Discord, usual online hours and professions](docs/screenshots/8-profile.png) | ![Character profile Raids tab: Onyxia attunement, Brooch of the Wardens and Hyjal Summit readiness](docs/screenshots/9-raid-readiness.png) |
 | **Profiles**: alts, Discord, usual hours, professions | **Raid readiness**: attunements and keys |
+| ![Upcoming Events tab: the daily reset, then the game's holidays and Call to Arms weekends, with Create Event](docs/screenshots/11-upcoming-events.png) | ![Rank Tools, Auto-Rank Rules: member and alt rules, with Apply](docs/screenshots/10-rank-tools.png) |
+| **Upcoming Events**: the guild's events, resets and holidays | **Rank Tools** (officers): auto-rank rules and one-click changes |
 
 ## Install
 
