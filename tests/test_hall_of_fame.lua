@@ -190,6 +190,12 @@ local savedAlt = guild.sync.guild["HF:Big Alt-R"]
 guild.sync.guild["HF:Big Alt-R"] = nil
 assert(HF:OwnBoards("all", month).boards.quests[1].n == 300)
 assert(HF:ShareBoards() == 0 and HF:Boards("all", month).boards.quests[1].n == 350)
+-- the guild totals too: two officers missing different records add up to
+-- the full total (this copy lacks Big Alt's 50, the shared one lacks the rest)
+local ownTotal = HF:OwnBoards("all", month).totals.quests
+local merged = HF:MergedBoards("all", month, { boards = { quests = { { name = "Big Main-R", n = 350 } } }, totals = { quests = 350 } })
+assert(merged.totals.quests == ownTotal + 50, merged.totals.quests)
+assert(merged.totals.fish == nil, "nobody fished: no total")
 guild.sync.guild["HF:Big Alt-R"] = savedAlt
 -- new numbers: everyone keeps seeing the shared board until it's shared again
 put("Big Main-R", { quests = 400, deaths = 5 }, { quests = 20 })

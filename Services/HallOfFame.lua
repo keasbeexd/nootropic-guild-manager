@@ -587,18 +587,22 @@ function HF:MergedBoards(period, month, old)
     local own = self:OwnBoards(period, month)
     local d = { month = month, boards = {}, totals = {}, source = { addon = 1, sharing = own.sharing } }
     for _, s in ipairs(self.STATS) do
-        local best = {}
+        local best, mine = {}, {}
         for _, x in ipairs(old and old.boards[s.key] or {}) do
             if not own.left[x.name] then best[x.name] = x.n end
         end
         for _, p in ipairs(own.boards[s.key] or {}) do
+            mine[p.key] = p.n
             if p.n > (best[p.key] or 0) then best[p.key] = p.n end
         end
         d.boards[s.key] = Sorted(best, self.SHARE_TOP)
-    end
-    for k, n in pairs(own.totals) do d.totals[k] = n end
-    for k, n in pairs(old and old.totals or {}) do
-        if n > (d.totals[k] or 0) then d.totals[k] = n end
+        -- the guild total: this copy's, raised by what the shared board knows
+        -- higher for its people (a copy missing their records counts them
+        -- low), and never below the shared total (people past the top 5)
+        local total = own.totals[s.key] or 0
+        for name, n in pairs(best) do total = total + math.max(0, n - (mine[name] or 0)) end
+        total = math.max(total, old and old.totals[s.key] or 0)
+        if total > 0 then d.totals[s.key] = total end
     end
     if old and old.source and (old.source.sharing or 0) > d.source.sharing then
         d.source.sharing = old.source.sharing

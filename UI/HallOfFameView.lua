@@ -172,7 +172,8 @@ function HV:FillCard(c, stat, data)
             break
         end
     end
-    if you == "" and #list > 0 then
+    -- (an NGM Peon from before every card had its total: none, not "Guild: 0")
+    if you == "" and #list > 0 and data.totals[stat.key] then
         you = ("Guild: %s"):format(ns.HallOfFame.Format(stat, data.totals[stat.key] or 0))
     end
     c.You:SetText(you)
