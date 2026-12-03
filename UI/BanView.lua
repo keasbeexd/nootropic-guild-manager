@@ -56,11 +56,14 @@ function BV:Build()
 end
 
 -- A name, then a reason
-function BV:AskBan(name)
+-- onBanned(full): after the ban went in (the right-click menu lines up the kick)
+function BV:AskBan(name, onBanned)
     local function reason(full)
         W.Prompt(("Why is %s banned? (optional; only ranks allowed to see reasons see it)"):format(ns.ShortName(full)), "", function(why)
             local n, err = ns.Bans:Ban(full, why)
-            if n then ns:Print(("%s is banned (%d character%s)."):format(ns.ShortName(full), n, n == 1 and "" or "s"))
+            if n then
+                ns:Print(("%s is banned (%d character%s)."):format(ns.ShortName(full), n, n == 1 and "" or "s"))
+                if onBanned then onBanned(full) end
             else ns:Print("|cffff2020" .. (err or "That didn't work.") .. "|r") end
         end, 200)
     end

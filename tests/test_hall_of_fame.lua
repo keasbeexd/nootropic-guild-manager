@@ -190,6 +190,12 @@ local savedAlt = guild.sync.guild["HF:Big Alt-R"]
 guild.sync.guild["HF:Big Alt-R"] = nil
 assert(HF:OwnBoards("all", month).boards.quests[1].n == 300)
 assert(HF:ShareBoards() == 0 and HF:Boards("all", month).boards.quests[1].n == 350)
+-- the guild totals too: two officers missing different records add up to
+-- the full total (this copy lacks Big Alt's 50, the shared one lacks the rest)
+local ownTotal = HF:OwnBoards("all", month).totals.quests
+local merged = HF:MergedBoards("all", month, { boards = { quests = { { name = "Big Main-R", n = 350 } } }, totals = { quests = 350 } })
+assert(merged.totals.quests == ownTotal + 50, merged.totals.quests)
+assert(merged.totals.fish == nil, "nobody fished: no total")
 guild.sync.guild["HF:Big Alt-R"] = savedAlt
 -- new numbers: everyone keeps seeing the shared board until it's shared again
 put("Big Main-R", { quests = 400, deaths = 5 }, { quests = 20 })
@@ -260,5 +266,49 @@ do
   assert(HF:WriteMonths(NOW) == false and not wrote)
   ns.Sync.PeonGuild = nil
   ns.Sync.Set, ns.Sync.Value, ns.DB.IsGuildMaster = realSet, realValue2, nil
+end
+-- the Guild Master's Hall of Fame rules (3.5.4)
+do
+  -- a card turned off: not among the cards shown, no title, not counted in Most Champion Wins
+  ns.DB.CardOn = function(_, k) return k ~= "deaths" end
+  assert(not HF.On("deaths") and HF.On("quests"))
+  for _, c in ipairs(HF:Cards()) do assert(c.key ~= "deaths") end
+  assert(#HF:Cards() == #HF.STATS - 1)
+  guild.sync.guild["HW:202612"] = { v = "deaths=Big Main-R;quests=Big Main-R", t = 1, a = "Ngm Peon" }
+  assert(HF:Wins("all", 202702)["Big Main-R"] == 1, "only the quests title counts")
+  guild.sync.guild["HW:202612"] = nil
+  ns.DB.CardOn = nil
+
+  -- who's on the boards (with NGM Peon; NGM Peon's own boards come filtered,
+  -- this is the NGM Addon's fallback)
+  local linked = { ["Big Alt-R"] = true }
+  ns.Sync.Linked = function(_, f) return linked[f] == true end
+  local now = HF.Month()
+  local saved = {}
+  for _, f in ipairs({ "Big Main-R", "Big Alt-R", "Me Self-R" }) do
+    saved[f] = guild.sync.guild["HF:" .. f]
+    guild.sync.guild["HF:" .. f] = { v = HF.Encode(now, { quests = 10 }, {}, 0, {}), t = 1, a = f }
+  end
+  local function names(req, fixed)
+    ns.DB.FameRequirement = function() return req, fixed end
+    local out = {}
+    for _, p in ipairs(HF:OwnBoards("all", now).boards.quests) do out[#out + 1] = p.key end
+    table.sort(out)
+    return table.concat(out, ",")
+  end
+  for _, e in ipairs(ns.Roster.members) do e.hasAddon = true end
+  local everyone = names("none", false)
+  assert(everyone == "Big Main-R,Me Self-R", everyone)
+  assert(names("link", false) == "Big Main-R", "linked through the alt: the person counts")
+  ns.Roster.byName["Big Main-R"].hasAddon, ns.Roster.byName["Big Alt-R"].hasAddon = false, false
+  assert(names("both", false) == "", "linked, but no NGM Addon")
+  assert(names("addon", false) == "Me Self-R", "NGM Addon only: linked or not")
+  assert(names("addon", true) == everyone, "without NGM Peon: nothing is left out")
+  assert(HF:OwnBoards("all", now).left["Big Main-R"] == nil)
+  ns.DB.FameRequirement = function() return "both", false end
+  assert(HF:OwnBoards("all", now).left["Big Main-R"], "left out: dropped from the shared board too")
+  ns.DB.FameRequirement, ns.Sync.Linked = nil, nil
+  for f, rec in pairs(saved) do guild.sync.guild["HF:" .. f] = rec end
+  for _, e in ipairs(ns.Roster.members) do e.hasAddon = nil end
 end
 print("OK")

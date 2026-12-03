@@ -172,7 +172,8 @@ function HV:FillCard(c, stat, data)
             break
         end
     end
-    if you == "" and #list > 0 then
+    -- (an NGM Peon from before every card had its total: none, not "Guild: 0")
+    if you == "" and #list > 0 and data.totals[stat.key] then
         you = ("Guild: %s"):format(ns.HallOfFame.Format(stat, data.totals[stat.key] or 0))
     end
     c.You:SetText(you)
@@ -406,10 +407,12 @@ function HV:Refresh()
     local parts = {}
     for _, k in ipairs(TOTALS) do
         local s = ns.HallOfFame.BY_KEY[k]
-        parts[#parts + 1] = ns.GOLD .. HV.Number(data.totals[k] or 0) .. "|r " .. s.label:lower()
+        if ns.HallOfFame.On(k) then -- (cards the Guild Master turned off: left out)
+            parts[#parts + 1] = ns.GOLD .. HV.Number(data.totals[k] or 0) .. "|r " .. s.label:lower()
+        end
     end
     self.totals:SetWidth(width)
-    self.totals:SetText("Together: " .. table.concat(parts, GRAY .. "  ·  |r"))
+    self.totals:SetText(#parts > 0 and ("Together: " .. table.concat(parts, GRAY .. "  ·  |r")) or "")
     local top = math.max(16, self.totals:GetStringHeight()) + 12
     self.crownLine:SetWidth(width)
     self.crownLine:SetText(HV.CrownText(data.crown))
@@ -429,7 +432,8 @@ function HV:Refresh()
     local cols = math.max(1, math.floor((inner + CARD_GAP) / (CARD_W + CARD_GAP)))
     local cardW = math.floor((inner - (cols - 1) * CARD_GAP) / cols)
     top = top + 4
-    for i, stat in ipairs(ns.HallOfFame.STATS) do
+    local shown = ns.HallOfFame:Cards() -- the cards the Guild Master left on (3.5.4)
+    for i, stat in ipairs(shown) do
         local c = self.cards[i] or Card(self.content)
         self.cards[i] = c
         local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
@@ -439,7 +443,11 @@ function HV:Refresh()
         self:FillCard(c, stat, data)
         c:Show()
     end
-    local rows = math.ceil(#ns.HallOfFame.STATS / cols)
+    for i = #shown + 1, #self.cards do
+        self.cards[i]:Hide()
+        self.cards[i].stat = nil
+    end
+    local rows = math.ceil(#shown / cols)
     local y = top + rows * (CARD_H + CARD_GAP)
 
     local note
@@ -462,6 +470,15 @@ function HV:Refresh()
             .. "Members without the NGM Addon aren't listed. Gold is never shared."
     end
     note = note .. " A person's main and alts count as one."
+    -- the Guild Master's requirement (3.5.4; NGM Peon's boards are already worked out with it)
+    local req, fixed = ns.DB:FameRequirement()
+    if not fixed and req == "link" then
+        note = note .. " Only members linked to NGM Peon are listed (the Guild Master's choice)."
+    elseif not fixed and req == "addon" then
+        note = note .. " Only members with the NGM Addon are listed (the Guild Master's choice)."
+    elseif not fixed and req == "both" then
+        note = note .. " Only members linked to NGM Peon who have the NGM Addon are listed (the Guild Master's choice)."
+    end
     if period ~= "all" then
         local months = ns.HallOfFame.MonthStart(ns.HallOfFame.Month()) and " Months start at midnight in the guild's time zone." or " Months run in UTC."
         note = note .. (data.peon and months or months:sub(1, -2) .. "; after November 2026, a member's first month counts from when they installed the NGM Addon.")

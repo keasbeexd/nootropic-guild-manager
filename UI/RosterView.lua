@@ -1104,55 +1104,9 @@ function RV:ShowRowTooltip(row, e, hint)
     GameTooltip:Show()
 end
 
+-- The right-click menu: the same everywhere (UI/MemberMenu.lua)
 function RV:ShowRowMenu(row, e)
-    local full = e.full
-    local altItems
-    if e.isAlt then
-        altItems = {
-            { text = "Change main...", func = function() ns.DetailPanel:PickMainFor(full) end },
-            { text = "Make " .. e.short .. " the main", func = function() ns.DB:MakeMain(full) end },
-            { text = "Unlink from " .. e.mainShort, func = function() ns.DB:ClearMain(full) end },
-        }
-    else
-        altItems = {
-            { text = "Mark as alt of...", func = function() ns.DetailPanel:PickMainFor(full) end },
-            { text = "Add an alt...", func = function() ns.DetailPanel:PickAltFor(full) end },
-        }
-    end
-
-    local items = { { text = e.short, isTitle = true } }
-    if ns.DB:CanEditLinks() then items[#items + 1] = { text = "Main / Alt", submenu = altItems } end
-    for _, it in ipairs({
-        { divider = true },
-        { text = "Open Profile", func = function() RV:Select(full) end },
-        { text = "Whisper", func = function()
-            local target = ns.ChatName(full)
-            if ChatFrame_SendTell then ChatFrame_SendTell(target)
-            elseif ChatFrameUtil and ChatFrameUtil.SendTell then ChatFrameUtil.SendTell(target) end
-        end },
-        { text = "Invite to Group", disabled = not e.online, func = function()
-            local target = ns.ChatName(full)
-            if C_PartyInfo and C_PartyInfo.InviteUnit then C_PartyInfo.InviteUnit(target)
-            elseif InviteUnit then InviteUnit(target) end
-        end },
-    }) do items[#items + 1] = it end
-    local remind = ns.InstallReminder:MenuItem(e)
-    if remind then items[#items + 1] = remind end
-    -- officers: leave someone out of the Hall of Fame (their main and alts together)
-    local HF = ns.HallOfFame
-    if HF:CanHide() then
-        local person = e.main or full
-        local chars = { person }
-        for _, alt in ipairs(ns.Roster.altIndex[person] or {}) do chars[#chars + 1] = alt end
-        local hidden = false
-        for _, c in ipairs(chars) do if HF:Hidden(c) then hidden = true end end
-        items[#items + 1] = { text = hidden and "Show in Hall of Fame" or "Hide from Hall of Fame",
-            tooltip = { title = "Hall of Fame", text = "Officers only. Leaves this person (main and alts) out of every card and champion title, for the whole guild. Use it if their numbers look wrong." },
-            func = function()
-                for _, c in ipairs(chars) do HF:SetHidden(c, not hidden) end
-            end }
-    end
-    W.ShowMenu(row, items)
+    ns.MemberMenu:Show(row, e, { openProfile = function(full) RV:Select(full) end })
 end
 
 function RV:Select(full)
