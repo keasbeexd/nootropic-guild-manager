@@ -1,7 +1,7 @@
-# NGM 3.6 (NGM Addon 3.6.0 and NGM Peon)
+# NGM 3.5.4 (NGM Addon 3.5.4 and NGM Peon)
 
-Design for sign-off. What ships, how it works on both sides, and the
-open questions (marked **Decide**).
+What ships and how it works on both sides. Signed off 2026-12-02 (the user
+chose 3.5.4 over 3.6: new pieces of existing features, nothing brand new).
 
 Ships together:
 
@@ -10,7 +10,7 @@ Ships together:
 3. Audit: profile without leaving Audit, plus the right-click menu
 4. One right-click menu everywhere (Find, Audit, the game's guild roster)
 5. NGM Peon: connection checklist on My settings
-6. Hall of Fame: every card's guild total (already built, branch `marc/3.6`)
+6. Hall of Fame: every card's guild total (already built, branch `marc/3.5.4`)
 7. Docs look-through of all three repos
 8. Announce Champions, one line per category (PR #116, merged)
 
@@ -60,25 +60,24 @@ The Permissions page shows one picker made from the two. NGM Peon's
   versions only). New: the Guild Master's and officers' NGM Addon codes
   (NGM2, `/ngm discord` and NGM Desktop) carry one new line:
 
-      addon<TAB>name,name,...   characters seen with the NGM Addon (3.6)
+      addon<TAB>name,name,...   characters seen with the NGM Addon (3.5.4)
 
   from the roster's `hasAddon` (the same thing the Find tab shows). NGM
   Peon keeps one timestamp per character (`characters.addon_seen_at`), and
   someone counts as having it if it was seen in the last 60 days. Older NGM
   Peon skips the line (unknown lowercase lines are skipped), older NGM Addon
   never sends it.
-- **Decide:** this is a new piece of data NGM Peon keeps (only "this
-  character has the NGM Addon", no version or settings). The privacy page
-  gets one line about it. OK? Without it, "NGM Addon required" can't
-  work with NGM Peon, and the connection checklist (5) can't show the
-  NGM Addon step.
+- This is a new piece of data NGM Peon keeps (only "this character has
+  the NGM Addon", no version or settings): the privacy page gets one line
+  about it (approved 2026-12-02).
 
 ---
 
 ## 2. Hall of Fame cards on/off
 
-Every card gets a switch, Guild Master only, on the Permissions page
-under a "Hall of Fame cards" heading (and the same on NGM Peon).
+Every card gets a switch, Guild Master only, under a "Hall of Fame cards"
+heading on the Permissions page in game and on NGM Peon's Permissions tab
+(synced both ways).
 
 - Off = the card is gone for everyone: not shown, no champion title, not
   in posts (Post, Announce Champions, NGM Peon's Discord posts). Its
@@ -90,12 +89,8 @@ under a "Hall of Fame cards" heading (and the same on NGM Peon).
   `CARDS` (ngm-hub `src/fame/stats.ts`), the same key on both sides; a test
   on each side checks the two lists match. A new card is **on** for every
   guild when it ships (like new features), and the changelog says so.
-- **Decide:** only cards we add, or also let the Guild Master make their own
-  card from any game statistic? Custom cards are possible (`GetStatistic`
-  takes any ID, and NGM Peon reads statistics by ID from Blizzard), but they
-  need a statistic picker, are more to sync, and some statistics are
-  per-character oddities. Recommended: only cards we add, and keep a list
-  of requested ones.
+- Only cards we add: no custom cards made by the Guild Master (decided
+  2026-12-02).
 
 ---
 
@@ -183,7 +178,7 @@ Get connected                            2 of 3
 Each card shows "Guild: <n>" when you're not on it. NGM Peon now sends every
 card's total (it sent 4); without NGM Peon, officers' copies merge totals so
 one copy missing someone's records doesn't count them low. Committed on
-`marc/3.6` in both repos.
+`marc/3.5.4` in both repos.
 
 ---
 
@@ -199,12 +194,11 @@ document everything above in the same PRs.
 
 ## Order of work
 
-1. Sign-off on this doc (and the two **Decide** points).
 2. ngm-hub: `addon` line, `addon_seen_at` migration, LOCKS + card switches,
    filtering, Permissions tab, My settings card, privacy line. Deploy before
-   NGM Addon 3.6 is used (it's safe either way: older NGM Peon skips the line).
+   NGM Addon 3.5.4 is used (it's safe either way: older NGM Peon skips the line).
 3. NGM Addon: MemberMenu.lua (Find, Audit, guild roster), Audit profile,
    Permissions page (requirement picker, card switches), Hall of Fame
    filtering and hidden cards, `addon` line.
-4. Docs look-through, CHANGELOG 3.6.0 (folds in #116), Peon CHANGELOG.
+4. Docs look-through, CHANGELOG 3.5.4 (folds in #116), Peon CHANGELOG.
 5. One test zip (with the taint log on), then release.
