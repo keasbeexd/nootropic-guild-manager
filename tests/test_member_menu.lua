@@ -8,6 +8,7 @@ local ns = {}
 function ns:Print(m) ns.printed = m end
 ns.PlayerFullName = function() return "Marc Priest" end
 ns.ChatName = function(n) return n end
+ns.ShortName = function(n) return (n:gsub(" .*", "")) end
 local perms = { ban = true }
 local linksOK, rankTools, canHide = true, true, true
 ns.DB = {
@@ -20,7 +21,8 @@ local gm = { full = "Gus Master", short = "Gus", rankIndex = 0 }
 ns.Roster = { byName = { ["Pip Tink"] = pip, ["Gus Master"] = gm }, altIndex = {} }
 local banned = {}
 ns.Bans = { IsBanned = function(_, f) return banned[f] end, Unban = function() return 1 end }
-ns.BanView = { AskBan = function() end }
+local askedBan
+ns.BanView = { AskBan = function(_, full, onBanned) askedBan = full if onBanned then onBanned(full) end end }
 local hidden = {}
 ns.HallOfFame = { CanHide = function() return canHide end, Hidden = function(_, c) return hidden[c] end, SetHidden = function(_, c, h) hidden[c] = h end }
 ns.InstallReminder = { MenuItem = function() return { text = "Remind to install", func = function() end } end }
@@ -91,6 +93,19 @@ perms.ban, rankTools = true, true
 assert(not find(MM:Items(gm, {}), "Rank") and not find(MM:Items(gm, {}), "Ban from the guild..."))
 local me = { full = "Marc Priest", short = "Marc", rankIndex = 1 }
 assert(not find(MM:Items(me, {}), "Rank") and not find(MM:Items(me, {}), "Ban from the guild..."))
+-- Ban from the menu: bans, then lines up kicking every character of theirs in the guild
+local alt = { full = "Pip Alt", short = "Pipalt", rankIndex = 3 }
+ns.Roster.members = { pip, alt, mem }
+ns.DB.RootOf = function(_, f) return (f == "Pip Alt" and "Pip Tink") or f end
+find(MM:Items(pip, {}), "Ban from the guild...").func()
+assert(askedBan == "Pip Tink")
+assert(opened.action.kind == "kick" and #opened.action.members == 2, "main and alt")
+-- without the rank tools: the ban only, and chat says to kick them
+rankTools, opened = false, nil
+MM:KickBanned("Pip Tink")
+assert(opened == nil and ns.printed:find("still in the guild"))
+rankTools = true
+
 -- banned: Unban instead
 banned["Pip Tink"] = true
 assert(find(MM:Items(pip, {}), "Unban"))

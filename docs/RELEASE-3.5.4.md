@@ -143,6 +143,10 @@ no Blizzard entries, so ours include Whisper and Invite.
   there. The menu entry says so in its tooltip ("Opens Rank Tools: click
   Apply"). Keep as is takes effect at once (it's a record, not a rank
   change).
+- **Ban kicks too** (user, 2026-12-02): after the ban, Rank Tools opens with
+  every character of theirs still in the guild lined up to be kicked (one
+  Apply). Without the rank tools row or the game's Remove Member, the ban
+  goes in and chat says to kick them from the game's roster.
 - Entries you can't use aren't shown (no greyed lists of things you'll
   never be allowed to do). Yourself and the Guild Master: no rank or ban
   entries.

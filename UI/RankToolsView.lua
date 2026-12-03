@@ -152,7 +152,8 @@ end
 
 -- From the right-click menu (UI/MemberMenu.lua, 3.5.4): Rank Tools with
 -- just this member ticked and the change filled in; Apply is clicked here.
--- action: { kind = "rank", to = n } or { kind = "kick" }
+-- action: { kind = "rank", to = n } or { kind = "kick", members = { entries } }
+-- (members: who to kick, e.g. every character of someone just banned; default: them)
 function RV:OpenFor(full, action)
     if not RT():MayUse() then ns:Print("Only ranks the Guild Master allows (Permissions: Use the rank tools).") return end
     if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat.") return end
@@ -160,8 +161,9 @@ function RV:OpenFor(full, action)
     if not e then return end
     wipe(self.selected)
     self.selected[full] = true
+    for _, m in ipairs(action.members or {}) do self.selected[m.full] = true end
     self.view = "selected"
-    if action.kind == "kick" then self.action = { kind = "kick", members = { e } }
+    if action.kind == "kick" then self.action = { kind = "kick", members = action.members or { e } }
     else self.action = { kind = "rank", to = action.to } end
     self:Open("selected")
     self:Refresh()

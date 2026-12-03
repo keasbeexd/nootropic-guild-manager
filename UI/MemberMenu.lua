@@ -126,7 +126,9 @@ function MM:Items(e, opts)
                 ns:Print(n and (e.short .. " is no longer banned.") or ("|cffff2020" .. (err or "That didn't work.") .. "|r"))
             end }
         else
-            rest[#rest + 1] = { text = "Ban from the guild...", func = function() ns.BanView:AskBan(full) end }
+            rest[#rest + 1] = { text = "Ban from the guild...",
+                tooltip = { title = "Ban", text = "Bans " .. e.short .. " with all their characters, then opens Rank Tools with those in the guild lined up to be kicked: click Apply there." },
+                func = function() ns.BanView:AskBan(full, function(who) MM:KickBanned(who) end) end }
         end
     end
     -- the Hall of Fame (officers: leave someone out, main and alts together)
@@ -148,6 +150,26 @@ function MM:Items(e, opts)
         for _, it in ipairs(rest) do items[#items + 1] = it end
     end
     return items
+end
+
+-- After a ban from the menu: every character of theirs still in the guild,
+-- lined up in Rank Tools to be kicked (the game only lets a click kick:
+-- Apply). Without the rank tools or the game's Remove Member, chat says so.
+function MM:KickBanned(full)
+    local root = ns.DB:RootOf(full)
+    local members = {}
+    for _, m in ipairs(ns.Roster.members or {}) do
+        if ns.DB:RootOf(m.full) == root then members[#members + 1] = m end
+    end
+    if #members == 0 then return end
+    local RT, RV = ns.RankTools, ns.RankToolsView
+    local canRemove = not CanGuildRemove or CanGuildRemove()
+    if not (RT and RV and RT:MayUse() and canRemove) then
+        ns:Print(("%s is still in the guild: kick them from the game's guild roster (your rank can't use Rank Tools to)."):format(ns.ShortName(full)))
+        return
+    end
+    RV:OpenFor(members[1].full, { kind = "kick", members = members })
+    ns:Print(("Rank Tools: click Apply to kick %d character%s."):format(#members, #members == 1 and "" or "s"))
 end
 
 -- Our menu, on its own (Find, Audit)
