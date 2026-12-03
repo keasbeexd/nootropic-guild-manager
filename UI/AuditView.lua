@@ -151,6 +151,7 @@ function AV:InitRow(row, e)
         -- click: their profile beside the Audit (you stay where you were);
         -- right-click: the same menu as Find's (UI/MemberMenu.lua)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        if ns.Gamepad then ns.Gamepad:Menu(row) end -- X opens the right-click menu
         row:SetScript("OnClick", function(self, button)
             local g = self.entry
             local m = g and g.memberCount == 1 and g.member
