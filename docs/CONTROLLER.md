@@ -35,7 +35,7 @@ Use Blizzard's navigation rather than building our own. Our windows join it the 
 | B | Close the window (or back out of a field) | Blizzard |
 | Triggers | Switch between open windows (main window, profile, Do Not Whisper...) | Blizzard |
 | Shoulders | Previous / next tab | NGM Addon (step 3) |
-| X | The right-click menu of the selected row (Find, Play Together, Recruitment) | NGM Addon (step 3) |
+| X | The right-click menu of the selected row (Find, Audit, Play Together, Recruitment) | NGM Addon (step 3) |
 | Y | Jump to the tab's search box | NGM Addon (step 3) |
 
 Opening the window works today: the game's Key Bindings has a key for the window and each tab (3.0.14), and a controller button can be bound to them there.
@@ -56,7 +56,7 @@ Typing: an edit box takes focus on A. Text then needs a keyboard or the system's
    - `GamepadMode.CreateBindingGroup` is not used. Its groups live in Blizzard's shared binding stack (`InputBindingManager`), which secure code reads, so calling it from the addon could spread taint.
    - `EnableGamePadButton` is not used either. It would catch every button on our window, and whether the D-pad, A and B would still reach smart navigation depends on input propagation, which Blizzard's docs don't say.
    - Used instead: the same thing Blizzard's binding stack does underneath, `SetOverrideBindingClick(owner, true, key, button)`, on our own owner frame (`NootropicGMPadOwner`) and only for those four keys. They're bound while one of our windows is open in gamepad style and cleared when the last one closes and at `PLAYER_REGEN_DISABLED` (just before combat lockdown), then bound again after combat if a window is still open.
-   - X right-clicks the selected control (`SmartNavigation:GetCurrentButton()`) only when it's a row marked with `Gamepad:Menu` inside the open window: Find and Recruitment rows, column headers, Do Not Whisper rows, profession rows in the profile.
+   - X right-clicks the selected control (`SmartNavigation:GetCurrentButton()`) only when it's a row marked with `Gamepad:Menu` inside the open window: Find, Audit and Recruitment rows, column headers, Do Not Whisper rows, profession rows in the profile.
    - Y focuses the tab's search box (Find, Audit; Do Not Whisper and Who Can Craft windows).
    - A legend along the bottom (in gamepad style only) shows the buttons that work on the current tab, using the game's own button icons (`InputIconTextureSetUtility`) with LB / RB / X / Y as the fallback. In the main window it takes the version number's place.
    - Also done: the resize grip is left out (`SmartNavigation_MarkFrameIgnored`); Hall of Fame cards and the profile's raid readiness rows can be selected for their tooltips (`SmartNavigation_MarkFrameFocusable`). Play Together heatmap blocks are buttons already, and A toggles one (smart navigation sends a mouse down and up).

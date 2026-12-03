@@ -103,6 +103,11 @@ Where they're worked out:
    lines up kicking those in the guild).
 4. **Keep as is:** a character the rules skip (a raid-ready alt kept on a
    raider rank, say). Shared with the guild, like other officer data.
+5. **From the right-click menu** (3.5.4, `UI/MemberMenu.lua`): Find, the
+   Audit and the game's guild roster share one menu. Its **Rank** entries
+   (promote, demote, set rank, remove) open Rank Tools with that member
+   ticked and the change filled in (`RankToolsView:OpenFor`); Apply is
+   still the click. Keep as is is set from the menu at once.
 
 Every change shows in Audit and the roster log as today (the game reports
 rank changes and kicks); the officer log notes "by the rank tools, <who>".

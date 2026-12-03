@@ -30,8 +30,8 @@ One choice for the whole guild, by the Guild Master:
 | Linking required | people with a character linked to NGM Peon (`/ngm link`) |
 | Linking and NGM Addon required | linked people who also have the NGM Addon on one of their characters |
 
-- **Without NGM Peon** the choice is fixed to "NGM Addon required" and shown
-  greyed out with "Needs NGM Peon". Nothing changes for these guilds: the
+- **Without NGM Peon** the choice is fixed, shown greyed out as "NGM Addon
+  users (no NGM Peon)". Nothing changes for these guilds: the
   NGM Addon's own boards only ever had people with the NGM Addon.
 - **Champion titles follow the boards**: only people who pass can win. Titles
   already given stay.
@@ -63,8 +63,9 @@ The Permissions page shows one picker made from the two. NGM Peon's
       addon<TAB>name,name,...   characters seen with the NGM Addon (3.5.4)
 
   from the roster's `hasAddon` (the same thing the Find tab shows). NGM
-  Peon keeps one timestamp per character (`characters.addon_seen_at`), and
-  someone counts as having it if it was seen in the last 60 days. Older NGM
+  Peon keeps one timestamp per character (table `addon_seen`, by full name,
+  migration 052), and someone counts as having it if it was seen in the
+  last 60 days; rows older than 120 days are deleted. Older NGM
   Peon skips the line (unknown lowercase lines are skipped), older NGM Addon
   never sends it.
 - This is a new piece of data NGM Peon keeps (only "this character has
@@ -164,8 +165,10 @@ Get connected                            2 of 3
   [x] Discord in WoW
 ```
 
-- NGM Addon: `addon_seen_at` (needs 1). Link with NGM Peon: has
-  `member_links`. Discord in WoW: the DX records the NGM Addon already sends.
+- NGM Addon: `addon_seen` (needs 1). Link with NGM Peon: has
+  `member_links`. Discord in WoW: the same data as NGM Peon's DX records
+  (guild chat seen as your own account), shown only while the guild's chat
+  reaches its Discord, as in game. Off with the guild's Get Connected switch.
 - The same three steps as the NGM Addon's Get Connected (UI/ConnectGuide.lua:
   same order and titles), per the rule that NGM Peon mirrors the game.
 - NGM Desktop stays a tip, not a step (decided 2026-11-27).
@@ -194,11 +197,11 @@ document everything above in the same PRs.
 
 ## Order of work
 
-2. ngm-hub: `addon` line, `addon_seen_at` migration, LOCKS + card switches,
+1. ngm-hub: `addon` line, `addon_seen` migration, LOCKS + card switches,
    filtering, Permissions tab, My settings card, privacy line. Deploy before
    NGM Addon 3.5.4 is used (it's safe either way: older NGM Peon skips the line).
-3. NGM Addon: MemberMenu.lua (Find, Audit, guild roster), Audit profile,
+2. NGM Addon: MemberMenu.lua (Find, Audit, guild roster), Audit profile,
    Permissions page (requirement picker, card switches), Hall of Fame
    filtering and hidden cards, `addon` line.
-4. Docs look-through, CHANGELOG 3.5.4 (folds in #116), Peon CHANGELOG.
-5. One test zip (with the taint log on), then release.
+3. Docs look-through, CHANGELOG 3.5.4 (folds in #116), Peon CHANGELOG.
+4. One test zip (with the taint log on), then release.

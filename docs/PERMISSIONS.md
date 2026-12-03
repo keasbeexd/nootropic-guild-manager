@@ -134,7 +134,7 @@ the game lets edit it can change.
 The same model as GRM's (checked against its code): a ban is about a
 person, not one name.
 
-- **Ban:** from the guild roster's right-click menu or the Ban List window
+- **Ban:** from the right-click menu (Find, the Audit, the game's guild roster; one menu since 3.5.4) or the Ban List window
   (by name), with an optional reason. **Their whole family** (their
   main and every alt linked to them) is banned together, each by the
   character's permanent game ID (GUID), so a rename doesn't get around it.
