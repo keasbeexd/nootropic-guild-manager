@@ -127,7 +127,11 @@ the game lets edit it can change.
   (`R` lines `GS:perm_*`, `GS:feat_*`, `GS:lock_*`) and takes them only
   from the Guild Master's own character. Changed on the dashboard (Guild
   Master only), they reach the game at the next sync, and the Guild Master
-  is told at their next login to paste the new line.
+  is told at their next login to paste the new line. The dashboard's
+  Permissions tab shows the same line (the same fingerprint, worked out by
+  NGM Peon), in a popup after each save that changed a rule, with the steps:
+  paste it in the Guild Info, sync, and `/reload` for anyone whose page still
+  says the rules aren't up to date.
 
 ## The ban list
 
