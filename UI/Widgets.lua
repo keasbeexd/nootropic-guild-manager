@@ -293,8 +293,176 @@ end
 -- Our items into a Blizzard menu description (Menu.ModifyMenu's root)
 W.BuildMenu = BuildModern
 
+------------------------------------------------------------------------
+-- Controller menu: in gamepad style our right-click menus are this small
+-- window of ours, not Blizzard's context menu. Blizzard's gamepad code takes
+-- in a menu an addon opens without a taint barrier (FrameControlsManager's
+-- MenuProxy.OnShow / OnClose), and the taint spread to its binding stack:
+-- with a StaticPopup up, the game's action bar then called
+-- SetPreferredGamepadInteractTarget from tainted code (3.5.4 bug report).
+-- Same items as W.ShowMenu. A clicks, B closes, a submenu opens in place
+-- with a Back row on top. Smart navigation finds the rows by itself.
+------------------------------------------------------------------------
+local PAD_W, PAD_ROW = 200, 22
+local padMenu
+
+local function PadMenu()
+    if padMenu then return padMenu end
+    local f = CreateFrame("Frame", "NootropicGMPadMenu", UIParent)
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:Hide()
+    ns.Theme:Box(f)
+    tinsert(UISpecialFrames, "NootropicGMPadMenu") -- Escape closes it
+    f.rows, f.labels, f.stack = {}, {}, {}
+    -- closes with the window it came from (and so in combat, as our windows do)
+    f:SetScript("OnUpdate", function(self)
+        if self.owner and not (self.owner.IsVisible and self.owner:IsVisible()) then self:Hide() end
+    end)
+    f:SetScript("OnHide", function(self)
+        self.owner = nil
+        GameTooltip:Hide()
+    end)
+    if ns.Gamepad then ns.Gamepad:Register(f, "popup") end
+    padMenu = f
+    return f
+end
+
+local function PadRow(f, i)
+    local b = f.rows[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, f)
+    b:SetHeight(PAD_ROW)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b.Check = b:CreateTexture(nil, "ARTWORK")
+    b.Check:SetSize(16, 16)
+    b.Check:SetPoint("LEFT", 6, 0)
+    b.Check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    b.Text = b:CreateFontString(nil, "OVERLAY", "NGMFontText")
+    b.Text:SetPoint("LEFT", 24, 0)
+    b.Text:SetPoint("RIGHT", -8, 0)
+    b.Text:SetJustifyH("LEFT")
+    b.Text:SetWordWrap(false)
+    b:SetScript("OnEnter", function(self)
+        local tip = self.item and self.item.tooltip
+        if not tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(tip.title)
+        GameTooltip:AddLine(tip.text, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self) W.PadMenuClick(f, self) end)
+    f.rows[i] = b
+    return b
+end
+
+local function PadLabel(f, i)
+    local l = f.labels[i]
+    if l then return l end
+    l = f:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
+    l:SetJustifyH("LEFT")
+    f.labels[i] = l
+    return l
+end
+
+-- Lays out a list of items (the menu or one of its submenus).
+function W.PadMenuFill(f, items)
+    f.items = items
+    local y, nRow, nLabel, width = -8, 0, 0, PAD_W
+    local function Row(text, item, kind)
+        nRow = nRow + 1
+        local b = PadRow(f, nRow)
+        b.item, b.kind = item, kind
+        b.Text:SetText(text)
+        local checked = item ~= nil and item.checked ~= nil and Resolve(item.checked)
+        b.Check:SetShown(checked and true or false)
+        local enabled = not (item and item.disabled)
+        b:SetEnabled(enabled)
+        local shade = enabled and 1 or 0.5
+        b.Text:SetTextColor(shade, shade, shade)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 6, y)
+        b:SetPoint("RIGHT", f, "RIGHT", -6, 0)
+        b:Show()
+        width = math.max(width, b.Text:GetStringWidth() + 48)
+        y = y - PAD_ROW
+    end
+    if #f.stack > 0 then Row("< " .. (BACK or "Back"), nil, "back") end
+    for _, it in ipairs(items) do
+        if it.divider then
+            y = y - 6
+        elseif it.isTitle then
+            nLabel = nLabel + 1
+            local l = PadLabel(f, nLabel)
+            l:SetText(it.text)
+            l:ClearAllPoints()
+            l:SetPoint("TOPLEFT", 12, y - 4)
+            l:Show()
+            width = math.max(width, l:GetStringWidth() + 24)
+            y = y - 20
+        elseif it.submenu then
+            Row(it.text .. "  >", it, "submenu")
+        else
+            Row(it.text, it, "item")
+        end
+    end
+    for i = nRow + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].item = nil end
+    for i = nLabel + 1, #f.labels do f.labels[i]:Hide() end
+    f:SetSize(width, -y + 8)
+end
+
+-- New rows: closed and opened again, so smart navigation finds them afresh.
+local function PadReopen(f, items)
+    local owner = f.owner
+    f:Hide()
+    W.PadMenuFill(f, items)
+    f.owner = owner
+    f:Show()
+    f:Raise()
+end
+
+function W.PadMenuClick(f, b)
+    local it = b.item
+    if b.kind == "back" then
+        PadReopen(f, table.remove(f.stack))
+    elseif b.kind == "submenu" then
+        f.stack[#f.stack + 1] = f.items
+        PadReopen(f, it.submenu)
+    elseif it and not it.disabled then
+        if it.checked ~= nil and not it.radio then
+            -- a check box: stays open, as Blizzard's menu does
+            if it.func then it.func() end
+            if f:IsShown() then W.PadMenuFill(f, f.items) end
+        else
+            f:Hide()
+            if it.func then it.func() end
+        end
+    end
+end
+
+function W.ShowPadMenu(owner, items)
+    if InCombatLockdown and InCombatLockdown() then return end -- our windows stay shut in combat
+    local f = PadMenu()
+    f:Hide() -- a fresh start (the frame manager hears it close and open)
+    wipe(f.stack)
+    W.PadMenuFill(f, items)
+    f.owner = owner
+    f:ClearAllPoints()
+    if owner and owner.GetBottom then
+        f:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
+    else
+        f:SetPoint("CENTER")
+    end
+    f:Show()
+    f:Raise()
+end
+
 function W.ShowMenu(owner, items)
-    if MenuUtil and MenuUtil.CreateContextMenu then
+    if ns.Gamepad and ns.Gamepad:Active() then
+        W.ShowPadMenu(owner, items)
+    elseif MenuUtil and MenuUtil.CreateContextMenu then
         MenuUtil.CreateContextMenu(owner, function(_, root) BuildModern(root, items) end)
     else
         ShowLegacy(items)

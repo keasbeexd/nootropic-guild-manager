@@ -23,7 +23,17 @@
     (priority override click bindings), on our own owner frame, never in
     combat: cleared when the last window closes and when combat starts.
     Blizzard's binding groups (GamepadMode.CreateBindingGroup) are shared
-    state inside its secure code, so we don't touch them.
+    state inside its secure code, so we don't touch them. They're bound
+    only while the frame manager's focus is on one of our windows, so a
+    Blizzard popup's own X and Y (and the game's shoulders) keep working.
+
+    Right-click menus: in gamepad style ours are our own small window
+    (UI/Widgets.lua, W.ShowMenu), never Blizzard's context menu. Blizzard's
+    gamepad code takes in a menu an addon opens without a taint barrier
+    (FrameControlsManager's MenuProxy.OnShow / OnClose: SuspendFrame,
+    UnsuspendFrame), and that taint reached its binding stack, so a later
+    StaticPopup made the game's action bar call a protected function from
+    tainted code (3.5.4 bug report: SetPreferredGamepadInteractTarget).
 ]]
 local _, ns = ...
 local GP = {}
@@ -97,8 +107,18 @@ end
 ------------------------------------------------------------------------
 -- Our buttons (step 3)
 ------------------------------------------------------------------------
+-- The window the controller is on: the one Blizzard's frame manager has
+-- focused (only read), when it's one of ours. With a Blizzard popup (a
+-- StaticPopup's X and Y are its own buttons), another window or the game
+-- itself in front, it's nil and our extra buttons go back to the game.
 function GP:Top()
-    return self.open[#self.open]
+    local m = Manager()
+    if not (m and m.isUIFocused) then return nil end
+    local focused = m.focusedFrame
+    for i = #self.open, 1, -1 do
+        if self.open[i] == focused then return focused end
+    end
+    return nil
 end
 
 local function Opts(frame)
@@ -156,14 +176,14 @@ local function Owner()
     GP.owner:RegisterEvent("PLAYER_REGEN_DISABLED")
     GP.owner:RegisterEvent("PLAYER_REGEN_ENABLED")
     GP.owner:SetScript("OnEvent", function(_, event)
-        if event == "PLAYER_REGEN_DISABLED" then GP:Unbind() else GP:Bind() end
+        if event == "PLAYER_REGEN_DISABLED" then GP:Unbind() else GP:Sync() end
     end)
     return GP.owner
 end
 
--- Binds the extra buttons while one of our windows is open.
+-- Binds the extra buttons while one of our windows has the controller.
 function GP:Bind()
-    if self.bound or #self.open == 0 or Busy() or not self:Active() then return false end
+    if self.bound or Busy() or not self:Active() or not self:Top() then return false end
     local owner = Owner()
     if not (owner and SetOverrideBindingClick) then return false end
     for action, key in pairs(self.KEYS) do
@@ -179,6 +199,29 @@ function GP:Unbind()
     if ClearOverrideBindings then pcall(ClearOverrideBindings, self.owner) end
     self.bound = false
     return true
+end
+
+-- Bound exactly while one of our windows has the controller.
+function GP:Sync()
+    if Busy() then return end
+    if #self.open > 0 and self:Active() and self:Top() then self:Bind() else self:Unbind() end
+end
+
+-- While one of our windows is open in gamepad style, a light check (five
+-- times a second) follows the frame manager's focus. Polling rather than
+-- hooking: nothing of ours runs inside Blizzard's gamepad code.
+local WATCH_EVERY = 0.2
+function GP:Watch(on)
+    local owner = Owner()
+    if not owner then return end
+    if not on then owner:SetScript("OnUpdate", nil) return end
+    local wait = 0
+    owner:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait - (elapsed or 0)
+        if wait > 0 then return end
+        wait = WATCH_EVERY
+        GP:Sync()
+    end)
 end
 
 ------------------------------------------------------------------------
@@ -236,7 +279,8 @@ function GP:Shown(frame)
         frame.ngmGamepad = true
         Remove(self.open, frame)
         self.open[#self.open + 1] = frame
-        self:Bind()
+        self:Sync()
+        self:Watch(true)
         self:Legend(frame)
     end
     return ok and res == true
@@ -244,13 +288,18 @@ end
 
 function GP:Hidden(frame)
     Remove(self.open, frame)
-    if #self.open == 0 then self:Unbind() end
+    if #self.open == 0 then
+        self:Unbind()
+        if self.owner then self:Watch(false) end
+    end
     if not frame.ngmGamepad then return false end
     frame.ngmGamepad = nil
     self:Legend(frame)
     local m = Manager()
     if not m then return false end
-    return (pcall(m.FrameHidden, m, frame))
+    local ok = pcall(m.FrameHidden, m, frame)
+    self:Sync() -- the focus moved on (maybe to another of ours)
+    return ok
 end
 
 -- Registers one of our windows. kind: "window" (default) or "popup" (a

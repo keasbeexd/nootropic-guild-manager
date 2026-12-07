@@ -2,6 +2,12 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.5.5
+
+- **Controller: no more blocked action after a right-click menu.** With a controller, opening one of the NGM Addon's right-click menus and then getting a game popup made the game block its own action bar ("SetPreferredGamepadInteractTarget", reported from 3.5.4). In gamepad style the menus are now a small list of the NGM Addon's own: A picks, B closes, a submenu opens in place with Back on top. With the mouse nothing changes.
+- **Controller: a game popup keeps its buttons.** LB / RB, X and Y only do the NGM Addon's things while one of its windows has the controller; with a popup, another window or the game in front, they do the game's.
+- **The Hall of Fame says who's on the boards:** a line near the top, "To be on the boards: Linking and NGM Addon required" (or whichever the Guild Master picked; NGM Addon required without NGM Peon).
+
 ## 3.5.4
 
 - **Who is on the Hall of Fame** (Options > Permissions, Guild Master, with NGM Peon): No requirements, Linking required, NGM Addon required, or Linking and NGM Addon required. Champion titles follow. Without NGM Peon it isn't needed (the boards are NGM Addon users already), so it isn't shown.

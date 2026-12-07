@@ -1,4 +1,4 @@
-# Controller support (NGM Addon 3.1, more in 3.4)
+# Controller support (NGM Addon 3.1, more in 3.4, fixes in 3.5.5)
 
 Goal: use the whole NGM Addon with a gamepad. That means opening the window, moving between tabs, buttons, lists and fields, selecting, editing and closing.
 
@@ -55,8 +55,9 @@ Typing: an edit box takes focus on A. Text then needs a keyboard or the system's
    - Checked in the Forever source: smart navigation binds only the D-pad, A, B and the right stick; the frame manager binds the triggers. The shoulders, X and Y are free inside a window.
    - `GamepadMode.CreateBindingGroup` is not used. Its groups live in Blizzard's shared binding stack (`InputBindingManager`), which secure code reads, so calling it from the addon could spread taint.
    - `EnableGamePadButton` is not used either. It would catch every button on our window, and whether the D-pad, A and B would still reach smart navigation depends on input propagation, which Blizzard's docs don't say.
-   - Used instead: the same thing Blizzard's binding stack does underneath, `SetOverrideBindingClick(owner, true, key, button)`, on our own owner frame (`NootropicGMPadOwner`) and only for those four keys. They're bound while one of our windows is open in gamepad style and cleared when the last one closes and at `PLAYER_REGEN_DISABLED` (just before combat lockdown), then bound again after combat if a window is still open.
+   - Used instead: the same thing Blizzard's binding stack does underneath, `SetOverrideBindingClick(owner, true, key, button)`, on our own owner frame (`NootropicGMPadOwner`) and only for those four keys. They're bound while one of our windows has the controller: the frame manager's focus (`FrameControlsManager.focusedFrame` and `isUIFocused`, only read) is on it. A light check (five times a second, only while one of our windows is open in gamepad style) follows the focus, so with a StaticPopup in front (its X and Y are its own buttons), another window or the game itself, the keys go back to the game (3.5.5). Polling rather than hooking Blizzard's code keeps us out of it. They're cleared when the last window closes and at `PLAYER_REGEN_DISABLED` (just before combat lockdown), then bound again after combat if a window still has the controller.
    - X right-clicks the selected control (`SmartNavigation:GetCurrentButton()`) only when it's a row marked with `Gamepad:Menu` inside the open window: Find, Audit and Recruitment rows, column headers, Do Not Whisper rows, profession rows in the profile.
+   - **Right-click menus are our own in gamepad style** (`W.ShowMenu` in `UI/Widgets.lua`, 3.5.5): a small window (`NootropicGMPadMenu`, a popup registered here) with the same items. A picks, B closes, a submenu opens in place with a Back row on top, check boxes stay open. Blizzard's context menu (`MenuUtil.CreateContextMenu`) is used only with keyboard and mouse. Why: Blizzard's frame manager takes in every menu through `EventRegistry` "MenuProxy.OnShow" / "MenuProxy.OnClose" and calls `SuspendFrame` / `UnsuspendFrame` there without a taint barrier. A menu opened by addon code runs those tainted, the manager's focus state is tainted, and a later StaticPopup (whose close handler reads it) carries the taint into the binding stack. From then on the game's action bar (`Blizzard_GamepadActionBars/MainActionBarFrame.lua`, `UpdateInteractIcons`) called the protected `SetPreferredGamepadInteractTarget` from tainted code on every target change (3.5.4 bug report, x6, StaticPopup1 open). The menus Blizzard opens itself (the guild roster's, names in chat) stay Blizzard's: we only add entries through `Menu.ModifyMenu`, which Blizzard calls through `securecallfunction`.
    - Y focuses the tab's search box (Find, Audit; Do Not Whisper and Who Can Craft windows).
    - A legend along the bottom (in gamepad style only) shows the buttons that work on the current tab, using the game's own button icons (`InputIconTextureSetUtility`) with LB / RB / X / Y as the fallback. In the main window it takes the version number's place.
    - Also done: the resize grip is left out (`SmartNavigation_MarkFrameIgnored`); Hall of Fame cards and the profile's raid readiness rows can be selected for their tooltips (`SmartNavigation_MarkFrameFocusable`). Play Together heatmap blocks are buttons already, and A toggles one (smart navigation sends a mouse down and up).
@@ -76,12 +77,13 @@ We don't have a controller to test with, so players test this for us. For a test
 7. The resize corner is skipped.
 8. Get into combat with the window open: it closes, and LB / RB / X / Y work as normal in the fight.
 9. Do Not Whisper and Who Can Craft: Y jumps to the search box; X opens a Do Not Whisper row's menu.
+10. (3.5.5) X on a Find row opens the NGM Addon's own menu: the D-pad moves, A picks, B closes, Rank opens in place with Back on top. Then, with the window still open, get a game popup (a party invite, say): its X and Y do the popup's buttons, and no "blocked" message follows when you change targets afterwards.
 10. Anything that can't be reached or does the wrong thing, on any tab (step 2): what, where, and a screenshot. `/ngm bug` has any errors.
 
 If a tester can, `/console taintLog 1`, a session through every tab and one fight, then the `Logs/taint.log` file (step 5).
 
 ## Risks
 
-- **Taint:** calling Blizzard's wrapped functions is meant to be safe, but anything we hand to secure code (frames, callbacks) can spread taint. Every step gets a taint-log pass before release.
+- **Taint:** calling Blizzard's wrapped functions is meant to be safe, but anything we hand to secure code (frames, callbacks) can spread taint. Every step gets a taint-log pass before release. Rule from the 3.5.4 report: in gamepad style, never open a Blizzard frame that the gamepad code takes in without a barrier (context menus; Blizzard's StaticPopup, which our own dialog already replaces) from our code. What we call is checked: `FrameShown` / `FrameHidden` and the `SmartNavigation_Mark*` functions are wrapped by `SecureHelper`; `SmartNavigation:GetCurrentButton`, `InputIconTextureSetUtility` and the frame manager's focus are only read.
 - **Combat:** our windows close in combat, and step 1 never calls in during combat.
 - **No controller to test with on our side:** players beta test each step (notes above).
