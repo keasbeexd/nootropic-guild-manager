@@ -57,6 +57,18 @@ function HV:Boards()
     return data
 end
 
+-- The line on top saying who may be on the boards: the Guild Master's
+-- choice with NGM Peon (Options > Permissions), NGM Addon required without
+-- (nobody can link then, and only the NGM Addon shares statistics).
+function HV.RequirementText()
+    local req, fixed = ns.DB:FameRequirement()
+    local label = req
+    for _, r in ipairs(ns.DB.FAME_REQUIREMENTS) do
+        if r.key == req then label = r.label end
+    end
+    return "To be on the boards: |cffffffff" .. label .. "|r" .. (fixed and "" or (GRAY .. "  (the Guild Master's choice)|r"))
+end
+
 ------------------------------------------------------------------------
 -- Page
 ------------------------------------------------------------------------
@@ -358,8 +370,12 @@ function HV:Build(frame)
     self.crownLine = content:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
     self.crownLine:SetPoint("TOPLEFT", self.totals, "BOTTOMLEFT", 0, -6)
     self.crownLine:SetJustifyH("LEFT")
+    -- who may be on the boards (the Guild Master's requirement, 3.5.4)
+    self.reqLine = content:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+    self.reqLine:SetPoint("TOPLEFT", self.crownLine, "BOTTOMLEFT", 0, -6)
+    self.reqLine:SetJustifyH("LEFT")
     self.gap = content:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
-    self.gap:SetPoint("TOPLEFT", self.crownLine, "BOTTOMLEFT", 0, -6)
+    self.gap:SetPoint("TOPLEFT", self.reqLine, "BOTTOMLEFT", 0, -6)
     self.gap:SetJustifyH("LEFT")
     self.gapButton = W.Button(content, "List them", 80, 18, "alt")
     self.gapButton:SetPoint("LEFT", self.gap, "RIGHT", 8, 0)
@@ -417,6 +433,9 @@ function HV:Refresh()
     self.crownLine:SetWidth(width)
     self.crownLine:SetText(HV.CrownText(data.crown))
     top = top + math.max(14, self.crownLine:GetStringHeight()) + 6
+    self.reqLine:SetWidth(width)
+    self.reqLine:SetText(HV.RequirementText())
+    top = top + math.max(14, self.reqLine:GetStringHeight()) + 6
     local who = data.noAddon == 1 and "guildmate" or "guildmates"
     self.gap:SetShown(data.noAddon > 0)
     self.gapButton:SetShown(data.noAddon > 0)
@@ -463,22 +482,11 @@ function HV:Refresh()
         note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. "
             .. ("Put together by %s's NGM Addon (an officer), %s, so everyone sees the same board. "):format(
                 ns.ShortName(data.shared.by or "?"), HV.When(data.shared.at))
-            .. "It updates every 10 minutes while an officer is online. Top 5 of each card. "
-            .. "Members without the NGM Addon aren't listed. Gold is never shared."
+            .. "It updates every 10 minutes while an officer is online. Top 5 of each card. Gold is never shared."
     else
-        note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. "
-            .. "Members without the NGM Addon aren't listed. Gold is never shared."
+        note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. Gold is never shared."
     end
     note = note .. " A person's main and alts count as one."
-    -- the Guild Master's requirement (3.5.4; NGM Peon's boards are already worked out with it)
-    local req, fixed = ns.DB:FameRequirement()
-    if not fixed and req == "link" then
-        note = note .. " Only members linked to NGM Peon are listed (the Guild Master's choice)."
-    elseif not fixed and req == "addon" then
-        note = note .. " Only members with the NGM Addon are listed (the Guild Master's choice)."
-    elseif not fixed and req == "both" then
-        note = note .. " Only members linked to NGM Peon who have the NGM Addon are listed (the Guild Master's choice)."
-    end
     if period ~= "all" then
         local months = ns.HallOfFame.MonthStart(ns.HallOfFame.Month()) and " Months start at midnight in the guild's time zone." or " Months run in UTC."
         note = note .. (data.peon and months or months:sub(1, -2) .. "; after November 2026, a member's first month counts from when they installed the NGM Addon.")

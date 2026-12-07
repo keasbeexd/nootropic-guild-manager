@@ -25,9 +25,24 @@ local calls = {}
 Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 } }
 local style = 0
 C_InputInterfaceStyle = { GetCurrentStyle = function() return style end }
+-- the frame manager's focus: the newest shown frame (as Blizzard's does)
+local shownList = {}
+local function Refocus(m)
+  m.focusedFrame = shownList[#shownList]
+  m.isUIFocused = m.focusedFrame ~= nil
+end
 GamepadMode = { FrameControlsManager = {
-  FrameShown = function(self, frame, isPopup) calls[#calls + 1] = { "shown", frame, isPopup } return true end,
-  FrameHidden = function(self, frame) calls[#calls + 1] = { "hidden", frame } end,
+  FrameShown = function(self, frame, isPopup)
+    calls[#calls + 1] = { "shown", frame, isPopup }
+    shownList[#shownList + 1] = frame
+    Refocus(self)
+    return true
+  end,
+  FrameHidden = function(self, frame)
+    calls[#calls + 1] = { "hidden", frame }
+    for i = #shownList, 1, -1 do if shownList[i] == frame then table.remove(shownList, i) end end
+    Refocus(self)
+  end,
 } }
 local combat = false
 InCombatLockdown = function() return combat end
@@ -64,10 +79,11 @@ assert(#calls == 6, "combat: nothing")
 combat = false
 
 -- an error in the game's code doesn't reach ours
+local realShown = GamepadMode.FrameControlsManager.FrameShown
 GamepadMode.FrameControlsManager.FrameShown = function() error("boom") end
 w:Fire("OnShow")
 assert(not w.ngmGamepad)
-GamepadMode.FrameControlsManager.FrameShown = function() return true end
+GamepadMode.FrameControlsManager.FrameShown = realShown
 w:Fire("OnHide")
 
 -- Step 3: shoulders, X and Y while one of our windows is open
@@ -158,10 +174,30 @@ assert(#tabSteps == 2 and focused == 1)
 small:Fire("OnHide")
 assert(GP:Top() == main and GP.bound, "still bound for the main window")
 
+-- a Blizzard popup takes the focus (a StaticPopup: its X and Y are its own
+-- buttons): our buttons go back to the game until the focus comes back
+local m = GamepadMode.FrameControlsManager
+local popup = {}
+m:FrameShown(popup, true)
+owner.scripts.OnUpdate(owner, 1)
+assert(next(bindings) == nil and not GP.bound, "a Blizzard popup in front: unbound")
+assert(GP:Press("menu") == false and GP:Top() == nil)
+m:FrameHidden(popup)
+owner.scripts.OnUpdate(owner, 1)
+assert(bindings.PAD3 and GP.bound, "focus back on our window: bound again")
+-- the player hands the controller back to the game (UI unfocused)
+m.isUIFocused = false
+owner.scripts.OnUpdate(owner, 1)
+assert(not GP.bound, "game in front: unbound")
+m.isUIFocused = true
+owner.scripts.OnUpdate(owner, 1)
+assert(GP.bound)
+
 -- the last window closes: cleared, legend gone
 main:Fire("OnHide")
 assert(next(bindings) == nil and not GP.bound)
 assert(not main.fs.shown and versionShown)
+assert(owner.scripts.OnUpdate == nil, "no check running once our windows are shut")
 
 -- markers: called outside combat only, harmless when the game has none
 assert(GP:Ignore({}) == false)
