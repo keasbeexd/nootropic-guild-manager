@@ -155,6 +155,7 @@ Your private notes never leave your computer. Officer data goes only over the of
 - `C_Discord` is Blizzard's only (all but `IsEnabled` and `IsVoiceEnabled`): an addon can't tell whether a player connected WoW to Discord, so NGM Peon tells (`DX`). `Settings.OpenToCategory(Settings.SOCIAL_CATEGORY_ID)` opens Options > Social.
 - **Taint:** the addon never adds entries to the unit frames' right-click menus (target, party, raid: they carry protected actions), only to chat name menus and the guild roster's, and never uses the game's `StaticPopup` frames (shared with the game's own popups): its confirm, prompt and copy windows are its own (`W.Confirm`, `W.Prompt`, `W.Copy`).
 - The window templates' close button calls `HideUIPanel`, which does nothing in combat. Every window calls `W.CombatSafeClose(f)` right after it's created so its X hides it directly.
+- The main window and Rank Tools hold secure buttons, so they are protected: they close at `PLAYER_REGEN_DISABLED`, and nothing moves, sizes, shows or hides them in combat. Code run by events while they are shut (`UI:LayoutTabs` on a guild setting or rank change, 3.5.6) waits for `PLAYER_REGEN_ENABLED` instead.
 - Addons can't read other players' quests, bags or recipes: each member's own addon reports theirs (`P`, `RP`, `RR`).
 
 ## Adding a shared record type

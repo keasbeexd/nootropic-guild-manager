@@ -377,6 +377,24 @@ end
 function UI:LayoutTabs()
     local f = self.frame
     if not (f and f.Tabs) then return end
+    -- The window is protected (see Create) and shut in combat: a rank or guild
+    -- setting that changes mid-fight is laid out once the fight ends.
+    if InCombatLockdown and InCombatLockdown() then
+        if not self.layoutWaiting then
+            self.layoutWaiting = true
+            if not self.layoutWatch then
+                self.layoutWatch = true
+                ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+                    if UI.layoutWaiting then
+                        UI.layoutWaiting = nil
+                        UI:LayoutTabs()
+                    end
+                end)
+            end
+        end
+        return
+    end
+    self.layoutWaiting = nil
     local side = self:TabSide()
     local left, bottom = side == "left", side == "bottom"
     -- keep the tabs on screen when the window is dragged to that edge
