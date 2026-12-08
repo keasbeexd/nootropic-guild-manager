@@ -53,4 +53,25 @@ assert(not frame.shown, "toggles out of combat")
 UI:OpenTab(1, true)
 assert(frame.shown and UI.tab == 1, "opens on a tab out of combat")
 assert(#printed == 3, "no message out of combat")
+
+-- 3.5.5 bug report: a guild setting changed mid-fight laid the tabs out again
+-- and SetClampRectInsets on the protected window was blocked. In combat
+-- LayoutTabs waits and runs once the fight ends.
+local guard = src:match("function UI:LayoutTabs%(%)\n(.-\n    self%.layoutWaiting = nil\n)")
+assert(guard, "LayoutTabs combat guard found")
+local regen = {}
+local ns2 = { RegisterEvent = function(_, ev, fn) regen[#regen + 1] = { ev, fn } end }
+local UI2 = { frame = { Tabs = {} }, laid = 0 }
+assert(load("local UI, ns = ...\nfunction UI:LayoutTabs()\n" .. guard .. "    self.laid = self.laid + 1\nend"))(UI2, ns2)
+combat = true
+UI2:LayoutTabs(); UI2:LayoutTabs()
+assert(UI2.laid == 0, "nothing laid out in combat")
+assert(#regen == 1 and regen[1][1] == "PLAYER_REGEN_ENABLED", "waits for the fight to end, once")
+combat = false
+regen[1][2]()
+assert(UI2.laid == 1, "laid out once after the fight")
+regen[1][2]()
+assert(UI2.laid == 1, "and not again")
+combat = true; UI2:LayoutTabs(); combat = false; regen[1][2]()
+assert(#regen == 1 and UI2.laid == 2, "the next fight reuses the same watcher")
 print("OK")

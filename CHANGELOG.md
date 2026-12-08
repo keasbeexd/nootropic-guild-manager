@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.5.6
+
+- **No more blocked action when a guild setting changes in combat.** An officer changing a guild setting (or your rank changing) mid-fight made the NGM Addon lay out its tabs again, and the game blocked it ("SetClampRectInsets", reported from 3.5.5). The tabs now wait until the fight is over.
+
 ## 3.5.5
 
 - **Controller: no more blocked action after a right-click menu.** With a controller, opening one of the NGM Addon's right-click menus and then getting a game popup made the game block its own action bar ("SetPreferredGamepadInteractTarget", reported from 3.5.4). In gamepad style the menus are now a small list of the NGM Addon's own: A picks, B closes, a submenu opens in place with Back on top. With the mouse nothing changes.
