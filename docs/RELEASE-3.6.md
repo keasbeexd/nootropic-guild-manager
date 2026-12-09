@@ -231,7 +231,7 @@ NGM Addon, so there is one place to act and no two-way conflicts.
 - **Privacy:** stock, requests and needs are guild data, shown only to
   members of that guild who may see the bank. The privacy page gets one
   line naming what is kept.
-- **Officer channel (optional):** on the dashboard's Guild Bank tab a manager
+- **Officer channel (optional):** on the dashboard's News & posts tab a manager
   picks a channel (off until picked). When the game syncs, each new request
   is posted there as one message, and the same message is edited as the
   request is approved, sent, declined or cancelled (colour and status line),
