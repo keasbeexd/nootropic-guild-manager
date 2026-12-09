@@ -46,6 +46,7 @@ Services\Sharing.lua
 Services\DiscordCode.lua
 Services\Events.lua
 Services\GameCalendar.lua
+Services\BankScan.lua
 Services\GuildFeed.lua
 UI\Theme.lua
 UI\Widgets.lua
