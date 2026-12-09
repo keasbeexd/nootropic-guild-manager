@@ -18,7 +18,7 @@ Decided on 2026-12-09 (after the first draft):
   Bank settings** tab, which a permission row lets chosen ranks into.
 - Mules read bags, bank **and mailbox**, plus (optionally) their own guild's bank.
 - Items are stored by item ID and count only.
-- Log retention is a choice, like the Audit's.
+- Finished requests expire after a fixed 30 days (no setting); they show in the Audit under "Guild bank requests", with item names.
 - Limits are per rank, counted per member (a Trial may have 1 open request, and every Trial gets their own 1).
 - No `/ngm bank` command: dashboard and channel lines only.
 
@@ -32,7 +32,6 @@ A Bank tab in the NGM Addon (and a read-only Guild Bank tab on NGM Peon's dashbo
 |---|---|---|
 | Stock | see-the-bank ranks | searchable list of everything the guild holds, per source, with "scanned X ago" |
 | Requests | members and officers | ask for an item, officers approve and mark it sent |
-| Log | see-the-bank ranks | finished requests: who asked, who approved, who sent |
 | Needs | everyone sees, officers post | what the guild wants donated, against what the stock holds |
 | Guild Bank settings | ranks the Guild Master lets in | the sources (mules and what each reads), per-rank request limits |
 
@@ -159,8 +158,8 @@ One record per request, moving through stages:
 |---|---|---|
 | Requested | member asked | the requester |
 | Approved, not yet sent | officer said yes, item still to give | approve permission |
-| Sent | handed over; leaves the Requests list, goes into the Log | approve permission |
-| Declined | officer said no; leaves the list, goes into the Log | approve permission |
+| Sent | handed over; leaves the Requests list, stays in the Audit | approve permission |
+| Declined | officer said no; leaves the list, stays in the Audit | approve permission |
 | Cancelled | requester withdrew it while it was still Requested | the requester |
 
 - A request is an item (shift-click a link into the box, or the Stock
@@ -168,16 +167,8 @@ One record per request, moving through stages:
 - The requester's own view shows the stage of every request of theirs.
 - Each stage is set in game only (NGM Peon shows it). The newest change
   wins.
-- The record carries who requested, who approved, who sent and when, so the
-  Log needs nothing else.
+- The record carries who requested, who approved, who sent and when.
 - Every stage change also lands in the Audit tab.
-
-### Log retention (like the Audit)
-
-Finished requests (Sent, Declined, Cancelled) are kept for **30, 60 or 90
-days**, chosen in Options exactly as the Audit's retention is, per copy.
-Like the Audit, copies can differ, so only the last 30 days are compared
-between copies when syncing. The Log shows "Keeping N days (Options)".
 
 ---
 
@@ -240,8 +231,14 @@ NGM Addon, so there is one place to act and no two-way conflicts.
 - **Privacy:** stock, requests and needs are guild data, shown only to
   members of that guild who may see the bank. The privacy page gets one
   line naming what is kept.
-- Not in 3.6: any Discord command for the bank, any `/ngm bank`, and
-  officer-channel lines for requests (can be added later, they only read).
+- **Officer channel (optional):** on the dashboard's Guild Bank tab a manager
+  picks a channel (off until picked). When the game syncs, each new request
+  is posted there as one message, and the same message is edited as the
+  request is approved, sent, declined or cancelled (colour and status line),
+  so officers see what is still waiting and what another officer already
+  handled. Finished requests are not deleted. NGM Peon only reads the
+  records; it never changes a request.
+- Not in 3.6: any Discord command for the bank, and any `/ngm bank`.
 
 ---
 
@@ -296,7 +293,7 @@ New record types (names to settle in the build, all in `Core/Records.lua`):
 1. Records, permission rows and tests (no UI).
 2. Scanners: guild bank, mules (bags, bank, mailbox), with a test build
    first that prints what a scan found to chat.
-3. Guild Bank settings tab, then the Bank tab: Stock, Requests, Log, Needs.
+3. Guild Bank settings tab, then the Bank tab: Stock, Requests, Needs.
 4. Hub: parser lines, dashboard Bank tab and settings, officer-channel lines.
 5. Docs in all three repos, test zip, in-game test across two characters
    and one outside-guild mule.
