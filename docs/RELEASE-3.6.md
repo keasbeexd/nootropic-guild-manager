@@ -80,8 +80,16 @@ by the existing main/alt links).
 logs in after being named, NGM asks once "Guild bank settings name <mule>
 as a bank character and want to share its <bags, bank, mailbox>. Share?"
 Declining keeps it out of the stock (and tells the officers). This is one
-yes or no, not a setup. (Veto this if you'd rather the Guild Master's
-choice be final.)
+yes or no, not a setup.
+
+**The answer can be changed any time.** Options has a "My bank characters"
+page listing every mule that names the player as owner, each with Share
+or Don't share (and what it reads, as the Guild Master set it). Someone who
+declined, talked it over with the Guild Master, and changed their mind goes
+there and switches it on; the next scan then shares it. The same page
+turns sharing off again. `/ngm mules` opens that page (name open to change).
+Officers see the state ("shared", "declined", "not asked yet") next to each
+mule in Guild Bank settings, so they know why one is missing.
 
 "Its own guild's bank" means another guild's stock appears in this guild's
 NGM, so choosing it shows a one-line note saying exactly that, and the
@@ -291,5 +299,6 @@ New record types (names to settle in the build, all in `Core/Records.lua`):
 
 ## Open points
 
-1. **Mule consent prompt** (section 1): one yes/no for the owner the first
-   time, or the Guild Master's choice is final with no prompt?
+None. The mule consent prompt stays, changeable later (section 1).
+The slash command name for the My bank characters page (`/ngm mules`) can
+still change.
