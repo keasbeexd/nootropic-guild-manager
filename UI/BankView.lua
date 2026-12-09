@@ -1,7 +1,7 @@
 --[[
     Nootropic Guild Manager - Guild Bank tab (3.6, docs/RELEASE-3.6.md)
-    One list with five views: Stock (every source, with Request), Requests
-    (open ones: approve, decline, send, cancel), Log (finished), Needs (what the
+    One list with four views: Stock (every source, with Request), Requests
+    (open ones: approve, decline, send, cancel; finished ones are in the Audit), Needs (what the
     guild asks for) and Settings (Guild Master only: on/off, bank characters,
     limits per rank). The logic is in Services/Bank.lua.
 ]]
@@ -14,20 +14,12 @@ local ROW_H = 24
 local VIEWS = {
     { key = "stock", label = "Stock" },
     { key = "requests", label = "Requests" },
-    { key = "log", label = "Log" },
     { key = "needs", label = "Needs" },
     { key = "settings", label = "Settings" },
 }
 BV.view = "stock"
 
-local function ItemName(id)
-    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local ok, name, link = false, nil, nil
-    if fn then ok, name, link = pcall(fn, id) end
-    if ok and type(link) == "string" then return link end
-    if ok and type(name) == "string" then return name end
-    return "item " .. id
-end
+local function ItemName(id) return (ns.ItemName(id)) end
 local function Ago(t) return ns.FormatDate and ns.FormatDate(t) or tostring(t) end
 local function Short(n) return n and ns.ShortName(n) or "" end
 
@@ -93,6 +85,13 @@ function BV:Build(frame)
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     ev:SetScript("OnEvent", again)
+    -- names that arrive late also fix the Audit's lines
+    ev:HookScript("OnEvent", function()
+        ns.Debounce("bankauditnames", 1, function()
+            for _, e in ipairs(ns.Sync:AuditEntries() or {}) do if e.typ == "BR" then e.desc = nil end end
+            ns:Fire("AUDIT_CHANGED")
+        end)
+    end)
 end
 
 function BV:SetView(key)
@@ -209,7 +208,7 @@ end
 
 local STAGE = { r = "Requested", a = "Approved, not sent", s = "Sent", d = "Declined", c = "Cancelled" }
 
-function BV:RequestRows(list, isLog)
+function BV:RequestRows(list)
     local out = {}
     local officer = ns.DB:HasPerm("bankapprove")
     for _, r in ipairs(list) do
@@ -218,14 +217,14 @@ function BV:RequestRows(list, isLog)
         if not self.text or self.text == "" or plain:find(self.text, 1, true) then
             local who = Short(r.requester) .. (BV:Over(r) and "  (over limit)" or "")
             local e = {
-                cols = { ("%dx %s"):format(r.count, ItemName(r.item)), who, STAGE[r.stage], isLog and (Short(r.sender ~= "" and r.sender or r.approver)) or Ago(r.t) },
+                cols = { ("%dx %s"):format(r.count, ItemName(r.item)), who, STAGE[r.stage], Ago(r.t) },
                 tip = { link = "item:" .. r.item, lines = { r.note ~= "" and ("Note: " .. r.note) or nil,
                     r.approver ~= "" and ("Approved by " .. Short(r.approver)) or nil,
                     r.sender ~= "" and ("Sent by " .. Short(r.sender)) or nil } },
                 widths = { 0.4, 0.22, 0.2, 0.18 },
                 buttons = {},
             }
-            if not isLog then
+            do
                 if officer then
                     if r.stage == "r" then e.buttons[#e.buttons + 1] = { "Approve", function() ns.Bank:Approve(id) end } end
                     e.buttons[#e.buttons + 1] = { "Sent", function() ns.Bank:Send(id) end }
@@ -361,10 +360,6 @@ function BV:BuildRows(B, mayManage)
     elseif self.view == "requests" then
         rows = self:RequestRows(B:Open())
         hint = #rows == 0 and "No open requests." or ""
-    elseif self.view == "log" then
-        rows = self:RequestRows(B:Log(), true)
-        self.info:SetText(("Keeping %d days  (Options)"):format(ns.DB:Settings().bankLogDays or 30))
-        hint = #rows == 0 and "Nothing finished yet." or ""
     elseif self.view == "needs" then
         rows = self:NeedRows()
         if ns.DB:HasPerm("bankneeds") then action = { "Post a need", function() BV:AskNeed() end } end
@@ -377,7 +372,7 @@ function BV:BuildRows(B, mayManage)
 end
 
 function BV:Show(rows, hint, action)
-    if self.view ~= "stock" and self.view ~= "log" then self.info:SetText("") end
+    if self.view ~= "stock" then self.info:SetText("") end
     if action then
         self.action:SetText(action[1])
         self.action:SetScript("OnClick", function() action[2]() end)

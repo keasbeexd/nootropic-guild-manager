@@ -127,18 +127,13 @@ check("an officer sends it", B:Send(id1), true)
 local sent = B.ParseRequest(guild.sync.guild["BR:" .. id1].v)
 check("it records who approved and who sent", sent.approver .. "/" .. sent.sender, "Mira Officer-R/Mira Officer-R")
 check("a sent request leaves the open list", #B:Open(), 1)
-check("and goes to the log", #B:Log() == 1 and B:Log()[1].id == id1, true)
 check("a finished request can't be moved again", (B:Decline(id1)) == nil, true)
 check("an officer declines the other", B:Decline(id2), true)
-check("declined goes to the log too", #B:Log(), 2)
+check("declined leaves the open list too", #B:Open(), 0)
 as("Bob Member-R", 4)
 check("once finished, a member can request again", B:Request(19021, 1) ~= nil, true)
 local id4 = B:Request(19022, 1)
 check("a member cancels his own open request", B:Cancel(id4), true)
-NOW = NOW + 31 * 86400
-check("after 30 days the log is empty", #B:Log(), 0)
-settings.bankLogDays = 90
-check("with 90-day retention it's still there", #B:Log(), 3)
 
 -- needs
 check("a member can't post a need", (B:PostNeed(7910, 40, "raid prep")) == nil, true)

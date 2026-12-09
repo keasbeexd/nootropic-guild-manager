@@ -320,7 +320,7 @@ function S:ExpiresAt(key, rec)
         return starts and starts + S.EVENT_KEEP or nil
     end
     -- a finished guild bank request stays in the log as long as this copy keeps it
-    if typ == "BR" and S.BankFinished(rec.v) then return rec.t + (ns.DB:Settings().bankLogDays or 30) * 86400 end
+    if typ == "BR" and S.BankFinished(rec.v) then return rec.t + 30 * 86400 end
     return def.ttl and rec.t + def.ttl or nil
 end
 

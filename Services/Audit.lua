@@ -186,7 +186,7 @@ function AU:Describe(e)
         end
         local stage, who, item, count = P(new)
         if not stage then return "Guild bank request changed" end
-        local name = (GetItemInfo and GetItemInfo(tonumber(item))) or ("item " .. item)
+        local name = ns.ItemName(item)
         local what = ("%sx %s for %s"):format(count, name, ShortChar(who))
         if stage == "r" then return "Requested " .. what
         elseif stage == "a" then return GREEN .. "Approved|r " .. what

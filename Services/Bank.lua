@@ -271,6 +271,19 @@ end
 ------------------------------------------------------------------------
 -- Requests (BR)
 ------------------------------------------------------------------------
+-- An item's name (a link when the game knows it), and whether it was found.
+-- Unknown items are asked for; GET_ITEM_INFO_RECEIVED follows when they arrive.
+function ns.ItemName(id)
+    id = tonumber(id)
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, name, link = false, nil, nil
+    if fn and id then ok, name, link = pcall(fn, id) end
+    if ok and type(link) == "string" then return link, true end
+    if ok and type(name) == "string" then return name, true end
+    if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    return "item " .. tostring(id), false
+end
+
 function BK.ParseRequest(v)
     local stage, who, item, count, approver, sender, note = (v or ""):match("^(%l);([^;]+);(%d+);(%d+);([^;]*);([^;]*);(.*)$")
     if not stage then return nil end
@@ -296,12 +309,6 @@ function BK:Requests()
 end
 
 function BK:Open() local out = {} for _, r in ipairs(self:Requests()) do if r.stage == "r" or r.stage == "a" then out[#out + 1] = r end end return out end
-function BK:Log()
-    local cutoff = ns.DB:Now() - (ns.DB:Settings().bankLogDays or 30) * 86400
-    local out = {}
-    for _, r in ipairs(self:Requests()) do if (r.stage == "s" or r.stage == "d" or r.stage == "c") and r.t >= cutoff then out[#out + 1] = r end end
-    return out
-end
 
 function BK:OpenCount(requester)
     local n = 0

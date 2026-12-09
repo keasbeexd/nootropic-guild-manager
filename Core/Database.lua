@@ -38,7 +38,6 @@ local DEFAULTS = {
         hofPeriod = "all",           -- Hall of Fame: "all", "month" or "last"
         whisperPerHour = 40,         -- whisper queue cap per rolling hour (0 = only the 12-second spacing)
         auditDays = 30,              -- audit history kept: 30, 60 or 90 days
-        bankLogDays = 30,            -- finished guild bank requests kept: 30, 60 or 90 days
         onlineOnly = false,
         sortKey = "rank",
         sortAsc = true,

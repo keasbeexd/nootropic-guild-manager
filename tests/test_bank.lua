@@ -102,10 +102,7 @@ check("NGM Peon may move a request on", rec("Mira Officer-R", "BR:k1a", S.PEON, 
 
 -- retention
 local old = { v = sent, t = NOW - 40 * 86400 }
-settings.bankLogDays = 30
-check("a finished request is kept 30 days by default", S:ExpiresAt("BR:old", old), old.t + 30 * 86400)
-settings.bankLogDays = 90
-check("or as many days as this copy chose", S:ExpiresAt("BR:old", old), old.t + 90 * 86400)
+check("a finished request is kept 30 days", S:ExpiresAt("BR:old", old), old.t + 30 * 86400)
 check("an open request never expires", S:ExpiresAt("BR:old", { v = req, t = NOW - 400 * 86400 }), nil)
 check("a finished request over 30 days old isn't compared", S:Excluded("BR:old", old, NOW), true)
 check("an open one is always compared", S:Excluded("BR:old", { v = req, t = NOW - 400 * 86400 }, NOW), false)
