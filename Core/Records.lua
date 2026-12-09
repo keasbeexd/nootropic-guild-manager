@@ -126,7 +126,7 @@ S.TYPES = {
     -- (BK:<source>:<page>), requests (BR:<id>), needs (BD:<id>) and a bank
     -- character owner's consent (BC:<character>)
     BK = { scope = "guild",   noAudit = true, low = true, label = "Guild bank stock" },
-    BR = { scope = "guild",   noAudit = true, label = "Guild bank request" },
+    BR = { scope = "guild",   label = "Guild bank request" },
     BD = { scope = "guild",   noAudit = true, label = "Guild bank need" },
     BC = { scope = "guild",   noAudit = true, label = "Bank character shared" },
 }

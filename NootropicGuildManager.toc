@@ -75,6 +75,8 @@ UI\EventsView.lua
 UI\EventForm.lua
 UI\MessagesView.lua
 UI\AuditView.lua
+UI\BankView.lua
+UI\BankMules.lua
 UI\MainFrame.lua
 UI\MinimapButton.lua
 UI\Options.lua

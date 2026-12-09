@@ -486,6 +486,8 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.GameCalendar:Check()
     elseif cmd == "events" or cmd == "calendar" or cmd == "cal" then
         ns.UI:OpenTab(ns.UI.TAB_EVENTS)
+    elseif cmd == "mules" then
+        ns.BankMules:Open()
     elseif cmd == "bankscan" then
         ns.BankScan:Report()
     elseif cmd == "reload" then

@@ -11,14 +11,14 @@ ns.UI = UI
 
 local FRAME_W, FRAME_H = 1000, 580
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 520, 1800, 1100
-local TAB_LABELS = { "Find", "Play Together", "Recruitment", "Audit", "Overview", "Hall of Fame", "Upcoming Events" }
-UI.TAB_ROSTER, UI.TAB_TOGETHER, UI.TAB_RECRUIT, UI.TAB_AUDIT, UI.TAB_OVERVIEW, UI.TAB_HOF, UI.TAB_EVENTS = 1, 2, 3, 4, 5, 6, 7
+local TAB_LABELS = { "Find", "Play Together", "Recruitment", "Audit", "Overview", "Hall of Fame", "Upcoming Events", "Guild Bank" }
+UI.TAB_ROSTER, UI.TAB_TOGETHER, UI.TAB_RECRUIT, UI.TAB_AUDIT, UI.TAB_OVERVIEW, UI.TAB_HOF, UI.TAB_EVENTS, UI.TAB_BANK = 1, 2, 3, 4, 5, 6, 7, 8
 -- the order the tabs run down the window (ids stay stable for saved settings)
 -- as the dashboard: everyone's tabs first (Find, then Upcoming Events,
 -- Overview, Hall of Fame as there; Play Together has no twin), then the
 -- ones for recruiters and officers after a wider gap (the dashboard's
 -- manager tabs)
-local TAB_ORDER = { 1, 7, 5, 6, 2, 3, 4 }
+local TAB_ORDER = { 1, 7, 8, 5, 6, 2, 3, 4 }
 local GROUP_START = { [3] = true } -- a wider gap above this tab
 local OFFICER_TABS = { [4] = true } -- Audit
 
@@ -85,6 +85,7 @@ function UI:Create()
     ns.OverviewView:Build(f)
     ns.HallOfFameView:Build(f)
     ns.EventsView:Build(f)
+    ns.BankView:Build(f)
     ns.DetailPanel:Build()
     self:BuildTabs(f)
     self:BuildResizeGrip(f)
@@ -204,6 +205,7 @@ UI.DEFAULT_TAB_ICONS = {
     IconIfPresent("Interface\\Icons\\INV_Misc_Map_01", "Interface\\Icons\\INV_Misc_Book_09"), -- Overview
     IconIfPresent("Interface\\Icons\\INV_Misc_Trophy_Argent", "Interface\\Icons\\INV_Misc_Gem_Pearl_04"), -- Hall of Fame
     IconIfPresent("Interface\\Icons\\INV_Misc_PocketWatch_01", "Interface\\Icons\\INV_Misc_Note_01"), -- Upcoming Events
+    IconIfPresent("Interface\\Icons\\INV_Misc_Bag_10_Blue", "Interface\\Icons\\INV_Misc_Bag_08"), -- Guild Bank
 }
 
 -- Flips a texture left to right (keeps an atlas's own coordinates).
@@ -365,6 +367,7 @@ function UI:IsTabAvailable(id)
     if id == UI.TAB_OVERVIEW then return ns.DB:FeatureOn("overview") end
     if id == UI.TAB_HOF then return ns.DB:FeatureOn("fame") end
     if id == UI.TAB_AUDIT then return ns.DB:HasPerm("audit") end
+    if id == UI.TAB_BANK then return ns.Bank ~= nil and ((ns.Bank:On() and ns.DB:HasPerm("bankview")) or ns.Bank:MayManage()) end
     return not OFFICER_TABS[id] or ns.IsOfficer()
 end
 
@@ -464,6 +467,7 @@ function UI:SelectTab(id)
     ns.OverviewView.page:SetShown(id == UI.TAB_OVERVIEW)
     ns.HallOfFameView.page:SetShown(id == UI.TAB_HOF)
     ns.EventsView.page:SetShown(id == UI.TAB_EVENTS)
+    ns.BankView.page:SetShown(id == UI.TAB_BANK)
     if id ~= UI.TAB_ROSTER and ns.DetailPanel.host == f then ns.DetailPanel:Hide() end
     if f.ngmGamepad then ns.Gamepad:Legend(f) end
 end

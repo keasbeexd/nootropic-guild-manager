@@ -23,6 +23,7 @@ AU.CATEGORIES = {
     { key = "GS", label = "Guild settings" },
     { key = "DN", label = "Do Not Whisper" },
     { key = "BN", label = "Ban list" },
+    { key = "BR", label = "Guild bank requests" },
 }
 
 local GREEN, RED, GRAY = "|cff20ff20", "|cffff2020", "|cff9d9d9d"
@@ -174,7 +175,25 @@ function AU:Describe(e)
         elseif ref == "lock_imsg" then
             return "Everyone uses the guild's install reminder text: " .. (on and "on" or "off")
         end
+        if ref == "bank_on" then return "Guild bank: " .. (new == "1" and "on" or "off")
+        elseif ref == "bank_mules" then return "Guild bank characters changed"
+        elseif ref == "bank_limits" then return "Guild bank request limits changed" end
         return "Guild setting changed: " .. (ref ~= "" and ref or "?")
+    elseif t == "BR" then
+        local function P(v)
+            local stage, who, item, count = v:match("^(%l);([^;]+);(%d+);(%d+);")
+            return stage, who, item, count
+        end
+        local stage, who, item, count = P(new)
+        if not stage then return "Guild bank request changed" end
+        local name = (GetItemInfo and GetItemInfo(tonumber(item))) or ("item " .. item)
+        local what = ("%sx %s for %s"):format(count, name, ShortChar(who))
+        if stage == "r" then return "Requested " .. what
+        elseif stage == "a" then return GREEN .. "Approved|r " .. what
+        elseif stage == "s" then return GREEN .. "Sent|r " .. what
+        elseif stage == "d" then return RED .. "Declined|r " .. what
+        elseif stage == "c" then return GRAY .. "Cancelled|r " .. what end
+        return "Guild bank request changed"
     elseif t == "CN" then
         local function D2(v) return (v or ""):match("^([^;]*)") or "" end
         local od, nd = D2(old), D2(new)
