@@ -70,9 +70,9 @@ shape (names settled in the build, in `Core/Records.lua`):
 
 | Key | Value | Written by |
 |---|---|---|
-| `BH:<donor>` | `1;<month>;<gold all>;<gold this>;<gold last>;<items all>;<items this>;<items last>` | any copy that read the log (merge: higher wins) |
+| `BH:<member>` | `1;<month>;<donor>~<g all>,<g this>,<g last>,<i all>,<i this>,<i last>/...` (base 36, capped at 3500 bytes, biggest donors kept) | one per copy that read the log; boards take the higher number per donor |
 
-Own sync lane is not needed (small, one record per donor).
+Own sync lane is not needed (selfOnly, low lane). The hub reads it from the update code (BH is in the bank list) and fills the cards for Peon guilds.
 The cards are added to `HF.STATS` as computed cards, so the switches, the
 Hall of Fame tab, the posts and Options pick them up like any other card.
 
