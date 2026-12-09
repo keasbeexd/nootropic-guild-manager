@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.2
+
+- **Two new Hall of Fame cards: Gold donated and Items donated** (asked for in #122). They count deposits into the guild bank, read from the bank's own logs whenever someone opens the guild bank (a stack of 20 is 20 items; withdrawals are never subtracted). Like every card they have a Guild Master switch (on by default), a monthly champion title, and a place in Most Champion Wins, and a person's main and alts add up. A deposit that left the log before anyone opened the bank isn't counted. New file, so restart the game fully after updating.
+
 ## 3.6.1
 
 - **No more shifted chat channels.** The quiet `NGMAddon` version channel could join before General and Trade and take their channel number, so General became 2, Trade 3, and their chat colors changed (reported on CurseForge). It now waits until your own channels have stopped changing, and stays clear of zone changes, before joining (the same way the Overlord addon does it).

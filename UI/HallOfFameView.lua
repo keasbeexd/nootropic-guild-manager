@@ -482,9 +482,12 @@ function HV:Refresh()
         note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. "
             .. ("Put together by %s's NGM Addon (an officer), %s, so everyone sees the same board. "):format(
                 ns.ShortName(data.shared.by or "?"), HV.When(data.shared.at))
-            .. "It updates every 10 minutes while an officer is online. Top 5 of each card. Gold is never shared."
+            .. "It updates every 10 minutes while an officer is online. Top 5 of each card. The gold a character carries is never shared."
     else
-        note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. Gold is never shared."
+        note = "From the game's own statistics (the Statistics page of the achievement window), shared by each member's addon. The gold a character carries is never shared."
+    end
+    if ns.HallOfFame.On("bankgold") or ns.HallOfFame.On("bankitems") then
+        note = note .. " Gold donated and Items donated come from the guild bank's own log, counted whenever someone opens the guild bank."
     end
     note = note .. " A person's main and alts count as one."
     if period ~= "all" then

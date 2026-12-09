@@ -54,7 +54,19 @@ HF.STATS = {
     { key = "hearths",  id = 353,  rate = 100, label = "Hearthstones used", icon = "Interface\\Icons\\INV_Misc_Rune_01" },
     { key = "fish",     id = 1518, rate = 1500, label = "Fish caught",       icon = "Interface\\Icons\\INV_Misc_Fish_02" },
     { key = "hugs",     id = 1042, rate = 3000, label = "Hugs given",        icon = "Interface\\Icons\\Spell_Holy_GreaterHeal" },
+    -- worked out from the guild bank's logs (Services/BankFame.lua), not from statistics
+    { key = "bankgold",  label = "Gold donated",  icon = "Interface\\Icons\\INV_Misc_Coin_01", computed = true,
+      format = function(copper) return HF.Commas(math.floor((copper or 0) / 10000)) .. " g" end,
+      tip = "Gold deposited into the guild bank, counted from the bank's own log whenever someone opens the guild bank. Only deposits count; withdrawals are never subtracted. A deposit that left the log before anyone opened the bank isn't counted." },
+    { key = "bankitems", label = "Items donated", icon = "Interface\\Icons\\INV_Box_01", computed = true,
+      tip = "Items deposited into the guild bank (any tab), counted from the bank's own log whenever someone opens the guild bank: a stack of 20 is 20. Only deposits count; withdrawals are never subtracted." },
 }
+
+-- 1234567 -> "1,234,567"
+function HF.Commas(n)
+    local out = tostring(math.floor(n or 0)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+    return (out:gsub("^,", ""))
+end
 HF.BY_KEY = {}
 for _, s in ipairs(HF.STATS) do HF.BY_KEY[s.key] = s end
 
@@ -441,6 +453,7 @@ function HF:OwnBoards(period, month)
         if e.full == key then g.e = e end
     end
     local wins = self:Wins(period, month)
+    local bank = ns.BankFame and ns.BankFame:Boards(period, month)
     local boards, totals, sharing, noAddon, hidden, flagged, left = {}, {}, 0, 0, 0, 0, {}
     for _, s in ipairs(self.STATS) do boards[s.key] = {} end
     -- without NGM Peon nobody can link, and these boards only ever had
@@ -473,6 +486,12 @@ function HF:OwnBoards(period, month)
                 if t then
                     any = true
                     for k, n in pairs(t) do sum[k] = (sum[k] or 0) + n end
+                end
+                -- what the guild bank's logs say they donated (3.6.2)
+                local b = ns.BankFame and ns.BankFame:For(c.full, period, month, bank)
+                if b then
+                    any = true
+                    for k, n in pairs(b) do sum[k] = (sum[k] or 0) + n end
                 end
             end
             sum.champs = wins[key]

@@ -30,6 +30,7 @@
       RR:<member>          raid readiness: attunements and keys
       PS:<member>          sharing choices others must respect ("together")
       HF:<member>          Hall of Fame statistics
+      BH:<member>          bank donations their copy read from the guild bank logs (Services/BankFame.lua)
       HX:<member>          left out of the Hall of Fame: "1" ("" = shown)
       HW:<month>           that month's champions: "quests=Name,Name;kills=Name"
       HA:<month>           that month's champions were announced: "<time>"
@@ -102,6 +103,7 @@ S.TYPES = {
     RR = { scope = "guild",   selfOnly = true, noAudit = true, label = "Raid readiness" },
     PS = { scope = "guild",   selfOnly = true, noAudit = true, label = "Sharing choices" },
     HF = { scope = "guild",   selfOnly = true, noAudit = true, low = true, label = "Hall of Fame" },
+    BH = { scope = "guild",   selfOnly = true, noAudit = true, low = true, label = "Bank donations" },
     IR = { scope = "guild",   anyone = true, noAudit = true, ttl = 30 * 86400, label = "Install reminder" },
     HX = { scope = "guild",   officer = true, label = "Hidden from Hall of Fame" },
     HW = { scope = "guild",   officer = true, noAudit = true, label = "Hall of Fame champions" },
@@ -953,6 +955,9 @@ function S.ValidValue(typ, v)
     elseif typ == "BK" then
         -- scanned;pages;gold;item:count,item:count
         return v == "" or (#v <= 3600 and v:match("^%w+;%d+;%d*;[%d:,]*$") ~= nil)
+    elseif typ == "BH" then
+        -- 3.6.2: version;month;donor~n,n,n,n,n,n/donor~...
+        return v == "" or (#v <= 3600 and not v:find("[|\t\n]") and v:match("^1;%d%d%d%d%d%d;") ~= nil)
     elseif typ == "BR" then
         -- stage;requester;item;count;approved by;sent by;note
         if v == "" then return true end
@@ -1281,7 +1286,7 @@ function S:Materialize(typ, key, member, rec)
     elseif typ == "RP" then
         ns.Debounce("recipeschanged", 0.3, function() ns:Fire("RECIPES_CHANGED") end)
         return
-    elseif typ == "HF" or typ == "HX" or typ == "HW" or typ == "HA" or typ == "HB" or typ == "HC" then
+    elseif typ == "HF" or typ == "BH" or typ == "HX" or typ == "HW" or typ == "HA" or typ == "HB" or typ == "HC" then
         ns.Debounce("hofchanged", 0.5, function() ns:Fire("HALL_OF_FAME_CHANGED") end)
         return
     elseif typ == "IR" then
