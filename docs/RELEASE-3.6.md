@@ -8,7 +8,7 @@ Ideas only from Forever Guild Bank (CurseForge 1743420, All Rights
 Reserved): no code, art or wording.
 
 Rule kept from 3.2: every Guild Master setting and permission is on both
-sides (the Permissions page in game, the Permissions tab on NGM Peon),
+sides where it is changed (in game; NGM Peon shows the Permissions tab),
 syncs both ways, and the five permission rows are part of the Guild Info
 line (the fingerprint covers `perm_`, `feat_` and `lock_` rows).
 
@@ -26,7 +26,7 @@ Decided on 2026-12-09 (after the first draft):
 
 ## What it is
 
-A Bank tab in the NGM Addon (and a Bank tab on NGM Peon's dashboard):
+A Bank tab in the NGM Addon (and a read-only Guild Bank tab on NGM Peon's dashboard):
 
 | View | Who | What |
 |---|---|---|
@@ -49,7 +49,7 @@ only tracks the status.
 
 The tab is where the guild decides what counts as stock. It exists in game
 (a Guild Bank tab on the main window's settings side, only shown to ranks
-allowed in) and on NGM Peon's dashboard.
+allowed in) (NGM Peon only shows it).
 
 - **Who is allowed in** is a permission row on the Permissions page,
   "Manage the guild bank settings", set by the Guild Master like every
@@ -59,7 +59,7 @@ allowed in) and on NGM Peon's dashboard.
   - add and remove **mules**, and choose what each one reads,
   - set the **open requests allowed per rank** (section 4).
 - Changes are shared guild settings (`GS:bank_on`, `GS:bank_mules`,
-  `GS:bank_limits`): they sync both ways with NGM Peon, and only someone
+  `GS:bank_limits`): they go to NGM Peon (shown there, never changed there), and only someone
   allowed to manage the bank settings may write them. They are not in the
   Guild Info line (only the five `perm_bank*` rows are).
 
@@ -166,8 +166,8 @@ One record per request, moving through stages:
 - A request is an item (shift-click a link into the box, or the Stock
   view's Request button), a quantity, an optional note.
 - The requester's own view shows the stage of every request of theirs.
-- Each stage can be set in game or on NGM Peon (dashboard Bank tab); the
-  newest change wins.
+- Each stage is set in game only (NGM Peon shows it). The newest change
+  wins.
 - The record carries who requested, who approved, who sent and when, so the
   Log needs nothing else.
 - Every stage change also lands in the Audit tab.
@@ -200,7 +200,7 @@ make copies disagree.
   an optional note, done or removed.
 - Everyone who may see the bank sees the Needs list with the stock beside
   it ("have 12 of 40"), so members know what to bring.
-- Needs travel to NGM Peon and show on its Bank tab too.
+- Needs travel to NGM Peon and show on its Guild Bank tab.
 
 ---
 
@@ -221,24 +221,27 @@ travels to every copy in the guild.
 
 ---
 
-## 7. NGM Peon (full mirror)
+## 7. NGM Peon (read-only view)
 
-- **Uploads and replies** use new `NGM2` and `NGMP1` lines, under the same
-  rule as every upload: judged by the sender's Battle.net-linked rank, never
-  by the file's claimed author. The hub parser rejects unknown lines, so the
-  hub is deployed before the addon ships (as for 3.1).
-- **Dashboard Bank tab** (same permissions as the game): Stock, Requests,
-  Log, Needs, and Guild Bank settings (for the ranks allowed in). Linked
-  members can request; approvers approve and mark sent from the site.
-- **Officer channel:** one short line per new request ("New bank request:
-  <name> wants <n> x <item>"), and a line when a request is marked sent.
-  The channel is a Guild settings choice, off until the guild picks one
-  (like the other channels).
-- **Permissions tab** gets the same five rows.
-- **Privacy:** stock, requests and the log are guild data, shown only to
+Decided 2026-12-09: NGM Peon only shows the bank. Everything that changes
+it (requests, approvals, needs, settings, bank characters) is done in the
+NGM Addon, so there is one place to act and no two-way conflicts.
+
+- **Uploads** carry the bank's records in the usual `NGM2` update code,
+  judged like every upload by the sender's Battle.net-linked rank, never by
+  the file's claimed author. NGM Peon never writes a bank record and never
+  sends one back in `NGMP1`. The hub parser must accept the new keys, so
+  the hub is deployed before the addon ships (as for 3.1).
+- **Dashboard Guild Bank tab** (read only, same permission as seeing the
+  bank in game): Requests, What the guild needs, Stock. Items show as an
+  ID with a Wowhead link (the hub has no item names).
+- **Permissions tab** gets the same five rows (the Guild Master sets them
+  there or in game, as for every row).
+- **Privacy:** stock, requests and needs are guild data, shown only to
   members of that guild who may see the bank. The privacy page gets one
-  line naming what is kept: item stock, requests with requester and status.
-- Not in 3.6: any Discord command for the bank, and any `/ngm bank`.
+  line naming what is kept.
+- Not in 3.6: any Discord command for the bank, any `/ngm bank`, and
+  officer-channel lines for requests (can be added later, they only read).
 
 ---
 
