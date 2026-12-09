@@ -143,7 +143,7 @@ Every release is published to all three, so use whichever you like:
 
 Whichever you pick, it offers each new release as an update.
 
-**Hearing about a new release.** The NGM Addon can't go online, so copies tell each other: guildmates through guild sync, your party or raid, and (3.5) anyone running it, over a quiet chat channel called `NGMAddon` that never shows in your chat windows. A newer version heard only in that channel counts once two different players have said it. When you're behind you get one chat line (and a reminder every hour), a "!" on the minimap button, and, in guilds using NGM Peon, an "update" step in Get Connected. Anyone in the channel could see that you run the NGM Addon, nothing else; it isn't joined during raid encounters, keystone runs or PvP matches.
+**Hearing about a new release.** The NGM Addon can't go online, so copies tell each other: guildmates through guild sync, your party or raid, and (3.5) anyone running it, over a quiet chat channel called `NGMAddon` that never shows in your chat windows and is joined only once your own channels have settled, so their numbers and colors never change. A newer version heard only in that channel counts once two different players have said it. When you're behind you get one chat line (and a reminder every hour), a "!" on the minimap button, and, in guilds using NGM Peon, an "update" step in Get Connected. Anyone in the channel could see that you run the NGM Addon, nothing else; it isn't joined during raid encounters, keystone runs or PvP matches.
 
 **By hand:** download `NootropicGuildManager-vX.Y-forever.zip` from the [latest release](https://github.com/keasbeexd/nootropic-guild-manager/releases/latest), then:
 

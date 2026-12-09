@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.1
+
+- **No more shifted chat channels.** The quiet `NGMAddon` version channel could join before General and Trade and take their channel number, so General became 2, Trade 3, and their chat colors changed (reported on CurseForge). It now waits until your own channels have stopped changing, and stays clear of zone changes, before joining (the same way the Overlord addon does it).
+
 ## 3.6.0
 
 - **Guild Bank.** A new tab for what the guild has to give out. It reads the guild bank's tabs when you open the bank, and any number of **bank characters** (mules, also ones outside the guild: their owner chooses what is shared, in `/ngm mules`). Gold is shown, never requested.
