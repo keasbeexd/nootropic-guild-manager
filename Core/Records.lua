@@ -955,6 +955,9 @@ function S.ValidValue(typ, v)
     elseif typ == "BK" then
         -- scanned;pages;gold;item:count,item:count
         return v == "" or (#v <= 3600 and v:match("^%w+;%d+;%d*;[%d:,]*$") ~= nil)
+    elseif typ == "BH" then
+        -- 3.6.2: version;month;donor~n,n,n,n,n,n/donor~...
+        return v == "" or (#v <= 3600 and not v:find("[|\t\n]") and v:match("^1;%d%d%d%d%d%d;") ~= nil)
     elseif typ == "BR" then
         -- stage;requester;item;count;approved by;sent by;note
         if v == "" then return true end

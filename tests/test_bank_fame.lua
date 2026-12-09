@@ -127,4 +127,17 @@ ns.Sync:Set("HX:Big Alt-R", "1", { force = true, author = "Gm Boss-R" })
 ob = HF:OwnBoards("all", 202701)
 check("a hidden person is left off the bank cards too", #ob.boards.bankgold, 0)
 
+-- a big guild: the record stays under the size limit and keeps the biggest donors
+do
+  local big = {}
+  for i = 1, 400 do big[("Donor%03d-Realm"):format(i)] = { i * 10000, i * 100, 0, i, i, 0 } end
+  local s = BF.Encode(202701, big)
+  check("a record for 400 donors fits in the limit", #s <= 3600, true)
+  check("it passes the record check", ns.Sync.ValidValue("BH", s), true)
+  local dd = BF.Decode(s)
+  check("the biggest donor is kept", dd.donors["Donor400-Realm"] ~= nil, true)
+  check("the smallest is left out", dd.donors["Donor001-Realm"], nil)
+end
+check("a record from another version is refused", ns.Sync.ValidValue("BH", "2;202701;A~1"), false)
+
 print("OK")

@@ -236,19 +236,38 @@ function BF:Totals(month)
     return out
 end
 
+-- A record holds at most MAX_BYTES (a record may be 4000 bytes). A big guild
+-- can have more donors than fit: the biggest are kept, by their share of the
+-- guild's biggest gold or biggest item total, whichever is higher.
+BF.MAX_BYTES = 3500
+
 function BF.Encode(month, totals)
-    local names = {}
-    for name in pairs(totals) do
-        if not name:find("[,~/:;|\t\n]") then names[#names + 1] = name end
+    local names, topG, topI = {}, 1, 1
+    for name, r in pairs(totals) do
+        if not name:find("[,~/:;|\t\n]") then
+            names[#names + 1] = name
+            if r[1] > topG then topG = r[1] end
+            if r[4] > topI then topI = r[4] end
+        end
     end
-    table.sort(names)
-    local parts = {}
+    local function score(name) return math.max(totals[name][1] / topG, totals[name][4] / topI) end
+    table.sort(names, function(a, b)
+        local sa, sb = score(a), score(b)
+        if sa ~= sb then return sa > sb end
+        return a < b
+    end)
+    local head = BF.VERSION .. ";" .. tostring(month) .. ";"
+    local parts, size = {}, #head
     for _, name in ipairs(names) do
         local nums = {}
         for i, n in ipairs(totals[name]) do nums[i] = B36(n) end
-        parts[#parts + 1] = name .. "~" .. table.concat(nums, ",")
+        local part = name .. "~" .. table.concat(nums, ",")
+        size = size + #part + 1
+        if size > BF.MAX_BYTES then break end
+        parts[#parts + 1] = part
     end
-    return BF.VERSION .. ";" .. tostring(month) .. ";" .. table.concat(parts, "/")
+    table.sort(parts)
+    return head .. table.concat(parts, "/")
 end
 
 function BF.Decode(v)
