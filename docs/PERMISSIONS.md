@@ -30,6 +30,11 @@ widen it.
 | Group | Row | Default | Records | Enforced |
 |---|---|---|---|---|
 | Profiles | Link mains and alts | Officers | `M` | every copy |
+| Guild Bank | See the guild bank | Everyone | `BK BR BD GS:bank_*` (reading) | the NGM Addon and NGM Peon's dashboard |
+| Guild Bank | Request items from the guild bank | Everyone | `BR` (stage `r`, `c` by the requester) | every copy |
+| Guild Bank | Approve and send guild bank requests | Officers | `BR` (stages `a s d`) | every copy |
+| Guild Bank | Post guild bank needs | Officers | `BD` | every copy |
+| Guild Bank | Manage the guild bank settings | Only the Guild Master | `GS:bank_on`, `GS:bank_mules`, `GS:bank_limits` | every copy |
 | Profiles | Edit their own profile | Everyone | `MS RL MP CN` (own) | every copy |
 | Profiles | Edit other guildmates' profiles | Officers | `MS RL MP CN` | every copy |
 | Profiles | Choose their own main on NGM Peon's dashboard | Everyone | NGM Peon's links | NGM Peon |

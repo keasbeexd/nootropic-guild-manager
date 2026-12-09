@@ -123,6 +123,11 @@ Hall of Fame extras (Services/HallOfFame.lua): `social` is a count of 15-minute 
 | `LK:<member>` | 3.1: `1` linked to NGM Peon | guild | NGM Peon only, through an officer |
 | `DX:<member>` | 3.1: `1` connected WoW to Discord, `0` not yet (Get Connected) | guild | NGM Peon only, through an officer |
 | `EL:<NGM Peon id>` | 3.1, NGM Peon's post: `<EG id>;<tank>,<healer>,<dps>;<remind>;<cancelled>[;<EV value>]` | guild | NGM Peon only, through an officer |
+| `BK:<source>:<page>` | 3.6, guild bank stock: `scanned;pages;gold;id:count,...` (source `g1`..`g8` a guild bank tab, `m<char>` a bank character, `n<char>` its own guild's bank; a page is at most 3000 bytes) | guild | any guildmate for a guild bank tab; a bank character's owner for its own |
+| `BR:<id>` | 3.6, a guild bank request: `stage;requester;item;count;approver;sender;note` (stage `r` requested, `a` approved, `s` sent, `d` declined, `c` cancelled); finished ones expire after 30 days | guild | the Guild Bank rows (docs/PERMISSIONS.md) |
+| `BD:<id>` | 3.6, what the guild needs: `item;wanted;note` | guild | post guild bank needs |
+| `BC:<character>` | 3.6, a bank character's owner shares it (`1`) or not (`0`) | guild | its owner |
+| `GS:bank_on`, `GS:bank_mules`, `GS:bank_limits` | 3.6, the Guild Bank's settings: on/off, `name,owner,reads;...`, `rank:n,...` open requests per member | guild | manage the guild bank settings |
 | `L:<member>:<id>` | officer log entry | officer | officers |
 | `A:<id>` | audit entry | officer | officers (written locally from changes, or by the roster log) |
 | `JN:<member>` | `time;inviter` (joined) | officer | officers |
@@ -174,6 +179,8 @@ Your private notes never leave your computer. Officer data goes only over the of
 `tests/sim.lua` simulates a guild for sync: every member runs their own copy of `Records.lua` and `Sync.lua` against one clock, one roster and a stand-in for the game that delivers addon messages with a delay (and can leave a player's guild channel delivering nothing). `test_sync.lua` covers the protocol and its security in a small guild; `test_sync_scale.lua` measures a 300-member guild at the real send budget (compression is a stand-in at 35%). They don't replace trying it in the game: anything about frames, layout or Blizzard's restrictions needs an in-game check.
 
 ## NGM Peon
+
+3.6: the Guild Bank's records (`BK BR BD BC GS:bank_*`) go to NGM Peon in the update code and are only shown there (the dashboard's Guild Bank tab, and, if the guild picks a channel, one officer-channel message per request, edited as the request changes). NGM Peon never writes a bank record: everything is changed in the NGM Addon.
 
 NGM Peon is NGM's Discord bot and website (ngmpeon.app). Its server, "the Hub" (ngm-hub), holds the same records under the same rules:
 

@@ -12,7 +12,7 @@ local labels = {}
 for l in src:match("local TAB_LABELS = (%b{})"):gmatch('"([^"]+)"') do labels[#labels + 1] = l end
 local order = {}
 for n in src:match("local TAB_ORDER = (%b{})"):gmatch("%d+") do order[#order + 1] = tonumber(n) end
-assert(#labels == 7 and #order == #labels, "tab labels and order found")
+assert(#labels == 8 and #order == #labels, "tab labels and order found")
 
 -- the bindings, in file order
 local binds = {}

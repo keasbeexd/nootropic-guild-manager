@@ -83,8 +83,8 @@ g:Login("Member 200")
 local t = g:Settle()
 print(("  A. in sync: %d messages, %d bytes, settled in %ds"):format(g.stats.messages, g.stats.bytes, t))
 -- one small check per lane (3.1 added "plans": events made in game and
--- sign-ups; 3.5 "ranks": the rank tools)
-check("A login with nothing to catch up on costs a few tiny messages", g.stats.messages <= 8 and g.stats.bytes < 300)
+-- sign-ups; 3.5 "ranks": the rank tools; 3.6 "bank": the guild bank)
+check("A login with nothing to catch up on costs a few tiny messages", g.stats.messages <= 10 and g.stats.bytes < 340)
 check("and says it's in sync", A.S:Health() == "ok")
 
 ------------------------------------------------------------------------

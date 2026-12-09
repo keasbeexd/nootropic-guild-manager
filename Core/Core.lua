@@ -403,6 +403,7 @@ local function PrintHelp()
     ns:Print("  |cffffffff/ngm events|r  - the guild's upcoming events from NGM Peon and where to sign up, plus the game's resets and holidays")
     ns:Print("  |cffffffff/ngm bug|r  - a report of what went wrong, to copy into a bug report (nothing personal); |cffffffff/ngm bug clear|r empties it")
     if ns.DB:HasPerm("banlist") then ns:Print("  |cffffffff/ngm bans|r  - the guild's ban list") end
+    ns:Print("  |cffffffff/ngm mules|r  - the Guild Bank's bank characters: which of yours are bank characters and what each shares")
     if ns.DB:HasPerm("ranktools") then ns:Print("  |cffffffff/ngm ranktools|r  - Rank Tools: auto-rank suggestions, set ranks, kick or ban many at once") end
     if ns.Sync.PeonGuild and ns.Sync:PeonGuild() then ns:Print("  |cffffffff/ngm connect|r  - Get Connected: linking with NGM Peon and Discord in WoW, and where each stands") end
     ns:Print(ns.GOLD .. "NGM Peon|r (your guild's Discord, ngmpeon.app):")
@@ -486,6 +487,10 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.GameCalendar:Check()
     elseif cmd == "events" or cmd == "calendar" or cmd == "cal" then
         ns.UI:OpenTab(ns.UI.TAB_EVENTS)
+    elseif cmd == "mules" then
+        ns.BankMules:Open()
+    elseif cmd == "bankscan" then
+        ns.BankScan:Report()
     elseif cmd == "reload" then
         ns.DiscordCode:ReloadAndSync()
     elseif cmd == "discord" then

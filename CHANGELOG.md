@@ -2,6 +2,14 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.0
+
+- **Guild Bank.** A new tab for what the guild has to give out. It reads the guild bank's tabs when you open the bank, and any number of **bank characters** (mules, also ones outside the guild: their owner chooses what is shared, in `/ngm mules`). Gold is shown, never requested.
+- **Requests.** Members ask for an item and a count, with a note. Officers approve, decline or mark it sent (you hand the item over by hand); the requester sees where it stands. Each rank has a limit of open requests **per member**. Finished requests are in the Audit under "Guild bank requests" and expire after 30 days.
+- **What the guild needs.** Officers post items the guild wants, and the tab shows how many the guild has.
+- **Five new permission rows** (Options > Permissions): see the guild bank, request, approve and send, post needs, and manage its settings (Guild Master by default).
+- **With NGM Peon:** the dashboard shows the bank (read only; everything is done in game), and the guild can pick an officer channel where each request is posted and then updated as it is approved, sent, declined or cancelled.
+
 ## 3.5.6
 
 - **No more blocked action when a guild setting changes in combat.** An officer changing a guild setting (or your rank changing) mid-fight made the NGM Addon lay out its tabs again, and the game blocked it ("SetClampRectInsets", reported from 3.5.5). The tabs now wait until the fight is over.

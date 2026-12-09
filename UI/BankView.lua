@@ -1,0 +1,393 @@
+--[[
+    Nootropic Guild Manager - Guild Bank tab (3.6, docs/RELEASE-3.6.md)
+    One list of cards, as the Upcoming Events tab's, with four views: Stock
+    (every source, with Request), Requests (open ones: approve, decline, send,
+    cancel; finished ones are in the Audit), Needs (what the guild asks for) and
+    Settings (Guild Master only: on/off, bank characters, limits per rank).
+    Requests, needs and bank characters are made in UI/BankForm.lua; the
+    logic is in Services/Bank.lua.
+]]
+local _, ns = ...
+local W = ns.Widgets
+local BV = {}
+ns.BankView = BV
+
+local CARD_H, HEADER_H = 66, 30
+local VIEWS = {
+    { key = "stock", label = "Stock" },
+    { key = "requests", label = "Requests" },
+    { key = "needs", label = "Needs" },
+    { key = "settings", label = "Settings" },
+}
+BV.view = "stock"
+
+local GRAY, GREEN, RED, BLUE = "|cff9d9d9d", "|cff20ff20", "|cffff5050", "|cff71d5ff"
+local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local function ItemName(id) return (ns.ItemName(id)) end
+local function ItemIcon(id)
+    local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)
+    return icon or QUESTION
+end
+local function Ago(t) return ns.FormatDate and ns.FormatDate(t) or tostring(t) end
+local function Short(n) return n and ns.ShortName(n) or "" end
+local function Plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()) end
+
+local READ_WORD = { b = "bags", k = "bank", m = "mailbox", g = "its own guild's bank" }
+local function ReadWords(reads)
+    local out = {}
+    for _, k in ipairs({ "b", "k", "m", "g" }) do if (reads or ""):find(k, 1, true) then out[#out + 1] = READ_WORD[k] end end
+    return #out > 0 and table.concat(out, ", ") or "nothing"
+end
+
+local STAGE = {
+    r = { "Requested", "|cffffd100" }, a = { "Approved, not sent", BLUE },
+    s = { "Sent", GREEN }, d = { "Declined", RED }, c = { "Cancelled", GRAY },
+}
+
+function BV:Build(frame)
+    local page = CreateFrame("Frame", nil, frame)
+    page:SetAllPoints()
+    page:Hide()
+    self.page, self.frame = page, frame
+
+    self.viewButtons = {}
+    local prev
+    for _, v in ipairs(VIEWS) do
+        local b = W.Button(page, v.label, 96, 22, "alt")
+        if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", frame, "TOPLEFT", 80, -33) end
+        b:SetScript("OnClick", function() BV:SetView(v.key) end)
+        self.viewButtons[v.key] = b
+        prev = b
+    end
+
+    self.action = W.Button(page, "", 150, 22)
+    self.action:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -33)
+    self.info = page:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
+    self.info:SetPoint("RIGHT", self.action, "LEFT", -10, 0)
+    self.info:SetJustifyH("RIGHT")
+
+    local search = CreateFrame("EditBox", "NootropicGMBankSearch", page, "SearchBoxTemplate")
+    search:SetSize(200, 20)
+    search:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 8, -6)
+    search:SetAutoFocus(false)
+    if search.Instructions then search.Instructions:SetText("Search items, names...") end
+    search:HookScript("OnTextChanged", function(eb)
+        BV.text = eb:GetText():lower()
+        ns.Debounce("banksearch", 0.15, function() BV:Refresh() end)
+    end)
+    self.searchBox = search
+
+    local scrollBox = CreateFrame("Frame", nil, page, "WowScrollBoxList")
+    scrollBox:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -4, -6)
+    scrollBox:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -20, 4)
+    local scrollBar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
+    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
+    local view = CreateScrollBoxListLinearView()
+    if view.SetElementExtentCalculator then
+        view:SetElementExtentCalculator(function(_, e) return e.header and HEADER_H or CARD_H end)
+    else
+        view:SetElementExtent(CARD_H)
+    end
+    view:SetElementInitializer("Button", function(row, e) BV:InitRow(row, e) end)
+    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    self.scrollBox = scrollBox
+
+    self.empty = page:CreateFontString(nil, "OVERLAY", "NGMFontDim")
+    self.empty:SetPoint("CENTER", scrollBox, "CENTER", 0, 20)
+    self.empty:SetWidth(460)
+
+    page:SetScript("OnShow", function() BV:Refresh() end)
+    local function again() if page:IsVisible() then ns.Debounce("bankview", 0.2, function() BV:Refresh() end) end end
+    ns:On("BANK_CHANGED", again)
+    ns:On("BANK_SCANNED", again)
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    ev:SetScript("OnEvent", again)
+    -- names that arrive late also fix the Audit's lines
+    ev:HookScript("OnEvent", function()
+        ns.Debounce("bankauditnames", 1, function()
+            for _, e in ipairs(ns.Sync:AuditEntries() or {}) do if e.typ == "BR" then e.desc = nil end end
+            ns:Fire("AUDIT_CHANGED")
+        end)
+    end)
+end
+
+function BV:SetView(key)
+    self.view = key
+    self:Refresh()
+end
+
+------------------------------------------------------------------------
+-- A card: icon, title and a status on the right, a note under the title,
+-- a small line under that, buttons bottom right.
+-- Row data: { icon, title, right, sub, meta, buttons = { {label, fn} }, tip = { link, lines }, header }
+------------------------------------------------------------------------
+function BV:InitRow(row, e)
+    if not row.built then
+        row.built = true
+        row.Header = row:CreateFontString(nil, "OVERLAY", "NGMFontLabel")
+        row.Header:SetPoint("BOTTOMLEFT", 4, 4)
+        local card = CreateFrame("Frame", nil, row)
+        card:SetPoint("TOPLEFT", 0, -2)
+        card:SetPoint("BOTTOMRIGHT", 0, 2)
+        ns.Theme:Box(card)
+        row.card = card
+        card.Icon = card:CreateTexture(nil, "ARTWORK")
+        card.Icon:SetSize(38, 38)
+        card.Icon:SetPoint("LEFT", 10, 0)
+        card.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        card.Title = card:CreateFontString(nil, "OVERLAY", "NGMFontText")
+        card.Title:SetJustifyH("LEFT")
+        card.Title:SetWordWrap(false)
+        card.Right = card:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+        card.Right:SetPoint("TOPRIGHT", -12, -9)
+        card.Right:SetJustifyH("RIGHT")
+        card.Sub = card:CreateFontString(nil, "OVERLAY", "NGMFontTextSmall")
+        card.Sub:SetJustifyH("LEFT")
+        card.Sub:SetWordWrap(false)
+        card.Meta = card:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
+        card.Meta:SetJustifyH("LEFT")
+        card.Meta:SetWordWrap(false)
+        card.buttons = {}
+        for i = 1, 3 do
+            local b = W.Button(card, "", 78, 22)
+            b:SetPoint("BOTTOMRIGHT", -10 - (i - 1) * 82, 8)
+            card.buttons[i] = b
+        end
+        row:SetScript("OnEnter", function(self)
+            local t = self.entry and self.entry.tip
+            if not t then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if t.link then GameTooltip:SetHyperlink(t.link) else GameTooltip:AddLine(t.title or "") end
+            for _, l in ipairs(t.lines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    row.entry = e
+    local card = row.card
+    row.Header:SetShown(e.header ~= nil)
+    card:SetShown(e.header == nil)
+    if e.header then row.Header:SetText(ns.Theme.Upper and ns.Theme.Upper(e.header) or e.header) return end
+
+    local hasIcon = e.icon ~= nil
+    card.Icon:SetShown(hasIcon)
+    if hasIcon then card.Icon:SetTexture(e.icon) end
+    local left = hasIcon and 58 or 14
+    local nb = #(e.buttons or {})
+    card.Title:ClearAllPoints()
+    card.Title:SetPoint("TOPLEFT", left, -9)
+    card.Title:SetPoint("RIGHT", card.Right, "LEFT", -10, 0)
+    card.Title:SetText(e.title or "")
+    card.Right:SetText(e.right or "")
+    card.Sub:ClearAllPoints()
+    card.Sub:SetPoint("TOPLEFT", left, -28)
+    card.Sub:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    card.Sub:SetText(e.sub or "")
+    card.Meta:ClearAllPoints()
+    card.Meta:SetPoint("BOTTOMLEFT", left, 11)
+    card.Meta:SetPoint("RIGHT", card, "RIGHT", -(nb * 82 + 18), 0)
+    card.Meta:SetText(e.meta or "")
+    for i, b in ipairs(card.buttons) do
+        local def = e.buttons and e.buttons[i]
+        if def then
+            b:SetText(def[1])
+            b:SetScript("OnClick", function() def[2]() end)
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+end
+
+local function Rank(i)
+    local n = GuildControlGetRankName and GuildControlGetRankName(i + 1)
+    return (n and n ~= "") and n or ("Rank " .. i)
+end
+local function MyName() return ns.PlayerFullName() end
+
+function BV:StockRows()
+    local byItem, list = {}, {}
+    for _, s in ipairs(ns.Bank:Sources()) do
+        for id, n in pairs(s.items) do
+            local e = byItem[id]
+            if not e then e = { id = id, total = 0, where = {} } byItem[id] = e list[#list + 1] = e end
+            e.total = e.total + n
+            e.where[#e.where + 1] = ("%s: %d"):format(s.label, n)
+        end
+    end
+    local canAsk = ns.DB:HasPerm("bankrequest")
+    local out = {}
+    for _, e in ipairs(list) do
+        local name = ItemName(e.id)
+        local plain = Plain(name)
+        if not self.text or self.text == "" or plain:find(self.text, 1, true) then
+            local id = e.id
+            out[#out + 1] = {
+                sort = plain, icon = ItemIcon(id), title = name, right = "x" .. e.total,
+                meta = table.concat(e.where, "   "),
+                tip = { link = "item:" .. id },
+                buttons = canAsk and { { "Request", function() ns.BankForm:Open("request", { item = id }) end } } or nil,
+            }
+        end
+    end
+    table.sort(out, function(a, b) return a.sort < b.sort end)
+    return out
+end
+
+function BV:RequestRows()
+    local out = {}
+    local officer = ns.DB:HasPerm("bankapprove")
+    for _, r in ipairs(ns.Bank:Open()) do
+        local id = r.id
+        local name = ItemName(r.item)
+        if not self.text or self.text == "" or (Plain(name) .. " " .. r.requester:lower() .. " " .. (r.note or ""):lower()):find(self.text, 1, true) then
+            local st = STAGE[r.stage]
+            local meta = ("%s, %s"):format(Short(r.requester), Ago(r.t))
+            if r.approver ~= "" and r.stage == "a" then meta = meta .. ", approved by " .. Short(r.approver) end
+            if ns.IsOfficer() and ns.Bank:OverLimit(r) then meta = meta .. "  " .. RED .. "over limit|r" end
+            local e = {
+                icon = ItemIcon(r.item), title = ("%dx %s"):format(r.count, name),
+                right = st[2] .. st[1] .. "|r",
+                sub = r.note ~= "" and r.note or nil,
+                meta = meta, tip = { link = "item:" .. r.item }, buttons = {},
+            }
+            if officer then
+                if r.stage == "r" then e.buttons[#e.buttons + 1] = { "Approve", function() ns.Bank:Approve(id) end } end
+                e.buttons[#e.buttons + 1] = { "Sent", function() ns.Bank:Send(id) end }
+                e.buttons[#e.buttons + 1] = { "Decline", function() ns.Bank:Decline(id) end }
+            elseif r.requester == MyName() then
+                e.buttons[#e.buttons + 1] = { "Cancel", function() ns.Bank:Cancel(id) end }
+            end
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+function BV:NeedRows()
+    local out = {}
+    local officer = ns.DB:HasPerm("bankneeds")
+    local canAsk = ns.DB:HasPerm("bankrequest")
+    for _, n in ipairs(ns.Bank:Needs()) do
+        local id, item = n.id, n.item
+        local name = ItemName(item)
+        if not self.text or self.text == "" or Plain(name):find(self.text, 1, true) then
+            local met = n.have >= n.wanted
+            local e = {
+                icon = ItemIcon(item), title = name,
+                right = (met and GREEN or "|cffffd100") .. ("have %d of %d"):format(n.have, n.wanted) .. "|r",
+                sub = n.note ~= "" and n.note or nil,
+                meta = met and "The guild has enough" or ("The guild still needs %d"):format(n.wanted - n.have),
+                tip = { link = "item:" .. item }, buttons = {},
+            }
+            if officer then e.buttons[#e.buttons + 1] = { "Remove", function() ns.Bank:RemoveNeed(id) end } end
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+function BV:SettingRows()
+    local B = ns.Bank
+    local out = {}
+    out[#out + 1] = { header = "Guild bank" }
+    out[#out + 1] = { title = "Guild bank", right = B:On() and (GREEN .. "On|r") or (GRAY .. "Off|r"),
+        sub = "Turns the Stock, Requests and Needs tabs on or off for the guild.",
+        buttons = { { B:On() and "Turn off" or "Turn on", function() B:SetOn(not B:On()) BV:Refresh() end } } }
+    out[#out + 1] = { header = "Bank characters" }
+    local mules = B:Mules()
+    for _, m in ipairs(mules) do
+        local c = B:Consent(m.name)
+        local state = c == "1" and (GREEN .. "Shared by its owner|r") or c == "0" and (RED .. "Its owner said no|r") or (GRAY .. "Its owner has not answered yet|r")
+        out[#out + 1] = {
+            title = m.name, right = "Owner: " .. Short(m.owner), sub = "Reads: " .. ReadWords(m.reads), meta = state,
+            buttons = { { "Edit", function() ns.BankForm:Open("mule", { mule = m }) end }, { "Remove", function() BV:RemoveMule(m) end } },
+        }
+    end
+    if #mules == 0 then out[#out + 1] = { title = "No bank characters yet", sub = "Add one with the button above. Its owner is asked to share it." } end
+    out[#out + 1] = { header = "Open requests per member, by rank" }
+    for i = 1, (GuildControlGetNumRanks and GuildControlGetNumRanks() or 0) do
+        local rank = i - 1
+        local lim = B:Limit(rank)
+        out[#out + 1] = { title = Rank(rank), right = lim and (lim .. " per member") or (GRAY .. "No limit|r"),
+            sub = "Each " .. Rank(rank) .. " can have this many open requests at once.",
+            buttons = { { "Change", function() BV:AskLimit(rank) end } } }
+    end
+    return out
+end
+
+function BV:AskLimit(rank)
+    W.Prompt(("Open requests at once for each member of %s (blank for no limit):"):format(Rank(rank)), tostring(ns.Bank:Limit(rank) or ""), function(v)
+        ns.Bank:SetLimit(rank, tonumber(v))
+        BV:Refresh()
+    end, 4)
+end
+
+function BV:RemoveMule(m)
+    W.Confirm(("Remove %s from the guild bank?"):format(Short(m.name)), function()
+        local keep = {}
+        for _, x in ipairs(ns.Bank:Mules()) do if x.name ~= m.name then keep[#keep + 1] = x end end
+        ns.Bank:SetMules(keep)
+        BV:Refresh()
+    end)
+end
+
+function BV:Refresh()
+    if not self.page or not self.page:IsVisible() then return end
+    local B = ns.Bank
+    local mayManage = B:MayManage()
+    if self.view == "settings" and not mayManage then self.view = "stock" end
+    for key, b in pairs(self.viewButtons) do
+        if key == "settings" then b:SetShown(mayManage) end
+        b:SetEnabled(key ~= self.view)
+    end
+    local rows, hint, action = {}, "", nil
+    local built, err = pcall(function() rows, hint, action = self:BuildRows(B, mayManage) end)
+    if not built then
+        rows, hint, action = {}, "Something went wrong showing this: " .. tostring(err), nil
+        ns:Print("Guild Bank view error: " .. tostring(err))
+    end
+    self:Show(rows, hint, action)
+end
+
+function BV:BuildRows(B, mayManage)
+    local rows, hint, action = {}, "", nil
+    if not B:On() and self.view ~= "settings" then
+        hint = mayManage and "The guild bank is off. Turn it on in Settings." or "The Guild Master has not turned the guild bank on yet."
+    elseif self.view == "stock" then
+        rows = self:StockRows()
+        local gold = B:Gold()
+        self.info:SetText(gold and ("Bank gold: " .. GetCoinTextureString(gold)) or "")
+        hint = #rows == 0 and "No stock yet. Open the guild bank, or log in a bank character (its owner must agree first)." or ""
+    elseif self.view == "requests" then
+        rows = self:RequestRows()
+        if ns.DB:HasPerm("bankrequest") then action = { "Request an item", function() ns.BankForm:Open("request") end } end
+        hint = #rows == 0 and "No open requests." or ""
+    elseif self.view == "needs" then
+        rows = self:NeedRows()
+        if ns.DB:HasPerm("bankneeds") then action = { "Post a need", function() ns.BankForm:Open("need") end } end
+        hint = #rows == 0 and "The guild has not asked for anything." or ""
+    elseif self.view == "settings" then
+        rows = self:SettingRows()
+        action = { "Add bank character", function() ns.BankForm:Open("mule") end }
+    end
+    return rows, hint, action
+end
+
+function BV:Show(rows, hint, action)
+    if self.view ~= "stock" then self.info:SetText("") end
+    if action then
+        self.action:SetText(action[1])
+        self.action:SetScript("OnClick", function() action[2]() end)
+        self.action:Show()
+    else
+        self.action:Hide()
+    end
+    self.searchBox:SetShown(self.view ~= "settings")
+    local retain = ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition
+    self.scrollBox:SetDataProvider(CreateDataProvider(rows), retain)
+    self.empty:SetText(hint)
+end
