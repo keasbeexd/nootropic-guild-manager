@@ -61,12 +61,12 @@ end
 -- choice with NGM Peon (Options > Permissions), NGM Addon required without
 -- (nobody can link then, and only the NGM Addon shares statistics).
 function HV.RequirementText()
-    local req, fixed = ns.DB:FameRequirement()
+    local req = ns.DB:FameRequirement()
     local label = req
     for _, r in ipairs(ns.DB.FAME_REQUIREMENTS) do
         if r.key == req then label = r.label end
     end
-    return "To be on the boards: |cffffffff" .. label .. "|r" .. (fixed and "" or (GRAY .. "  (the Guild Master's choice)|r"))
+    return "To be on the boards: |cffffffff" .. label .. "|r"
 end
 
 ------------------------------------------------------------------------
