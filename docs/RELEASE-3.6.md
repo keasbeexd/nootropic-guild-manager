@@ -19,7 +19,7 @@ Decided on 2026-12-09 (after the first draft):
 - Mules read bags, bank **and mailbox**, plus (optionally) their own guild's bank.
 - Items are stored by item ID and count only.
 - Log retention is a choice, like the Audit's.
-- Limits are per rank only.
+- Limits are per rank, counted per member (a Trial may have 1 open request, and every Trial gets their own 1).
 - No `/ngm bank` command: dashboard and channel lines only.
 
 ---
@@ -181,7 +181,7 @@ between copies when syncing. The Log shows "Keeping N days (Options)".
 
 ---
 
-## 4. Limits per rank
+## 4. Limits per rank (per member)
 
 A setting in Guild Bank settings, one row per rank: how many requests a
 rank may have open at once (0 = may not request). Default for every rank:

@@ -71,7 +71,7 @@ function F:Build()
     self.icon:SetSize(34, 34)
     self.icon:SetPoint("TOPLEFT", 20, -38)
     self.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-    self.item, self.itemLabel = Field(f, "Item", 270, -38)
+    self.item, self.itemLabel = Field(f, "Item", 340, -38)
     self.item:ClearAllPoints()
     self.item:SetPoint("TOPLEFT", 66, -36)
     self.itemLabel:Hide()
@@ -81,9 +81,7 @@ function F:Build()
     self.itemName:SetPoint("RIGHT", -20, 0)
     self.itemName:SetJustifyH("LEFT")
     self.itemName:SetWordWrap(false)
-    self.itemHint = f:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
-    self.itemHint:SetPoint("LEFT", self.item, "RIGHT", 8, 0)
-    self.itemHint:SetText("shift-click, ID or name")
+    self.itemHint = self.itemName
 
     -- how many
     self.count, self.countLabel = Field(f, "How many", 60, -100)
@@ -164,7 +162,7 @@ function F:ItemChanged()
     self.itemID = id
     if not id then
         self.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-        self.itemName:SetText(self.item:GetText() == "" and "" or "|cff9d9d9dNo item found yet|r")
+        self.itemName:SetText(self.item:GetText() == "" and "|cff9d9d9dShift-click an item, or type its ID or name|r" or "|cff9d9d9dNo item found yet|r")
         self.have:SetText("")
         return
     end
@@ -198,7 +196,7 @@ function F:Open(mode, data)
         self:ItemChanged()
         if mode == "request" then
             local ok, limit = ns.Bank:WithinLimit()
-            if limit then self.result:SetText(("|cff9d9d9dYou have %d of %d open requests.|r"):format(ns.Bank:OpenCount(ns.PlayerFullName()), limit)) end
+            if limit then self.result:SetText(("|cff9d9d9dYour rank allows %d open requests per member. You have %d.|r"):format(limit, ns.Bank:OpenCount(ns.PlayerFullName()))) end
         end
     else
         self.frame:SetHeight(300)

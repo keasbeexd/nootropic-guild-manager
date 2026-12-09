@@ -308,18 +308,19 @@ function BV:SettingRows()
         }
     end
     if #mules == 0 then out[#out + 1] = { title = "No bank characters yet", sub = "Add one with the button above. Its owner is asked to share it." } end
-    out[#out + 1] = { header = "Open requests allowed at once" }
+    out[#out + 1] = { header = "Open requests per member, by rank" }
     for i = 1, (GuildControlGetNumRanks and GuildControlGetNumRanks() or 0) do
         local rank = i - 1
         local lim = B:Limit(rank)
-        out[#out + 1] = { title = Rank(rank), right = lim and (lim .. " at once") or (GRAY .. "No limit|r"),
+        out[#out + 1] = { title = Rank(rank), right = lim and (lim .. " per member") or (GRAY .. "No limit|r"),
+            sub = "Each " .. Rank(rank) .. " can have this many open requests at once.",
             buttons = { { "Change", function() BV:AskLimit(rank) end } } }
     end
     return out
 end
 
 function BV:AskLimit(rank)
-    W.Prompt(("Open requests at once for %s (blank for no limit):"):format(Rank(rank)), tostring(ns.Bank:Limit(rank) or ""), function(v)
+    W.Prompt(("Open requests at once for each member of %s (blank for no limit):"):format(Rank(rank)), tostring(ns.Bank:Limit(rank) or ""), function(v)
         ns.Bank:SetLimit(rank, tonumber(v))
         BV:Refresh()
     end, 4)
