@@ -122,6 +122,13 @@ S.TYPES = {
     HC = { scope = "officer", officer = true, noAudit = true, label = "Hall of Fame check" },
     JN = { scope = "officer", officer = true, noAudit = true, label = "Joined" },
     RK = { scope = "officer", officer = true, noAudit = true, label = "Rank since" },
+    -- 3.6 guild bank (docs/RELEASE-3.6.md), in their own lane: stock pages
+    -- (BK:<source>:<page>), requests (BR:<id>), needs (BD:<id>) and a bank
+    -- character owner's consent (BC:<character>)
+    BK = { scope = "guild",   noAudit = true, low = true, label = "Guild bank stock" },
+    BR = { scope = "guild",   noAudit = true, label = "Guild bank request" },
+    BD = { scope = "guild",   noAudit = true, label = "Guild bank need" },
+    BC = { scope = "guild",   noAudit = true, label = "Bank character shared" },
 }
 -- Audit entry kinds that aren't records: changes to the guild roster itself
 -- (Services/RosterLog.lua). GM joined/left, GK promoted/demoted, LV level,
@@ -137,7 +144,7 @@ function S.EventSig(typ, member, new)
     return typ .. "|" .. (member or "") .. "|" .. (new or "")
 end
 -- Types whose key is not about one member.
-local NO_MEMBER = { A = true, GS = true, HW = true, HA = true, HB = true, EV = true, EG = true, EL = true }
+local NO_MEMBER = { A = true, GS = true, HW = true, HA = true, HB = true, EV = true, EG = true, EL = true, BK = true, BR = true, BD = true }
 S.PEON = "NGM Peon" -- the author of records NGM Peon writes (ngm-hub PEON_AUTHOR)
 S.EVENT_KEEP = 7 * 86400 -- an event made in game is kept this long after it starts
 
@@ -188,6 +195,9 @@ function S.ParseKey(key)
         member = rest:match("^([^:]+):")
     elseif typ == "ES" then
         member = rest:match("^[^:]+:(.+)$")
+    elseif typ == "BK" then
+        -- a bank character's stock is about that character (m: bags, bank, mail; n: its own guild's bank)
+        member = rest:match("^[mn]([^:]+):%d+$")
     elseif not NO_MEMBER[typ] then
         member = rest
     end
@@ -309,6 +319,8 @@ function S:ExpiresAt(key, rec)
         starts = starts and tonumber(starts, 36)
         return starts and starts + S.EVENT_KEEP or nil
     end
+    -- a finished guild bank request stays in the log as long as this copy keeps it
+    if typ == "BR" and S.BankFinished(rec.v) then return rec.t + (ns.DB:Settings().bankLogDays or 30) * 86400 end
     return def.ttl and rec.t + def.ttl or nil
 end
 
@@ -413,9 +425,10 @@ S.Same, S.RosterEntry, S.IsGuildMaster = Same, RosterEntry, IsGuildMaster
 --            ES, LK, 3.1): their own lane for the same reason, as 3.0
 --            copies already know the events lane                     GUILD
 ------------------------------------------------------------------------
-S.LANES = { "guild", "recruit", "officer", "events", "plans", "ranks" }
-S.LANE_STORE = { guild = "guild", recruit = "guild", officer = "officer", events = "guild", plans = "guild", ranks = "guild" }
-S.LANE_CHANNEL = { guild = "GUILD", recruit = "GUILD", officer = "OFFICER", events = "GUILD", plans = "GUILD", ranks = "GUILD" }
+S.LANES = { "guild", "recruit", "officer", "events", "plans", "ranks", "bank" }
+S.LANE_STORE = { guild = "guild", recruit = "guild", officer = "officer", events = "guild", plans = "guild", ranks = "guild", bank = "guild" }
+S.LANE_CHANNEL = { guild = "GUILD", recruit = "GUILD", officer = "OFFICER", events = "GUILD", plans = "GUILD", ranks = "GUILD", bank = "GUILD" }
+-- (bank: 3.6's BK, BR, BD, BC; their own lane, so 3.5 copies never see them)
 -- (ranks: 3.5's AR, AN, KP; their own lane, so 3.4 copies, which don't know
 -- the lane, never see them and never keep re-checking over them)
 
@@ -425,6 +438,7 @@ function S.LaneOf(key)
     if typ == "EV" then return "events" end
     if typ == "EG" or typ == "ES" or typ == "LK" or typ == "DX" or typ == "EL" then return "plans" end
     if typ == "AR" or typ == "AN" or typ == "KP" then return "ranks" end
+    if typ == "BK" or typ == "BR" or typ == "BD" or typ == "BC" then return "bank" end
     local def = typ and S.TYPES[typ]
     return def and def.scope
 end
@@ -437,7 +451,7 @@ end
 function S:InLane(lane)
     if lane == "officer" then return ns.IsOfficer() end
     if lane == "recruit" then return self:MayRecruit() end
-    return lane == "guild" or lane == "events" or lane == "plans" or lane == "ranks"
+    return lane == "guild" or lane == "events" or lane == "plans" or lane == "ranks" or lane == "bank"
 end
 
 -- Will guildmates accept other people's records of this lane from `name`?
@@ -722,7 +736,8 @@ end
 -- officer-only ones that can only be narrowed (docs/PERMISSIONS.md). Unlisted:
 -- officers. The one list every copy (and DB.PERMS, the page) goes by.
 S.PERM_DEFAULT = { ownprofile = "everyone", ownmain = "everyone", signup = "everyone", recruit = "recruiters", rmsg = "gm",
-    dnw_add = "recruiters", dnw_remove = "recruiters", remind = "everyone", imsg = "gm", ranktools = "gm" }
+    dnw_add = "recruiters", dnw_remove = "recruiters", remind = "everyone", imsg = "gm", ranktools = "gm",
+    bankview = "everyone", bankrequest = "everyone", bankmanage = "gm" } -- (bankapprove, bankneeds: officers)
 S.PERM_NARROW = { audit = true, officerlog = true, peonnews = true, peoncode = true }
 -- Rows only ranks the game lets invite (Guild Control: Invite Member) can hold
 S.PERM_INVITE = { recruit = true }
@@ -754,8 +769,26 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "AR" then return Same(author, S.PEON) or self:Allowed(author, "ranktools") end
     if typ == "KP" then return self:Allowed(author, "ranktools") end
     if typ == "AN" then return Same(author, S.PEON) end
+    -- 3.6 guild bank: requests by the member (or NGM Peon for them), moved on by
+    -- whoever may approve; needs by whoever may post them; a bank character's
+    -- consent by its owner
+    if typ == "BR" then
+        local stage, requester = v:match("^(%l);([^;]+);")
+        if not stage then return nil end
+        if author == S.PEON then return true end
+        if stage == "r" then return Same(author, requester) and self:Allowed(author, "bankrequest") end
+        if stage == "c" then return Same(author, requester) end
+        return self:Allowed(author, "bankapprove")
+    end
+    if typ == "BD" then return self:Allowed(author, "bankneeds") end
+    if typ == "BC" then return self:BankOwns(author, member) end
+    if typ == "BK" then
+        if not member then return RosterEntry(author) ~= nil end -- the guild bank: any guildmate who has it open
+        return self:BankOwns(author, member)
+    end
     if typ == "GS" then
         rest = rest or ""
+        if rest:sub(1, 5) == "bank_" then return self:Allowed(author, "bankmanage") end
         if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
         if rest:sub(1, 4) == "rmsg" then return self:Allowed(author, "rmsg") end
         if rest:sub(1, 4) == "imsg" then return self:Allowed(author, "imsg") end
@@ -763,6 +796,33 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
         if rest == "months" then return Same(author, S.PEON) or IsGuildMaster(author) end
     end
     return nil
+end
+
+-- The bank characters the Guild Master listed: name -> { owner, reads }, where
+-- reads is any of b (bags) k (bank) m (mailbox) g (its own guild's bank).
+-- GS:bank_mules = "name,owner,reads;name,owner,reads"
+function S:BankMules()
+    local rec = (self:Store("guild") or {})["GS:bank_mules"]
+    local out = {}
+    for entry in ((rec and rec.v or "") .. ";"):gmatch("([^;]*);") do
+        local name, owner, reads = entry:match("^([^,]+),([^,]+),(%l*)$")
+        if name then out[name] = { owner = owner, reads = reads } end
+    end
+    return out
+end
+
+-- Is `author` the bank character `mule` or one of its owner's characters?
+function S:BankOwns(author, mule)
+    if not (author and mule) then return false end
+    local m = self:BankMules()[mule]
+    if not m then return false end -- only characters the Guild Master listed
+    return Same(author, mule) or Same(author, m.owner) or Same(ns.DB:RootOf(author), ns.DB:RootOf(m.owner))
+end
+
+-- Has a request left the open list (sent, declined or cancelled)?
+function S.BankFinished(v)
+    local stage = (v or ""):match("^(%l);")
+    return stage == "s" or stage == "d" or stage == "c"
 end
 
 -- May `name` (a guildmate) do what the Guild Master allows for `perm`?
@@ -826,7 +886,8 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
         -- officers may pass on anyone's; the author must still have been allowed
         return self:MayWriteEvent(author, rec.v, (self:Store("guild") or {})[ctx.key])
     end
-    if typ == "GS" and (rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters"
+    if typ == "BR" or typ == "BD" or typ == "BC" or typ == "BK" then return Same(sender, author) or self:KnownOfficer(sender) end
+    if typ == "GS" and (rest:sub(1, 5) == "bank_" or rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters"
         or rest:sub(1, 4) == "rmsg" or rest:sub(1, 4) == "imsg" or rest == "months") then
         -- (who may author it: PermitsAuthor, above)
         return Same(sender, author) or self:KnownOfficer(sender)
@@ -890,6 +951,23 @@ function S.ValidValue(typ, v)
         if #v > 900 or v:find("[\t\n]") then return false end
         local at, snap = v:match("^%w*;%d*,%d*,%d*;%w*;(%w+);(.+)$")
         return at ~= nil and S.ValidValue("EV", snap)
+    elseif typ == "BK" then
+        -- scanned;pages;gold;item:count,item:count
+        return v == "" or (#v <= 3600 and v:match("^%w+;%d+;%d*;[%d:,]*$") ~= nil)
+    elseif typ == "BR" then
+        -- stage;requester;item;count;approved by;sent by;note
+        if v == "" then return true end
+        if #v > 300 or v:find("[|\t\n]") then return false end
+        local stage, who, item, count, by1, by2, note = v:match("^(%l);([^;]+);(%d+);(%d+);([^;]*);([^;]*);(.*)$")
+        return stage ~= nil and ("rasdc"):find(stage, 1, true) ~= nil and #who <= 60 and #item <= 7 and #count <= 5
+            and tonumber(count) > 0 and #by1 <= 60 and #by2 <= 60 and #note <= 100
+    elseif typ == "BD" then
+        -- item;wanted;note
+        if v == "" then return true end
+        local item, count, note = v:match("^(%d+);(%d+);(.*)$")
+        return item ~= nil and #item <= 7 and #count <= 6 and #note <= 100 and not v:find("[|\t\n]")
+    elseif typ == "BC" then
+        return v == "" or v == "0" or v == "1"
     elseif typ == "EV" then
         if v == "" then return true end
         if #v > 600 or v:find("[\t\n|]") then return false end
@@ -922,6 +1000,12 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
     end
     if typ == "AN" and (rec.v or "") ~= "" and not (rec.v:match("^[ra];%d$") or rec.v:match("^q;%d+$")) then return false end
     if typ == "KP" and (rec.v or "") ~= "" and rec.v ~= "1" then return false end
+    -- guild bank (3.6): BK:<g1..g8 | m<name> | n<name>>:<page>, BR:<id> and BD:<id> short ids
+    if typ == "BK" and not (rest:match("^g[1-8]:%d+$") or rest:match("^[mn][^:]+:%d+$")) then return false end
+    if (typ == "BR" or typ == "BD") and not (rest:match("^[0-9a-z]+$") and #rest <= 14) then return false end
+    if typ == "GS" and rest == "bank_on" and (rec.v or "") ~= "" and rec.v ~= "0" and rec.v ~= "1" then return false end
+    if typ == "GS" and rest == "bank_mules" and (rec.v or "") ~= "" and not (#rec.v <= 900 and not rec.v:find("[|\t\n]") and rec.v:match("^[^;,]+,[^;,]+,%l*[;]?")) then return false end
+    if typ == "GS" and rest == "bank_limits" and (rec.v or "") ~= "" and not (#rec.v <= 200 and rec.v:match("^[%d:,]+$")) then return false end
     if typ == "GS" and rest == "months" and (rec.v or "") ~= "" and not (#rec.v <= 400 and rec.v:match("^%d%d%d%d%d%d;[%w,]+$")) then return false end
     -- reminders only about guildmates, holding the time they were sent
     if typ == "IR" then
@@ -985,6 +1069,8 @@ end
 function S:Excluded(key, rec, now)
     now = now or Now()
     if key:sub(1, 2) == "A:" then return rec.t < now - self.AUDIT_SYNC_WINDOW end
+    -- finished guild bank requests: only the last 30 days are compared (retention differs per copy)
+    if key:sub(1, 3) == "BR:" and S.BankFinished(rec.v) and rec.t < now - self.AUDIT_SYNC_WINDOW then return true end
     local expires = self:ExpiresAt(key, rec)
     return expires ~= nil and expires < now
 end
@@ -1221,6 +1307,10 @@ function S:Materialize(typ, key, member, rec)
     elseif typ == "A" then
         self.auditCache = nil
         self:Notify("audit")
+        return
+    elseif typ == "BK" or typ == "BR" or typ == "BD" or typ == "BC" then
+        -- the guild bank (3.6): no member record; Services/Bank.lua listens
+        ns.Debounce("bankchanged", 0.5, function() ns:Fire("BANK_CHANGED") end)
         return
     end
     local m = ns.DB:EnsureMember(member)

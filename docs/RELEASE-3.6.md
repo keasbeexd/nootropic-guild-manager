@@ -9,7 +9,8 @@ Reserved): no code, art or wording.
 
 Rule kept from 3.2: every Guild Master setting and permission is on both
 sides (the Permissions page in game, the Permissions tab on NGM Peon),
-syncs both ways, and is part of the Guild Info line.
+syncs both ways, and the five permission rows are part of the Guild Info
+line (the fingerprint covers `perm_`, `feat_` and `lock_` rows).
 
 Decided on 2026-12-09 (after the first draft):
 
@@ -57,9 +58,10 @@ allowed in) and on NGM Peon's dashboard.
   - turn the **guild bank** on or off as a source (default on),
   - add and remove **mules**, and choose what each one reads,
   - set the **open requests allowed per rank** (section 4).
-- Changes are shared guild settings: they sync both ways with NGM Peon and
-  are part of the Guild Info line (so a copy with different rules goes
-  strict, as for other settings).
+- Changes are shared guild settings (`GS:bank_on`, `GS:bank_mules`,
+  `GS:bank_limits`): they sync both ways with NGM Peon, and only someone
+  allowed to manage the bank settings may write them. They are not in the
+  Guild Info line (only the five `perm_bank*` rows are).
 
 ### Adding a mule
 
@@ -260,9 +262,10 @@ New record types (names to settle in the build, all in `Core/Records.lua`):
   so 3.5 copies, which don't know the lane, ignore it and the login budget
   holds. Snapshot size is checked in a test (a full 8-tab bank is about 800
   slots; compressed bundle size to be measured).
-- 3.5 copies and the Guild Info line: how rows they don't know affect their
-  fingerprint is checked in the build, as was done for `perm_ranktools` in
-  3.5 (rule: no false "strict" for guilds that still have 3.5 copies).
+- 3.5 copies and the Guild Info line: the fingerprint is pattern based
+  (`perm_`, `feat_`, `lock_`), so the new `perm_bank*` rows are included by
+  3.5 copies too. Still to confirm in game with a 3.5 copy (rule: no false
+  "strict" for guilds that still have 3.5 copies).
 - Controller: Bank rows and buttons follow docs/CONTROLLER.md (gamepad-focus
   rows, our own menus, no Blizzard menu in gamepad style).
 - Taint: scans only read; nothing on protected frames. Whether our own
