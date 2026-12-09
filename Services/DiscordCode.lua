@@ -223,9 +223,8 @@ function DC:Changes(since)
         local rule = typ == "GS" and (key:find("^GS:perm_") or key:find("^GS:feat_") or key:find("^GS:lock_"))
         -- 3.5: auto-rank rules and keep-as-is marks made in game (NGM Peon takes them from whoever may use the rank tools)
         local ranks = (typ == "AR" or typ == "KP") and rec.a ~= (ns.Sync.PEON or "NGM Peon")
-        -- 3.6: the guild bank (stock, requests, needs, bank character consent, its settings); NGM Peon's own requests are its copies
-        local peon = ns.Sync.PEON or "NGM Peon"
-        local bank = rec.a ~= peon and (typ == "BK" or typ == "BD" or typ == "BC" or typ == "BR" or (typ == "GS" and key:find("^GS:bank_") ~= nil))
+        -- 3.6: the guild bank (stock, requests, needs, bank character consent, its settings); NGM Peon only reads it
+        local bank = typ == "BK" or typ == "BD" or typ == "BC" or typ == "BR" or (typ == "GS" and key:find("^GS:bank_") ~= nil)
         if (typ == "M" or typ == "RL" or typ == "EG" or rule or ranks or bank or (typ == "ES" and rec.a ~= (ns.Sync.PEON or "NGM Peon"))) and (rec.t or 0) > since and rec.a and rec.a ~= ""
             and ns.Sync.ValidValue(typ, rec.v) then
             out[#out + 1] = { key = key, v = rec.v or "", t = rec.t, a = rec.a }

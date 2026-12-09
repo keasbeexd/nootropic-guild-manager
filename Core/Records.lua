@@ -775,12 +775,11 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "BR" then
         local stage, requester = v:match("^(%l);([^;]+);")
         if not stage then return nil end
-        if author == S.PEON then return true end
         if stage == "r" then return Same(author, requester) and self:Allowed(author, "bankrequest") end
         if stage == "c" then return Same(author, requester) end
         return self:Allowed(author, "bankapprove")
     end
-    if typ == "BD" then return author == S.PEON or self:Allowed(author, "bankneeds") end
+    if typ == "BD" then return self:Allowed(author, "bankneeds") end
     if typ == "BC" then return self:BankOwns(author, member) end
     if typ == "BK" then
         if not member then return RosterEntry(author) ~= nil end -- the guild bank: any guildmate who has it open
@@ -788,7 +787,7 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     end
     if typ == "GS" then
         rest = rest or ""
-        if rest:sub(1, 5) == "bank_" then return author == S.PEON or self:Allowed(author, "bankmanage") end
+        if rest:sub(1, 5) == "bank_" then return self:Allowed(author, "bankmanage") end
         if rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters" then return IsGuildMaster(author) end
         if rest:sub(1, 4) == "rmsg" then return self:Allowed(author, "rmsg") end
         if rest:sub(1, 4) == "imsg" then return self:Allowed(author, "imsg") end
