@@ -21,8 +21,12 @@ local VIEWS = {
 BV.view = "stock"
 
 local function ItemName(id)
-    local name, link = GetItemInfo(id)
-    return link or name or ("item " .. id)
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, name, link = false, nil, nil
+    if fn then ok, name, link = pcall(fn, id) end
+    if ok and type(link) == "string" then return link end
+    if ok and type(name) == "string" then return name end
+    return "item " .. id
 end
 local function Ago(t) return ns.FormatDate and ns.FormatDate(t) or tostring(t) end
 local function Short(n) return n and ns.ShortName(n) or "" end
@@ -198,7 +202,7 @@ function BV:AskRequest(id)
     W.Prompt(("How many of %s? You can add a note after the number."):format(ItemName(id)), "1", function(v)
         local n, note = tostring(v):match("^%s*(%d+)%s*(.*)$")
         local ok, why = ns.Bank:Request(id, n, note)
-        if not ok then ns.Print(why or "Could not request that.") end
+        if not ok then ns:Print(why or "Could not request that.") end
         BV:Refresh()
     end, 120)
 end
@@ -317,10 +321,10 @@ end
 function BV:AskNeed()
     W.Prompt("Item (shift-click it into this box, or type its number):", "", function(text)
         local id = ParseItem(text)
-        if not id then ns.Print("Could not read an item from that.") return end
+        if not id then ns:Print("Could not read an item from that.") return end
         W.Prompt(("How many of %s does the guild need?"):format(ItemName(id)), "20", function(v)
             local ok, why = ns.Bank:PostNeed(id, v, "")
-            if not ok then ns.Print(why) end
+            if not ok then ns:Print(why) end
             BV:Refresh()
         end, 8)
     end, 120)
@@ -336,6 +340,16 @@ function BV:Refresh()
         b:SetEnabled(key ~= self.view)
     end
 
+    local rows, hint, action = {}, "", nil
+    local built, err = pcall(function() rows, hint, action = self:BuildRows(B, mayManage) end)
+    if not built then
+        rows, hint, action = {}, "Something went wrong showing this: " .. tostring(err), nil
+        ns:Print("Guild Bank view error: " .. tostring(err))
+    end
+    self:Show(rows, hint, action)
+end
+
+function BV:BuildRows(B, mayManage)
     local rows, hint, action = {}, "", nil
     if not B:On() and self.view ~= "settings" then
         hint = mayManage and "The guild bank is off. Turn it on in Settings." or "The Guild Master has not turned the guild bank on yet."
@@ -359,6 +373,10 @@ function BV:Refresh()
         rows = self:SettingRows()
         action = { "Add bank character", function() BV:AddMule() end }
     end
+    return rows, hint, action
+end
+
+function BV:Show(rows, hint, action)
     if self.view ~= "stock" and self.view ~= "log" then self.info:SetText("") end
     if action then
         self.action:SetText(action[1])
