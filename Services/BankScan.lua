@@ -43,7 +43,8 @@ local function ReadBag(bag, items)
         or (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerNumSlots(bag)) or 0
     for slot = 1, slots do
         local info = C_Container.GetContainerItemInfo(bag, slot)
-        if info and info.itemID then items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1) end
+        -- soulbound items can't be handed out: leave them out
+        if info and info.itemID and not info.isBound then items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1) end
     end
     return slots
 end
