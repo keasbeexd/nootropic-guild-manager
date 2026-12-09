@@ -17,14 +17,27 @@
     said it (a single player can't announce a fake release). A copy hearing
     an older version answers once, after a random wait, unless someone else
     answers first, so hundreds of copies don't all reply at once.
+
+    Never moves your chat channels: a custom channel takes the first free
+    number and chat colors follow the number, so joining early could make
+    General 2 and Trade 3. It waits until the player's channel list has
+    stopped changing (the same for CALM seconds in a row, longer while a
+    number below the last one is free, since the game joins its own channels
+    one after another), and never joins within ZONE_QUIET seconds of a
+    zone change or loading screen, when the game joins and leaves its zone
+    channels. The same approach as the Overlord addon.
 ]]
 local _, ns = ...
 local VC = {}
 ns.VersionChannel = VC
 
 VC.NAME = "NGMAddon"          -- letters only: channel names can't hold "-"
-VC.JOIN_AFTER = 20             -- seconds after login (the channel list settles first)
+VC.JOIN_AFTER = 20             -- seconds after login before the calm wait starts
 VC.JOIN_SPREAD = 20            -- plus up to this, so a raid logging in isn't one burst
+VC.CALM = 3                    -- seconds the player's channel list must stay the same
+VC.CALM_HOLE = 10              -- the same, while a number below their last channel is free
+VC.CALM_MAX = 60               -- seconds of waiting at most, calm or not
+VC.ZONE_QUIET = 5              -- seconds kept clear after a zone change or loading screen
 VC.RETRY = 60                  -- try again this long after a refused join or lockdown
 VC.TRIES = 10
 VC.TRUST = 2                   -- different players before a newer version counts
@@ -88,8 +101,48 @@ function VC:Filter()
     end
 end
 
+-- The player's own channels (ours left out) as a signature, and the first
+-- free number below their last one (a channel of the game still to come).
+local function Snapshot()
+    local list = GetChannelList and { pcall(GetChannelList) }
+    if not list or not list[1] then return "", false end
+    local used, top, parts = {}, 0, {}
+    for i = 2, #list, 3 do
+        local id, name = list[i], list[i + 1]
+        if type(id) == "number" and type(name) == "string" and not (issecretvalue and issecretvalue(name)) and not Ours(name) then
+            used[id] = true
+            if id > top then top = id end
+            parts[#parts + 1] = id .. ":" .. name
+        end
+    end
+    table.sort(parts)
+    local hole = false
+    for n = 1, top do if not used[n] then hole = true end end
+    return table.concat(parts, ","), hole
+end
+
+local function ZoneQuiet() return VC.zoneAt and Now() - VC.zoneAt < VC.ZONE_QUIET end
+
+-- Once the player's channel list has been calm, join (see the header).
+function VC:Calm()
+    if self:Number() then self:Joined() return end
+    local sig, hole = Snapshot()
+    self.samples = (self.samples or 0) + 1
+    if sig ~= "" and sig == self.last and not ZoneQuiet() then self.stable = (self.stable or 0) + 1 else self.stable = 0 end
+    self.last = sig
+    if self.stable >= (hole and self.CALM_HOLE or self.CALM) or self.samples >= self.CALM_MAX then
+        self:Join()
+    elseif C_Timer then
+        C_Timer.After(1, function() VC:Calm() end)
+    end
+end
+
 function VC:Join()
     if self:Number() then self:Joined() return true end
+    if ZoneQuiet() and C_Timer then -- not counted as a try
+        C_Timer.After(self.ZONE_QUIET, function() VC:Join() end)
+        return false
+    end
     self.tries = self.tries + 1
     if self.tries > self.TRIES or not JoinTemporaryChannel then return false end
     if Lockdown() then
@@ -169,7 +222,10 @@ function VC:Init()
         if not (Ours(name) or Ours(target) or (id and localID == id)) then return end
         pcall(VC.Heard, VC, msg, sender)
     end)
+    for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "LOADING_SCREEN_ENABLED", "LOADING_SCREEN_DISABLED" }) do
+        ns:RegisterEvent(event, function() VC.zoneAt = Now() end)
+    end
     if C_Timer then
-        C_Timer.After(self.JOIN_AFTER + math.random() * self.JOIN_SPREAD, function() VC:Join() end)
+        C_Timer.After(self.JOIN_AFTER + math.random() * self.JOIN_SPREAD, function() VC:Calm() end)
     end
 end

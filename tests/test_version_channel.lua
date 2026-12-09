@@ -35,6 +35,14 @@ C_ChatInfo = {
   InChatMessagingLockdown = function() return lockdown end,
 }
 JoinTemporaryChannel = function(name, password, frame) joins = joins + 1 assert(frame == nil, "no chat window") inChannel = true end
+-- the player's own channels (the game lists id, name, disabled for each)
+local mine = {}
+GetChannelList = function()
+  local out = {}
+  for _, c in ipairs(mine) do out[#out + 1] = c[1] out[#out + 1] = c[2] out[#out + 1] = false end
+  if inChannel then out[#out + 1] = 5 out[#out + 1] = "NGMAddon" out[#out + 1] = false end
+  return unpack(out)
+end
 GetChannelName = function(name) if inChannel and name == "NGMAddon" then return 5 end return 0 end
 RemoveChatWindowChannel = function(i, name) removed[#removed + 1] = i .. ":" .. name end
 ChatFrameUtil = { AddMessageEventFilter = function(event, fn) filters[event] = fn end }
@@ -46,13 +54,30 @@ local VC = ns.VersionChannel
 VC:Init()
 assert(events.CHAT_MSG_ADDON, "listens")
 
+-- runs the timers until the channel is joined (or `max` rounds pass)
+local function Wait(max) local n = 0 while joins == 0 and n < max do RunTimers() n = n + 1 end return n end
+-- login: the player's channel list is still empty, so nothing is joined
+RunTimers()
+for _ = 1, 8 do RunTimers() end
+assert(joins == 0, "no channels yet: not joined")
+-- channels arrive one after another: the list must stop changing first
+mine = { { 2, "Trade" } }
+for _ = 1, 3 do RunTimers() end
+mine = { { 1, "General" }, { 2, "Trade" } }
+RunTimers(); RunTimers()
+assert(joins == 0, "list just changed: not joined")
+-- a zone change keeps it out for a while
+events.PLAYER_ENTERING_WORLD()
+RunTimers(); RunTimers(); RunTimers(); RunTimers()
+assert(joins == 0, "zone change: not joined")
 -- in chat lockdown: no join, tried again later
 lockdown = true
-RunTimers()
+now = now + 10
+Wait(6)
 assert(joins == 0, "lockdown: no join")
 lockdown = false
-RunTimers() -- the retry
-assert(joins == 1, "joined")
+Wait(3) -- the retry
+assert(joins == 1, "joined once the list was calm")
 RunTimers() -- the check after joining
 assert(#removed == 3, "taken out of every chat window")
 assert(filters.CHAT_MSG_CHANNEL_NOTICE and filters.CHAT_MSG_CHANNEL, "notices and text filtered")
