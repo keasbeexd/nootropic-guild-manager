@@ -8,7 +8,7 @@ Ideas only from Forever Guild Bank (CurseForge 1743420, All Rights
 Reserved): no code, art or wording.
 
 Rule kept from 3.2: every Guild Master setting and permission is on both
-sides where it is changed (in game; NGM Peon shows the Permissions tab),
+sides (the Permissions page in game, the Permissions tab on NGM Peon),
 syncs both ways, and the five permission rows are part of the Guild Info
 line (the fingerprint covers `perm_`, `feat_` and `lock_` rows).
 
