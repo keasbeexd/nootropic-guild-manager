@@ -37,6 +37,19 @@ local function IDOfLink(link)
     return link and tonumber(link:match("item:(%d+)"))
 end
 
+-- Can this item be handed to someone? Bound items can't, and neither can
+-- items that bind when picked up or are quest-bound (bindType 1 and 4, the 14th
+-- value of GetItemInfo). Quest items that bind to no one stay. If the game
+-- hasn't loaded the item yet we keep it.
+local function Tradable(info)
+    if info.isBound then return false end
+    local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not fn then return true end
+    local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = pcall(fn, info.itemID)
+    if ok and (bindType == 1 or bindType == 4) then return false end
+    return true
+end
+
 -- Counts the items in one container into `items`; returns its slot count
 local function ReadBag(bag, items)
     local slots = C_Container and C_Container.GetNumSlots and C_Container.GetNumSlots(bag)
@@ -44,7 +57,7 @@ local function ReadBag(bag, items)
     for slot = 1, slots do
         local info = C_Container.GetContainerItemInfo(bag, slot)
         -- soulbound items can't be handed out: leave them out
-        if info and info.itemID and not info.isBound then items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1) end
+        if info and info.itemID and Tradable(info) then items[info.itemID] = (items[info.itemID] or 0) + (info.stackCount or 1) end
     end
     return slots
 end
