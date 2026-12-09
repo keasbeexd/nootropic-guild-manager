@@ -13,7 +13,7 @@ local _, ns = ...
 local SC = {}
 ns.BankScan = SC
 SC.found = {}
-SC.verbose = true
+SC.verbose = false -- chat messages from the scans; on for debugging only
 
 local function Say(fmt, ...)
     if SC.verbose then ns:Print("bank scan: " .. fmt:format(...)) end
