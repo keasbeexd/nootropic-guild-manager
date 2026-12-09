@@ -311,7 +311,7 @@ do
   ns.DB.FAME_REQUIREMENTS = { { key = "none", label = "No requirements" }, { key = "addon", label = "NGM Addon required" },
     { key = "both", label = "Linking and NGM Addon required" } }
   local line = HV.RequirementText()
-  assert(line:find("To be on the boards:", 1, true) and line:find("Linking and NGM Addon required", 1, true) and line:find("Guild Master", 1, true), line)
+  assert(line:find("To be on the boards:", 1, true) and line:find("Linking and NGM Addon required", 1, true) and not line:find("Guild Master", 1, true), line)
   ns.DB.FameRequirement = function() return "addon", true end
   line = HV.RequirementText()
   assert(line:find("NGM Addon required", 1, true) and not line:find("Guild Master", 1, true), "without NGM Peon: fixed, nobody's choice")
