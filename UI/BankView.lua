@@ -302,9 +302,10 @@ end
 
 function BV:AddMule()
     W.Prompt("Bank character (name, or Name-Realm):", "", function(name)
-        name = ns.NormalizeName((tostring(name):gsub("%s", "")))
+        name = ns.NormalizeName(ns.Trim(tostring(name)))
+        if not name then return end
         W.Prompt("Whose character is it? Their main or any character of theirs in this guild:", MyName(), function(owner)
-            owner = ns.NormalizeName((tostring(owner):gsub("%s", "")))
+            owner = ns.NormalizeName(ns.Trim(tostring(owner))) or MyName()
             local list = ns.Bank:Mules()
             list[#list + 1] = { name = name, owner = owner, reads = "bkm" }
             ns.Bank:SetMules(list)
