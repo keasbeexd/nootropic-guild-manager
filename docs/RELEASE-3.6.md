@@ -183,8 +183,8 @@ between copies when syncing. The Log shows "Keeping N days (Options)".
 
 ## 4. Limits per rank (per member)
 
-A setting in Guild Bank settings, one row per rank: how many requests a
-rank may have open at once (0 = may not request). Default for every rank:
+A setting in Guild Bank settings, one row per rank: how many requests each
+member of that rank may have open at once (0 = may not request). Default for every rank:
 unlimited, so nothing changes until someone sets it. Per rank only for now.
 
 Enforced where the request is made (the Request button refuses and says why)
