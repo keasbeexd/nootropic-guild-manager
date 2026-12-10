@@ -1,7 +1,7 @@
 --[[
     Nootropic Guild Manager - Guild Bank tab (3.6, docs/RELEASE-3.6.md)
     One list of cards, as the Upcoming Events tab's, with four views: Stock
-    (every source, with Request), Requests (open ones: approve, decline, send,
+    (a grid of every source's items, right click to Request), Requests (open ones: approve, decline, send,
     cancel; finished ones are in the Audit), Needs (what the guild asks for) and
     Settings (Guild Master only: on/off, bank characters, limits per rank).
     Requests, needs and bank characters are made in UI/BankForm.lua; the
@@ -13,6 +13,7 @@ local BV = {}
 ns.BankView = BV
 
 local CARD_H, HEADER_H = 66, 30
+local CELL, GAP = 40, 4 -- the stock grid: an item's icon and the space between
 local VIEWS = {
     { key = "stock", label = "Stock" },
     { key = "requests", label = "Requests" },
@@ -86,7 +87,7 @@ function BV:Build(frame)
     scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
     local view = CreateScrollBoxListLinearView()
     if view.SetElementExtentCalculator then
-        view:SetElementExtentCalculator(function(_, e) return e.header and HEADER_H or CARD_H end)
+        view:SetElementExtentCalculator(function(_, e) return e.header and HEADER_H or e.cells and (CELL + GAP) or CARD_H end)
     else
         view:SetElementExtent(CARD_H)
     end
@@ -168,8 +169,10 @@ function BV:InitRow(row, e)
     end
     row.entry = e
     local card = row.card
+    self:InitCells(row, e)
     row.Header:SetShown(e.header ~= nil)
-    card:SetShown(e.header == nil)
+    card:SetShown(e.header == nil and not e.cells)
+    if e.cells then return end
     if e.header then row.Header:SetText(ns.Theme.Upper and ns.Theme.Upper(e.header) or e.header) return end
 
     local hasIcon = e.icon ~= nil
@@ -202,6 +205,66 @@ function BV:InitRow(row, e)
     end
 end
 
+-- The Stock view is a grid, like the game's guild bank: one row of the list
+-- holds a line of item cells. Hover for the item and where it is held; right
+-- click for the menu (Request).
+function BV:Cell(row, i)
+    local c = row.cells[i]
+    if c then return c end
+    c = CreateFrame("Button", nil, row)
+    c:SetSize(CELL, CELL)
+    c:SetPoint("TOPLEFT", (i - 1) * (CELL + GAP), -2)
+    c:RegisterForClicks("AnyUp")
+    c.Edge = c:CreateTexture(nil, "BACKGROUND")
+    c.Edge:SetPoint("TOPLEFT", -1, 1)
+    c.Edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    c.Icon = c:CreateTexture(nil, "ARTWORK")
+    c.Icon:SetAllPoints()
+    c.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    c.Count = c:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    c.Count:SetPoint("BOTTOMRIGHT", -2, 2)
+    c:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    c:SetScript("OnEnter", function(self)
+        local d = self.data
+        if not d then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetHyperlink("item:" .. d.id)
+        GameTooltip:AddLine(" ")
+        for _, l in ipairs(d.where) do GameTooltip:AddLine(l, 1, 1, 1) end
+        if BV.canAsk then GameTooltip:AddLine("Right click to request", 0.6, 0.6, 0.6) end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    c:SetScript("OnClick", function(self, button)
+        local d = self.data
+        if button ~= "RightButton" or not d then return end
+        local items = { { text = d.name, isTitle = true } }
+        if BV.canAsk then
+            items[#items + 1] = { text = "Request", func = function() ns.BankForm:Open("request", { item = d.id }) end }
+        else
+            items[#items + 1] = { text = "You can't request items", func = function() end }
+        end
+        W.ShowMenu(self, items)
+    end)
+    row.cells[i] = c
+    return c
+end
+
+function BV:InitCells(row, e)
+    row.cells = row.cells or {}
+    local list = e.cells or {}
+    for i, d in ipairs(list) do
+        local c = self:Cell(row, i)
+        c.data = d
+        c.Icon:SetTexture(d.icon)
+        c.Count:SetText(d.total > 1 and (d.total > 9999 and "*" or d.total) or "")
+        local col = d.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[d.quality]
+        if col and d.quality > 1 then c.Edge:SetColorTexture(col.r, col.g, col.b, 1) else c.Edge:SetColorTexture(0.25, 0.25, 0.25, 1) end
+        c:Show()
+    end
+    for i = #list + 1, #row.cells do row.cells[i]:Hide() end
+end
+
 local function Rank(i)
     local n = GuildControlGetRankName and GuildControlGetRankName(i + 1)
     return (n and n ~= "") and n or ("Rank " .. i)
@@ -225,16 +288,23 @@ function BV:StockRows()
         local plain = Plain(name)
         if not self.text or self.text == "" or plain:find(self.text, 1, true) then
             local id = e.id
-            out[#out + 1] = {
-                sort = plain, icon = ItemIcon(id), title = name, right = "x" .. e.total,
-                meta = table.concat(e.where, "   "),
-                tip = { link = "item:" .. id },
-                buttons = canAsk and { { "Request", function() ns.BankForm:Open("request", { item = id }) end } } or nil,
-            }
+            local quality = GetItemInfo and select(3, GetItemInfo(id))
+            out[#out + 1] = { sort = plain, id = id, name = name, icon = ItemIcon(id), total = e.total,
+                quality = quality, where = e.where }
         end
     end
     table.sort(out, function(a, b) return a.sort < b.sort end)
-    return out
+    self.canAsk = canAsk
+    -- lines of cells that fit the width, as the game's bank lays them out
+    local width = self.scrollBox and self.scrollBox:GetWidth() or 0
+    local stride = width > 0 and math.max(1, math.floor((width + GAP) / (CELL + GAP))) or 12
+    local lines = {}
+    for i = 1, #out, stride do
+        local line = { cells = {} }
+        for k = i, math.min(i + stride - 1, #out) do line.cells[#line.cells + 1] = out[k] end
+        lines[#lines + 1] = line
+    end
+    return lines, #out
 end
 
 function BV:RequestRows()
@@ -243,7 +313,9 @@ function BV:RequestRows()
     for _, r in ipairs(ns.Bank:Open()) do
         local id = r.id
         local name = ItemName(r.item)
-        if not self.text or self.text == "" or (Plain(name) .. " " .. r.requester:lower() .. " " .. (r.note or ""):lower()):find(self.text, 1, true) then
+        -- the whole guild's requests only for who can act on them; everyone else sees their own
+        local seen = officer or r.requester == MyName() or (ns.DB.RootOf and ns.DB:RootOf(r.requester) == ns.DB:RootOf(MyName()))
+        if seen and (not self.text or self.text == "" or (Plain(name) .. " " .. r.requester:lower() .. " " .. (r.note or ""):lower()):find(self.text, 1, true)) then
             local st = STAGE[r.stage]
             local meta = ("%s, %s"):format(Short(r.requester), Ago(r.t))
             if r.approver ~= "" and r.stage == "a" then meta = meta .. ", approved by " .. Short(r.approver) end
@@ -358,10 +430,11 @@ function BV:BuildRows(B, mayManage)
     if not B:On() and self.view ~= "settings" then
         hint = mayManage and "The guild bank is off. Turn it on in Settings." or "The Guild Master has not turned the guild bank on yet."
     elseif self.view == "stock" then
-        rows = self:StockRows()
+        local count
+        rows, count = self:StockRows()
         local gold = B:Gold()
         self.info:SetText(gold and ("Bank gold: " .. GetCoinTextureString(gold)) or "")
-        hint = #rows == 0 and "No stock yet. Open the guild bank, or log in a bank character (its owner must agree first)." or ""
+        hint = count == 0 and "No stock yet. Open the guild bank, or log in a bank character (its owner must agree first)." or ""
     elseif self.view == "requests" then
         rows = self:RequestRows()
         if ns.DB:HasPerm("bankrequest") then action = { "Request an item", function() ns.BankForm:Open("request") end } end

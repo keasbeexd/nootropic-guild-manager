@@ -643,6 +643,7 @@ function O:BuildPermissions()
             if ns.HallOfFameView and ns.HallOfFameView.Refresh then ns.HallOfFameView:Refresh() end
         end)
     end
+    L:Text("Gold donated and Items donated only work while the Guild Bank is turned on in the Guild Bank settings. With the bank off they stay hidden, even if their switch is on, and appear once it is turned on.", "NGMFontDimSmall")
     -- only with NGM Peon: without it nobody can link, and the boards only
     -- ever had NGM Addon users, so there's nothing to choose (hidden)
     do

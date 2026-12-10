@@ -16,6 +16,8 @@ They work like every other card: all time, this month and last month; a
 person's main and alts add up; officers can leave someone out; the Guild
 Master has an on/off switch per card (`GS:feat_card_<card>`, Options and the
 Permissions tab on NGM Peon); NGM Peon shows and posts them the same as in game.
+The two cards also need the Guild Bank setting (`GS:bank_on`): with the bank off
+they are hidden even if their switch is on, and return when it is turned on.
 
 Not in scope: withdrawals are never subtracted, gold requests do not exist,
 and nothing here changes the 3.6 bank (items only for requests).

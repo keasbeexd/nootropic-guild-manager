@@ -121,6 +121,21 @@ check("a big number has commas", HF.Format(HF.BY_KEY.bankgold, 12345670000), "1,
 check("items show as a count", HF.Format(HF.BY_KEY.bankitems, 1234), "1,234")
 check("both cards are on by default", HF.On("bankgold") and HF.On("bankitems"), true)
 check("both can win champion titles", HF.BY_KEY.bankgold.noChampion == nil and HF.BY_KEY.bankitems.noChampion == nil, true)
+-- the Guild Bank setting hides both cards (even with their switch on), and they come back with it
+do
+  local saved = ns.Bank
+  ns.Bank = { On = function() return false end }
+  check("bank off: Gold donated is hidden", HF.On("bankgold"), false)
+  check("bank off: Items donated is hidden", HF.On("bankitems"), false)
+  check("bank off: their switch is still on", HF.Switch("bankgold") and HF.Switch("bankitems"), true)
+  local shown = false
+  for _, c in ipairs(HF:Cards()) do if c.key == "bankgold" or c.key == "bankitems" then shown = true end end
+  check("bank off: neither is in the cards list", shown, false)
+  check("bank off: other cards are untouched", HF.On("quests"), true)
+  ns.Bank = { On = function() return true end }
+  check("bank on: both show again", HF.On("bankgold") and HF.On("bankitems"), true)
+  ns.Bank = saved
+end
 
 -- officers can leave someone out, as on every card
 ns.Sync:Set("HX:Big Alt-R", "1", { force = true, author = "Gm Boss-R" })
