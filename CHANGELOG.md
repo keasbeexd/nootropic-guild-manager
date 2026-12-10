@@ -2,7 +2,7 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
-## 3.6.3
+## 3.6.4
 
 - **Requests are private to who can act on them.** The Requests view shows the whole guild's open requests only to ranks that can approve them; everyone else sees their own (and their alts'). NGM Peon's Guild Bank page does the same.
 - **The Guild Bank Stock view is a grid.** Item icons with their count, like the game's own guild bank, instead of a list of cards. Hover shows the item and where each part is held; right click opens a menu with Request.
