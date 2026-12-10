@@ -2,6 +2,11 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.6
+
+- **`/ngm bankdebug` (or `/ngm banktest`): a report for guild bank problems.** It opens the `/ngm bug` window with a Guild bank part: whether the game's bank functions exist, how often the bank opened and the game answered, what each log held (counts by kind, no names), what your copy kept and counted, what it shared and why not when it didn't, and what the Hall of Fame shows for your character. Open the guild bank first and the command reads the logs again (about 15 seconds) so the report is live. Copy it into a bug report; it holds no names. `/ngm bug` now has the same part whenever the Guild Bank is on.
+- **The bank's tab logs are asked for after the tabs are known.** The tab logs used to be asked for from the list of tabs at the moment the bank opened, which the game may not have filled in yet; they are now asked for a few seconds later.
+
 ## 3.6.5
 
 - **The Guild Bank Stock view scales to any number of bank characters.** One grid of every item from every source, one icon per item with the summed count. Hover shows where each part is held ("Mulename (Jim's): 20", newest scan first, the guild bank first); your own bank characters are green. A **Filter** button (like Find's) narrows it to the guild bank, to chosen bank characters, to one owner, or leaves out other guilds' banks, and Sort has Name, Quality and Type. A line next to it says how many sources, and hover lists them with their scan age. The grid lays itself out again when you resize the window.

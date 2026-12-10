@@ -406,6 +406,7 @@ local function PrintHelp()
     ns:Print("  |cffffffff/ngm bug|r  - a report of what went wrong, to copy into a bug report (nothing personal); |cffffffff/ngm bug clear|r empties it")
     if ns.DB:HasPerm("banlist") then ns:Print("  |cffffffff/ngm bans|r  - the guild's ban list") end
     ns:Print("  |cffffffff/ngm mules|r  - the Guild Bank's bank characters: which of yours are bank characters and what each shares")
+    ns:Print("  |cffffffff/ngm bankdebug|r  - what your copy sees of the guild bank's logs and does with them, to copy into a bug report (open the guild bank first for a live read; nothing personal)")
     if ns.DB:HasPerm("ranktools") then ns:Print("  |cffffffff/ngm ranktools|r  - Rank Tools: auto-rank suggestions, set ranks, kick or ban many at once") end
     if ns.Sync.PeonGuild and ns.Sync:PeonGuild() then ns:Print("  |cffffffff/ngm connect|r  - Get Connected: linking with NGM Peon and Discord in WoW, and where each stands") end
     ns:Print(ns.GOLD .. "NGM Peon|r (your guild's Discord, ngmpeon.app):")
@@ -491,6 +492,14 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.UI:OpenTab(ns.UI.TAB_EVENTS)
     elseif cmd == "mules" then
         ns.BankMules:Open()
+    elseif cmd == "bankdebug" or cmd == "banktest" then
+        -- 3.6.6: what this copy sees of the guild bank logs and does with them, in the bug report window
+        if ns.BankFame.open then
+            ns:Print("Reading the guild bank's logs, about 15 seconds. Keep the guild bank open.")
+            ns.BankFame:Start(function() ns.BugReport:Open("live") end)
+        else
+            ns.BugReport:Open(true)
+        end
     elseif cmd == "bankscan" then
         ns.BankScan:Report()
     elseif cmd == "reload" then

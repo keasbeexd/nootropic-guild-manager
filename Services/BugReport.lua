@@ -111,7 +111,7 @@ end
 
 local function YesNo(v) return v and "yes" or "no" end
 
-function B:Text()
+function B:Text(withBank)
     local st = ns.DB:Settings()
     local version, build, _, interface = GetBuildInfo()
     local lines = {
@@ -147,11 +147,21 @@ function B:Text()
                 (e.windows and e.windows ~= "") and (", open: " .. e.windows) or "")
         end
     end
+    -- 3.6.6: the guild bank's part, when the guild bank is on (or asked for with /ngm bankdebug)
+    if withBank or (ns.Bank and ns.Bank.On and ns.Bank:On()) then
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = "--- Guild bank ---"
+        local ok, text = pcall(function() return ns.BankFame:Report(withBank == "live") end)
+        lines[#lines + 1] = ok and text or ("The bank report failed: " .. tostring(text))
+    end
     return table.concat(lines, "\n")
 end
 
+-- /ngm bankdebug: the report with the guild bank's part always in it
+function B:BankText(live) return self:Text(live and "live" or true) end
+
 -- The window: the report, selected, to copy
-function B:Open()
+function B:Open(bank)
     if InCombatLockdown and InCombatLockdown() then ns:Print("Not in combat. Type /ngm bug after the fight.") return end
     local W = ns.Widgets
     if not self.frame then
@@ -181,7 +191,7 @@ function B:Open()
         box:SetScript("OnTextChanged", function(eb, user) if user then eb:SetText(B.text or "") eb:HighlightText() end end) -- read only
         self.frame, self.box = f, box
     end
-    self.text = self:Text()
+    self.text = bank and self:BankText(bank == "live") or self:Text()
     self.box:SetText(self.text)
     self.frame:Show()
     self.box:SetFocus()
