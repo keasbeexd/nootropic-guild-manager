@@ -49,6 +49,8 @@ local BF = {}
 ns.BankFame = BF
 
 BF.VERSION = "1"
+-- this session's happenings, for /ngm bankdebug
+BF.session = { opened = 0, closed = 0, updates = 0, starts = 0, reads = 0, publishes = 0 }
 BF.PUBLISH_EVERY = 600
 BF.HOUR = 3600
 BF.TOLERANCE = 2 * 3600
@@ -182,7 +184,7 @@ function BF:ReadMoney()
     local list = {}
     for i = 1, GetNumGuildBankMoneyTransactions() do
         local kind, name, amount, y, mo, d, h = GetGuildBankMoneyTransaction(i)
-        list[#list + 1] = { kind = BF.KINDS[kind], who = Donor(name), tab = 0, what = 0, n = tonumber(amount) or 0, age = BF.AgeHours(y, mo, d, h) }
+        list[#list + 1] = { rk = kind, kind = BF.KINDS[kind], who = Donor(name), tab = 0, what = 0, n = tonumber(amount) or 0, age = BF.AgeHours(y, mo, d, h) }
     end
     return list
 end
@@ -193,9 +195,26 @@ function BF:ReadTab(tab)
     local list = {}
     for i = 1, GetNumGuildBankTransactions(tab) do
         local kind, name, link, count, _, _, y, mo, d, h = GetGuildBankTransaction(tab, i)
-        list[#list + 1] = { kind = BF.KINDS[kind], who = Donor(name), tab = tab, what = IDOfLink(link) or 0, n = tonumber(count) or 1, age = BF.AgeHours(y, mo, d, h) }
+        list[#list + 1] = { rk = kind, kind = BF.KINDS[kind], who = Donor(name), tab = tab, what = IDOfLink(link) or 0, n = tonumber(count) or 1, age = BF.AgeHours(y, mo, d, h) }
     end
     return list
+end
+
+-- What one read of a log looked like (for /ngm bankdebug): counts only, no names
+local function Stat(list, raw)
+    local st = { raw = raw or 0, usable = 0, unmapped = 0, noname = 0, kinds = {} }
+    for _, r in ipairs(list or {}) do
+        local k = tostring(r.rk)
+        st.kinds[k] = (st.kinds[k] or 0) + 1
+        if not r.kind then st.unmapped = st.unmapped + 1
+        elseif not r.who or r.who == "" then st.noname = st.noname + 1
+        else st.usable = st.usable + 1 end
+        if r.age then
+            if not st.oldest or r.age > st.oldest then st.oldest = r.age end
+            if not st.newest or r.age < st.newest then st.newest = r.age end
+        end
+    end
+    return st
 end
 
 -- Reads everything the game has loaded: the money log and every tab viewable.
@@ -205,35 +224,66 @@ function BF:ReadAll()
     local now = ns.DB:Now()
     local first = state.floor == nil
     local added = 0
+    local diag = { at = now, first = first, tabs = GetNumGuildBankTabs and GetNumGuildBankTabs() or 0, viewable = 0, t = {} }
     local money = self:ReadMoney()
-    if money and #money > 0 then added = added + self:Ingest("money", money, now, first) end
-    for tab = 1, (GetNumGuildBankTabs and GetNumGuildBankTabs() or 0) do
+    if money then
+        diag.money = Stat(money, GetNumGuildBankMoneyTransactions())
+        if #money > 0 then added = added + self:Ingest("money", money, now, first) end
+    end
+    for tab = 1, diag.tabs do
         local _, _, canView = GetGuildBankTabInfo(tab)
         if canView then
+            diag.viewable = diag.viewable + 1
             local list = self:ReadTab(tab)
-            if list and #list > 0 then added = added + self:Ingest("t" .. tab, list, now, first) end
+            if list then
+                diag.t[tab] = Stat(list, GetNumGuildBankTransactions(tab))
+                if #list > 0 then added = added + self:Ingest("t" .. tab, list, now, first) end
+            end
         end
     end
     if first then state.floor = now end
     self:Prune(now)
+    diag.added = added
+    state.diag = diag
+    self.session.reads = self.session.reads + 1
     return added
 end
 
 -- With the guild bank open: ask for the money log and each tab's log, one
 -- at a time (the game answers each with GUILDBANKLOG_UPDATE), then read.
-function BF:Start()
-    if not (QueryGuildBankLog and GetNumGuildBankTabs and GetGuildBankTabInfo) then return end
-    local asks = { (MAX_GUILDBANK_TABS or 8) + 1 }
-    for tab = 1, GetNumGuildBankTabs() do
-        local _, _, canView = GetGuildBankTabInfo(tab)
-        if canView then asks[#asks + 1] = tab end
+-- The tabs are looked at after the money log's turn, not the moment the bank opens: the game may
+-- not know them yet then. `done` is called when the read is over (/ngm bankdebug).
+function BF:Start(done)
+    local S = self.session
+    if not (QueryGuildBankLog and GetNumGuildBankTabs and GetGuildBankTabInfo) then
+        S.noApi = true
+        if done then done() end
+        return
     end
-    for i, what in ipairs(asks) do
-        C_Timer.After(i * 1.5, function()
-            if self.open then QueryGuildBankLog(what) end
+    S.starts = S.starts + 1
+    S.tabsAtOpen = GetNumGuildBankTabs()
+    S.queried = {}
+    local function ask(what)
+        if self.open then
+            S.queried[#S.queried + 1] = what
+            QueryGuildBankLog(what)
+        end
+    end
+    C_Timer.After(1.5, function() ask((MAX_GUILDBANK_TABS or 8) + 1) end)
+    C_Timer.After(3, function()
+        local n = 0
+        for tab = 1, GetNumGuildBankTabs() do
+            local _, _, canView = GetGuildBankTabInfo(tab)
+            if canView then
+                n = n + 1
+                C_Timer.After(n * 1.5, function() ask(tab) end)
+            end
+        end
+        C_Timer.After(n * 1.5 + 2, function()
+            if self.open then self:ReadAll() self:Publish() end
+            if done then done() end
         end)
-    end
-    C_Timer.After(#asks * 1.5 + 2, function() if self.open then self:ReadAll() self:Publish() end end)
+    end)
 end
 
 ------------------------------------------------------------------------
@@ -398,7 +448,12 @@ function BF.Decode(v)
 end
 
 function BF:Publish()
-    if not (IsInGuild() and ns.DB:Guild() and ns.Sync.readyFor) then return false end
+    local S = self.session
+    S.publishes, S.publishAt = S.publishes + 1, ns.DB:Now()
+    if not (IsInGuild() and ns.DB:Guild() and ns.Sync.readyFor) then
+        S.publish = "not sent: not in a guild, or sync not ready"
+        return false
+    end
     local sent = false
     local state = State()
     if state and #state.entries > 0 then
@@ -408,11 +463,20 @@ function BF:Publish()
     end
     local month = ns.HallOfFame.Month()
     local totals = self:Totals(month)
-    if not next(totals) then self.dirty = false return sent end
+    if not next(totals) then
+        self.dirty = false
+        S.publish = "no donation record: no deposit counted yet"
+        return sent
+    end
     local value = BF.Encode(month, totals)
     local key = "BH:" .. ns.PlayerFullName()
     self.dirty = false
-    if (ns.Sync:Value(key) or "") ~= value then return ns.Sync:Set(key, value) and true or sent end
+    if (ns.Sync:Value(key) or "") ~= value then
+        local ok = ns.Sync:Set(key, value) and true or false
+        S.publish = ok and "donation record written" or "donation record refused by Sync:Set"
+        return ok or sent
+    end
+    S.publish = "donation record already up to date"
     return sent
 end
 
@@ -456,15 +520,143 @@ function BF:For(full, period, month, boards)
     return out
 end
 
+------------------------------------------------------------------------
+-- /ngm bankdebug: what this copy saw and did, for a bug report. Counts and settings only: no names of
+-- characters or guildmates, no item names.
+------------------------------------------------------------------------
+local function YN(v) return v and "yes" or "no" end
+
+local function Ago(t, now)
+    if not t then return "never" end
+    local s = math.max(0, now - t)
+    if s < 120 then return s .. " s ago" end
+    if s < 7200 then return math.floor(s / 60) .. " min ago" end
+    return math.floor(s / 3600) .. " h ago"
+end
+
+local function KindList(kinds)
+    local names = {}
+    for k in pairs(kinds or {}) do names[#names + 1] = k end
+    table.sort(names)
+    local out = {}
+    for _, k in ipairs(names) do out[#out + 1] = k .. " " .. kinds[k] end
+    return #out > 0 and table.concat(out, ", ") or "none"
+end
+
+local function StatLine(label, st)
+    if not st then return label .. ": not read" end
+    local span = st.newest and (", newest " .. st.newest .. " h old, oldest " .. st.oldest .. " h old") or ""
+    return ("%s: game says %d entries, countable %d, unknown kind %d, no name %d (%s)%s"):format(
+        label, st.raw, st.usable, st.unmapped, st.noname, KindList(st.kinds), span)
+end
+
+function BF:ReportLines(live)
+    local now = ns.DB:Now()
+    local S = self.session
+    local state = State()
+    local L = {}
+    local function add(fmt, ...) L[#L + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
+
+    add("Guild bank: %s", live and "live read just now" or "no live read (the guild bank is not open: open it and type this again)")
+    local bankOn = ns.Bank and ns.Bank.On and ns.Bank:On()
+    add("Guild Bank setting on: %s. Gold donated card on: %s. Items donated card on: %s.", YN(bankOn),
+        YN(ns.HallOfFame.On("bankgold")), YN(ns.HallOfFame.On("bankitems")))
+    local req, fixed = "none", true
+    if ns.DB.FameRequirement then req, fixed = ns.DB:FameRequirement() end
+    local me = ns.PlayerFullName()
+    local linked = ns.Sync.Linked and ns.Sync:Linked(me)
+    add("Hall of Fame requirement: %s%s. This character is linked to NGM Peon: %s.", tostring(req), fixed and " (no NGM Peon: not applied)" or "", YN(linked))
+    add("Guild uses NGM Peon: %s. Sync ready: %s. Boards come from: %s.", YN(ns.Sync.PeonGuild and ns.Sync:PeonGuild()),
+        YN(ns.Sync.readyFor), (ns.HallOfFame.PeonCrowns and ns.HallOfFame:PeonCrowns()) and "NGM Peon's boards" or "this guild's copies")
+
+    local api = {}
+    for _, name in ipairs({ "GetNumGuildBankMoneyTransactions", "GetGuildBankMoneyTransaction", "GetNumGuildBankTransactions",
+        "GetGuildBankTransaction", "QueryGuildBankLog", "GetNumGuildBankTabs", "GetGuildBankTabInfo" }) do
+        if type(_G[name]) ~= "function" then api[#api + 1] = name end
+    end
+    add("Game functions missing: %s.", #api > 0 and table.concat(api, ", ") or "none")
+
+    add("This session: bank opened %d times (last %s), closed %d, log updates from the game %d, read cycles %d, reads done %d.",
+        S.opened, Ago(S.openedAt, now), S.closed, S.updates, S.starts, S.reads)
+    add("Tabs known when the bank opened: %s. Logs asked for: %s.", S.tabsAtOpen and tostring(S.tabsAtOpen) or "no read this session",
+        S.queried and #S.queried > 0 and table.concat(S.queried, ",") or "none")
+    add("Last send: %s (%s).", S.publish or "none this session", Ago(S.publishAt, now))
+
+    local d = state and state.diag
+    if d then
+        add("")
+        add("Last read: %s, %d tabs known, %d viewable%s, %d new entries kept.", Ago(d.at, now), d.tabs, d.viewable,
+            d.first and " (the first read with this version)" or "", d.added or 0)
+        add(StatLine("Money log", d.money))
+        for tab = 1, d.tabs do
+            if d.t[tab] then add(StatLine("Tab " .. tab .. " log", d.t[tab])) end
+        end
+    else
+        add("")
+        add("Nothing read yet by this copy.")
+    end
+
+    add("")
+    if state then
+        local deposits, old, counted, tabDep = 0, 0, 0, 0
+        for _, e in ipairs(state.entries) do
+            if e.kind == "d" then
+                deposits = deposits + 1
+                if e.old then old = old + 1 else counted = counted + 1 end
+                if e.tab ~= 0 then tabDep = tabDep + 1 end
+            end
+        end
+        local donors = 0
+        for _ in pairs(state.tally) do donors = donors + 1 end
+        add("Kept entries: %d (deposits %d: counted %d, from the first read %d and so not counted again; item deposits %d). Folded-in donors: %d. First read: %s.",
+            #state.entries, deposits, counted, old, tabDep, donors, Ago(state.floor, now))
+        local month = ns.HallOfFame.Month()
+        local totals = self:Totals(month)
+        local donorsNow, gold, items = 0, 0, 0
+        for _, r in pairs(totals) do donorsNow = donorsNow + 1 gold, items = gold + r[1], items + r[4] end
+        local mine = totals[me]
+        add("This copy's totals: %d donors, %s gold donated, %d items. This character's own: %s.", donorsNow,
+            GetCoinTextureString and GetCoinTextureString(gold) or tostring(gold), items,
+            mine and ("%s, %d items"):format(GetCoinTextureString and GetCoinTextureString(mine[1]) or tostring(mine[1]), mine[4]) or "none")
+    else
+        add("This copy has no guild data yet.")
+    end
+
+    local own = ns.Sync:Value("BH:" .. me)
+    local ownLog = ns.Sync:Value("BL:" .. me)
+    local bh, bl = 0, 0
+    for key in pairs(ns.Sync:Store("guild") or {}) do
+        if key:find("^BH:") then bh = bh + 1 elseif key:find("^BL:") then bl = bl + 1 end
+    end
+    add("Shared records: own donation record %s, own log record %s; guild-wide %d donation records and %d log records.",
+        own and own ~= "" and (#own .. " bytes, valid " .. YN(ns.Sync.ValidValue("BH", own))) or "none",
+        ownLog and ownLog ~= "" and (#ownLog .. " bytes, valid " .. YN(ns.Sync.ValidValue("BL", ownLog))) or "none", bh, bl)
+    local board = self:For(me, "all")
+    add("Shown for this character on the Hall of Fame (all time): gold %s, items %s.",
+        board and board.bankgold and (GetCoinTextureString and GetCoinTextureString(board.bankgold) or tostring(board.bankgold)) or "none",
+        board and board.bankitems and tostring(board.bankitems) or "none")
+    return L
+end
+
+function BF:Report(live)
+    return table.concat(self:ReportLines(live), "\n")
+end
+
 function BF:Init()
-    ns:RegisterEvent("GUILDBANKFRAME_OPENED", function() BF.open = true BF:Start() end)
+    ns:RegisterEvent("GUILDBANKFRAME_OPENED", function()
+        BF.open = true
+        BF.session.opened, BF.session.openedAt = BF.session.opened + 1, ns.DB:Now()
+        BF:Start()
+    end)
     ns:RegisterEvent("GUILDBANKFRAME_CLOSED", function()
+        BF.session.closed = BF.session.closed + 1
         if BF.open then
             BF.open = false
             if BF:Available() then BF:ReadAll() BF:Publish() end
         end
     end)
     ns:RegisterEvent("GUILDBANKLOG_UPDATE", function()
+        BF.session.updates = BF.session.updates + 1
         if BF.open then BF.dirty = true end
     end)
     ns:On("HALL_OF_FAME_CHANGED", function() ns.Debounce("bankfamereceive", 2, function() BF:Receive() end) end)

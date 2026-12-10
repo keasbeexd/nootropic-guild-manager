@@ -180,4 +180,42 @@ do
 end
 check("a record from another version is refused", ns.Sync.ValidValue("BH", "2;202701;A~1"), false)
 
+
+-- /ngm bankdebug (3.6.6): a read from fake game functions, then the report
+do
+  guild.bankFame = nil
+  local money = { { "deposit", "Secret Donor-R", 100, 0, 0, 0, 1 }, { "depositSummary", nil, 5, 0, 0, 0, 2 }, { "repair", "Other Guy-R", 50, 0, 0, 0, 3 } }
+  local tabs = { [1] = { { "deposit", "Secret Donor-R", "|cff|Hitem:19019::::|h[Sword]|h|r", 3, 0, 0, 0, 0, 0, 1 } } }
+  GetNumGuildBankMoneyTransactions = function() return #money end
+  GetGuildBankMoneyTransaction = function(i) return unpack(money[i]) end
+  GetNumGuildBankTransactions = function(t) return #(tabs[t] or {}) end
+  GetGuildBankTransaction = function(t, i) return unpack(tabs[t][i]) end
+  GetNumGuildBankTabs = function() return 1 end
+  GetGuildBankTabInfo = function() return "Tab", "icon", true end
+  QueryGuildBankLog = function() end
+  BF:ReadAll()
+  BF:Publish()
+  local r = BF:Report(true)
+  check("the report says it is live", r:find("live read just now", 1, true) ~= nil, true)
+  check("it counts the money log's kinds", r:find("Money log: game says 3 entries, countable 2, unknown kind 1", 1, true) ~= nil, true)
+  check("it counts the tab's log", r:find("Tab 1 log: game says 1 entries, countable 1", 1, true) ~= nil, true)
+  check("the first read's entries are not counted again", r:find("counted 0, from the first read 2", 1, true) ~= nil, true)
+  check("so nothing is shared yet, and it says so", r:find("no donation record: no deposit counted yet", 1, true) ~= nil, true)
+  -- a deposit after that is counted and shared
+  table.insert(money, 1, { "deposit", "Secret Donor-R", 100, 0, 0, 0, 0 })
+  BF:ReadAll()
+  BF:Publish()
+  r = BF:Report(true)
+  check("it says what was sent", r:find("donation record written", 1, true) ~= nil, true)
+  check("it holds no names", r:find("Secret Donor", 1, true) == nil and r:find("Other Guy", 1, true) == nil, true)
+  check("no functions missing", r:find("Game functions missing: none", 1, true) ~= nil, true)
+  -- without the bank open and without a read
+  guild.bankFame = nil
+  local r2 = BF:Report(false)
+  check("it says nothing was read", r2:find("Nothing read yet", 1, true) ~= nil, true)
+  check("it says how to get a live read", r2:find("open it and type this again", 1, true) ~= nil, true)
+  -- missing game functions are named
+  GetNumGuildBankMoneyTransactions = nil
+  check("a missing function is named", BF:Report(false):find("GetNumGuildBankMoneyTransactions", 1, true) ~= nil, true)
+end
 print("OK")
