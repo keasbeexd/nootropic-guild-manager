@@ -395,6 +395,8 @@ function HV:Build(frame)
     ns:On("ROSTER_UPDATED", later)
     ns:On("MEMBER_CHANGED", later)
     ns:On("HALL_OF_FAME_CHANGED", later)
+    ns:On("GUILD_SETTINGS_CHANGED", later) -- the Guild Bank switch shows or hides the two bank cards
+    ns:On("BANK_CHANGED", later)
 end
 
 function HV:Refresh()
@@ -488,6 +490,8 @@ function HV:Refresh()
     end
     if ns.HallOfFame.On("bankgold") or ns.HallOfFame.On("bankitems") then
         note = note .. " Gold donated and Items donated come from the guild bank's own log, counted whenever someone opens the guild bank."
+    elseif (ns.HallOfFame.Switch("bankgold") or ns.HallOfFame.Switch("bankitems")) and ns.Bank and not ns.Bank:On() then
+        note = note .. " Gold donated and Items donated show up once the Guild Bank is turned on in the Guild Bank settings."
     end
     note = note .. " A person's main and alts count as one."
     if period ~= "all" then

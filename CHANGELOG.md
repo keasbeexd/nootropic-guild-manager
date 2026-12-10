@@ -2,9 +2,14 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
-## Unreleased
+## 3.6.3
 
+- **Requests are private to who can act on them.** The Requests view shows the whole guild's open requests only to ranks that can approve them; everyone else sees their own (and their alts'). NGM Peon's Guild Bank page does the same.
+
+- **The Guild Bank Stock view is a grid.** Item icons with their count, like the game's own guild bank, instead of a list of cards. Hover shows the item and where each part is held; right click opens a menu with Request.
 - **Cleaner Hall of Fame line.** "To be on the boards: ..." no longer adds "(the Guild Master's choice)".
+- **The "My bank characters" window asks by itself, like Get Connected.** When the Guild Master lists one of your characters as a bank character, the window opens a little after login (and when the list arrives or changes) with Share / Don't Share for each, until every one is answered. Not Now closes it until the next login. No Don't Show Again: it needs your answer. Once answered it stops. Options and /ngm mules still open it to change an answer.
+- **Gold donated and Items donated need the Guild Bank turned on.** With the Guild Bank setting off, the two cards are hidden for everyone (no champion title, not posted, not in Most Champion Wins), even if their switch is on; turn the bank on and they come back with their numbers. A line under the card switches in Options says so.
 
 ## 3.6.2
 

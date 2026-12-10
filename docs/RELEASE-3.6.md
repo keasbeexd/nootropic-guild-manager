@@ -30,7 +30,7 @@ A Bank tab in the NGM Addon (and a read-only Guild Bank tab on NGM Peon's dashbo
 
 | View | Who | What |
 |---|---|---|
-| Stock | see-the-bank ranks | searchable list of everything the guild holds, per source, with "scanned X ago" |
+| Stock | see-the-bank ranks | searchable grid of everything the guild holds, like the game's guild bank: hover for the item and where it is held, right click to Request |
 | Requests | members and officers | ask for an item, officers approve and mark it sent |
 | Needs | everyone sees, officers post | what the guild wants donated, against what the stock holds |
 | Guild Bank settings | ranks the Guild Master lets in | the sources (mules and what each reads), per-rank request limits |
@@ -81,7 +81,12 @@ by the existing main/alt links).
 logs in after being named, NGM asks once "Guild bank settings name <mule>
 as a bank character and want to share its <bags, bank, mailbox>. Share?"
 Declining keeps it out of the stock (and tells the officers). This is one
-yes or no, not a setup.
+yes or no, not a setup. The My bank characters window opens by itself,
+laid out like Get Connected (UI/ConnectGuide.lua), with Share and
+Don't Share buttons: it opens a little after every login, and when the list
+arrives or changes, until each of your bank characters is answered. Not Now
+closes it until the next login.
+There is no Don't Show Again: it needs an answer. It works in any guild.
 
 **The answer can be changed any time.** Options has a "My bank characters"
 page listing every mule that names the player as owner, each with Share
@@ -163,7 +168,7 @@ One record per request, moving through stages:
 | Cancelled | requester withdrew it while it was still Requested | the requester |
 
 - A request is an item (shift-click a link into the box, or the Stock
-  view's Request button), a quantity, an optional note.
+  view's right click menu), a quantity, an optional note.
 - The requester's own view shows the stage of every request of theirs.
 - Each stage is set in game only (NGM Peon shows it). The newest change
   wins.

@@ -55,10 +55,10 @@ HF.STATS = {
     { key = "fish",     id = 1518, rate = 1500, label = "Fish caught",       icon = "Interface\\Icons\\INV_Misc_Fish_02" },
     { key = "hugs",     id = 1042, rate = 3000, label = "Hugs given",        icon = "Interface\\Icons\\Spell_Holy_GreaterHeal" },
     -- worked out from the guild bank's logs (Services/BankFame.lua), not from statistics
-    { key = "bankgold",  label = "Gold donated",  icon = "Interface\\Icons\\INV_Misc_Coin_01", computed = true,
+    { key = "bankgold",  label = "Gold donated",  icon = "Interface\\Icons\\INV_Misc_Coin_01", computed = true, needsBank = true,
       format = function(copper) return HF.Commas(math.floor((copper or 0) / 10000)) .. " g" end,
       tip = "Gold deposited into the guild bank, counted from the bank's own log whenever someone opens the guild bank. Only deposits count; withdrawals are never subtracted. A deposit that left the log before anyone opened the bank isn't counted." },
-    { key = "bankitems", label = "Items donated", icon = "Interface\\Icons\\INV_Box_01", computed = true,
+    { key = "bankitems", label = "Items donated", icon = "Interface\\Icons\\INV_Box_01", computed = true, needsBank = true,
       tip = "Items deposited into the guild bank (any tab), counted from the bank's own log whenever someone opens the guild bank: a stack of 20 is 20. Only deposits count; withdrawals are never subtracted." },
 }
 
@@ -73,7 +73,17 @@ for _, s in ipairs(HF.STATS) do HF.BY_KEY[s.key] = s end
 -- Is a card on? (the Guild Master's switch, 3.5.4) Off: not shown, no
 -- champion title, not posted, not in Most Champion Wins. Its numbers are
 -- still read and shared, so turning it back on loses nothing.
-function HF.On(key) return not (ns.DB and ns.DB.CardOn) or ns.DB:CardOn(key) end
+-- The two guild bank cards also need the Guild Bank setting (3.6.2): with
+-- the bank off they are hidden even if their switch is on, and come back
+-- when it is turned on.
+function HF.Switch(key) return not (ns.DB and ns.DB.CardOn) or ns.DB:CardOn(key) end
+
+function HF.On(key)
+    if not HF.Switch(key) then return false end
+    local s = HF.BY_KEY[key]
+    if s and s.needsBank and ns.Bank and ns.Bank.On then return ns.Bank:On() end
+    return true
+end
 
 -- The cards that are on, in order.
 function HF:Cards()
