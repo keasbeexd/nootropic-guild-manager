@@ -12,6 +12,7 @@ function ns.Trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 function ns.IsOfficer() return false end
 function ns.PlayerFullName() return "Me Self-R" end
 function ns.NormalizeName(n) return n end
+function ns.ShortName(n) return (n:gsub("%-.*", "")) end
 local settings = {}
 ns.DB = { PERM_BY_TYPE = {}, Guild = function() return guild end, Now = function() return NOW end,
   Settings = function() return settings end, EnsureMember = function(_, f) guild.members[f] = guild.members[f] or {} return guild.members[f] end,
@@ -41,41 +42,42 @@ HF.LAUNCH_MONTH = 0
 -- NOW is 15 Jan 2027, so 500 hours ago is December, 10 hours ago is January
 local DEC, JAN = 500, 10
 
--- entry helper: oldest-first list of { sig, age, donor, g|i }
-local function money(kind, name, copper, age) return { sig = kind .. "|" .. name .. "|" .. copper, age = age, donor = kind == "deposit" and (name .. "-R") or nil, g = kind == "deposit" and copper or nil } end
-local function item(kind, name, id, n, age) return { sig = kind .. "|" .. name .. "|" .. id .. "|" .. n, age = age, donor = kind == "deposit" and (name .. "-R") or nil, i = kind == "deposit" and n or nil } end
+-- entries as the readers make them: { kind, who, tab (0 = money), what, n, age }
+local K = BF.KINDS
+local function money(kind, name, copper, age) return { kind = K[kind], who = name .. "-R", tab = 0, what = 0, n = copper, age = age } end
+local function item(kind, name, id, n, age, tab) return { kind = K[kind], who = name .. "-R", tab = tab or 1, what = id, n = n, age = age } end
 
--- which end the game lists first is read from the ages
-local a, b = money("deposit", "A", 1, 5), money("deposit", "B", 2, 1)
-check("newest first is turned around", BF.Order({ b, a })[1] == a, true)
-check("oldest first is kept", BF.Order({ a, b })[1] == a, true)
+-- merging: the same entry again, or seen an hour later by another copy, is the same entry
+local function ent(who, n, t, kind) return { t = t, kind = kind or "d", tab = 0, who = who, what = 0, n = n } end
+local held = { ent("A-R", 100, NOW) }
+check("the same entry is not added", #BF.Merge(held, { ent("A-R", 100, NOW + 3600) }), 0)
+check("another amount is", #BF.Merge(held, { ent("A-R", 200, NOW) }), 1)
+check("the same far apart in time is another entry", #BF.Merge(held, { ent("A-R", 100, NOW - 86400) }), 1)
+check("two identical entries one copy saw stay two", #BF.Merge({}, { ent("A-R", 5, NOW), ent("A-R", 5, NOW) }), 2)
+local two = { ent("A-R", 5, NOW), ent("A-R", 5, NOW) }
+check("and another copy's two match them", #BF.Merge(two, { ent("A-R", 5, NOW + 600), ent("A-R", 5, NOW + 600) }), 0)
+check("a third is new", #BF.Merge(two, { ent("A-R", 5, NOW), ent("A-R", 5, NOW), ent("A-R", 5, NOW) }), 1)
 
--- lining up a read against the last one
-local function sigs(list) local t = {} for i, e in ipairs(list) do t[i] = e.sig end return t end
-local l1 = { money("deposit", "A", 100, 9), money("deposit", "B", 200, 8), money("deposit", "A", 100, 7) }
-check("an unchanged log has nothing new", #BF.NewEntries(sigs(l1), l1, 1), 0)
-local l2 = { l1[2], l1[3], money("deposit", "C", 300, 1) }
-check("a window that slid: only the newest entry is new", #BF.NewEntries(sigs(l1), l2, 5), 1)
-check("and it is the right one", BF.NewEntries(sigs(l1), l2, 5)[1].donor, "C-R")
-local same = { money("deposit", "A", 100, 9), money("deposit", "A", 100, 8) }
-local more = { same[1], same[2], money("deposit", "A", 100, 1) }
-check("identical deposits in a row stay separate", #BF.NewEntries(sigs(same), more, 5), 1)
-local rolled = { money("deposit", "X", 5, 2), money("deposit", "Y", 6, 1) }
-check("no overlap: only what is younger than the gap since the last read counts", #BF.NewEntries(sigs(l1), rolled, 3), 2)
-check("no overlap and an old entry is not counted", #BF.NewEntries(sigs(l1), { money("deposit", "X", 5, 90) }, 3), 0)
-check("a first read counts everything", #BF.NewEntries(nil, l1, 0), 3)
+-- the first read with 3.6.5 is not counted twice: the totals already hold it
+guild.bankFame = { tally = { ["Big Main-R"] = { [202612] = { g = 50000, i = 0 } } } }
+local log = { money("deposit", "Big Main", 50000, DEC), money("withdraw", "Big Main", 99999, DEC), money("deposit", "Big Alt", 20000, JAN), money("repair", "No Addon", 1000, JAN) }
+check("the first read keeps every entry", BF:Ingest("money", log, NOW, true), 4)
+local t = BF:Totals(202701)
+check("old entries are not added to what the totals hold", t["Big Main-R"][1], 50000)
+check("the old totals still show last month", t["Big Main-R"][3], 50000)
+check("an old entry is not counted again", t["Big Alt-R"], nil)
+guild.bankFame = nil
 
 -- the tally, by month
-guild.bankFame = nil
-local log = { money("deposit", "Big Main", 50000, DEC), money("withdraw", "Big Main", 99999, DEC), money("deposit", "Big Alt", 20000, JAN), money("repair", "No Addon", 1000, JAN) }
-check("the money log counts deposits only", BF:Ingest("money", log), 2)
-local t = BF:Totals(202701)
+check("the money log keeps every kind", BF:Ingest("money", log), 4)
+t = BF:Totals(202701)
 check("Big Main: 5 gold in all time", t["Big Main-R"][1], 50000)
 check("not this month", t["Big Main-R"][2], 0)
 check("but last month", t["Big Main-R"][3], 50000)
 check("Big Alt this month", t["Big Alt-R"][2], 20000)
 check("repairs and withdrawals aren't donations", t["No Addon-R"] == nil, true)
 check("reading the same log again adds nothing", BF:Ingest("money", log), 0)
+check("an hour later the same entries are the same", BF:Ingest("money", (function() local l = {} for i, e in ipairs(log) do l[i] = { kind = e.kind, who = e.who, tab = e.tab, what = e.what, n = e.n, age = e.age + 1 } end return l end)(), NOW + 3600), 0)
 local log2 = { log[1], log[2], log[3], log[4], money("deposit", "Big Main", 10000, 1) }
 check("a new deposit is added once", BF:Ingest("money", log2), 1)
 check("and again, nothing", BF:Ingest("money", log2), 0)
@@ -83,13 +85,36 @@ check("all time grew", BF:Totals(202701)["Big Main-R"][1], 60000)
 
 -- items: any tab, deposits only, raw count
 BF:Ingest("t1", { item("deposit", "Big Main", 2589, 20, JAN), item("withdraw", "Big Alt", 2589, 5, JAN), item("move", "Big Alt", 2589, 7, JAN) })
-BF:Ingest("t2", { item("deposit", "Big Main", 4306, 3, JAN), item("deposit", "Big Alt", 4306, 2, DEC) })
+BF:Ingest("t2", { item("deposit", "Big Main", 4306, 3, JAN, 2), item("deposit", "Big Alt", 4306, 2, DEC, 2) })
 t = BF:Totals(202701)
 check("items from two tabs add up", t["Big Main-R"][4], 23)
 check("this month", t["Big Main-R"][5], 23)
 check("alt's December deposit is last month", t["Big Alt-R"][6], 2)
 
+-- sharing the entries: another copy's record fills in what this one never saw
+local mineLog = BF.EncodeLog(guild.bankFame.entries)
+check("the log record passes the record check", ns.Sync.ValidValue("BL", mineLog), true)
+check("and round-trips", #BF.DecodeLog(mineLog), #guild.bankFame.entries)
+local theirs = { { t = NOW - 3 * 3600, kind = "d", tab = 0, who = "No Addon-R", what = 0, n = 7000 }, { t = NOW - 2 * 3600, kind = "w", tab = 1, who = "No Addon-R", what = 2589, n = 4 } }
+ns.Sync:Set("BL:Big Main-R", BF.EncodeLog(theirs), { force = true, author = "Big Main-R" })
+check("receiving adds only what is new", BF:Receive(), 2)
+check("receiving again adds nothing", BF:Receive(), 0)
+check("their deposit counts toward the totals", BF:Totals(202701)["No Addon-R"][1], 7000)
+check("a withdrawal does not", BF:Totals(202701)["No Addon-R"][4], 0)
+check("the Audit lists every kept entry", #BF:Entries(), #guild.bankFame.entries)
+check("a line says what happened", BF.Describe(theirs[2]):find("withdrew 4x", 1, true) ~= nil, true)
+
+-- aging out folds deposits into the totals for good
+local before = BF:Totals(202701)["Big Main-R"][1]
+check("entries older than the Audit keeps are dropped", BF:Prune(NOW + 400 * 86400) > 0, true)
+check("their entries are gone", #BF:Entries(), 0)
+check("and the totals are the same", BF:Totals(202701)["Big Main-R"][1], before)
+guild.sync.guild["BL:Big Main-R"] = nil
+guild.bankFame.entries = {}
+-- put the entries of the later checks back: the rest of the file reads the totals only
+
 -- the shared record
+t = BF:Totals(202701)
 local v = BF.Encode(202701, t)
 local d = BF.Decode(v)
 check("the record round-trips", d.month == 202701 and d.donors["Big Main-R"][1] == 60000 and d.donors["Big Main-R"][4] == 23, true)
@@ -140,7 +165,7 @@ end
 -- officers can leave someone out, as on every card
 ns.Sync:Set("HX:Big Alt-R", "1", { force = true, author = "Gm Boss-R" })
 ob = HF:OwnBoards("all", 202701)
-check("a hidden person is left off the bank cards too", #ob.boards.bankgold, 0)
+check("a hidden person is left off the bank cards too", #ob.boards.bankgold == 1 and ob.boards.bankgold[1].key == "No Addon-R", true)
 
 -- a big guild: the record stays under the size limit and keeps the biggest donors
 do

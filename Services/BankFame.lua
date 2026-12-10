@@ -18,6 +18,32 @@
     some of the log can't lower anyone's total and copies that saw different
     parts of it converge.
 ]]
+--[[
+    Nootropic Guild Manager - bank Hall of Fame (docs/RELEASE-bank-hof.md)
+    Two Hall of Fame cards, "Gold donated" and "Items donated", worked out
+    from the guild bank's own logs (the money log and each tab's item log).
+    Only deposits count; nothing is ever subtracted.
+
+    3.6.5: the logs are kept. The game's log is small (the last 25 entries a
+    tab) and has no entry IDs, only "3 hours ago". So every copy keeps every
+    entry it has read, with an estimated time, for as long as the Audit keeps
+    its entries, and shares them:
+
+      BL:<member> = "1;<hours>,<kind>,<tab>,<who>,<item>,<count>/..."   (newest first, base 36)
+
+    kind d deposit, w withdraw, m move, r repair, f withdrawn for a tab, b tab bought; tab 0 is the
+    money log. Copies merge each other's entries: the same entry (same kind, tab, person, item and
+    count) within two hours of an entry already held is the same entry; identical entries a copy
+    saw twice stay two. The Audit lists them under "Guild bank log", and that merged log is what
+    the donation numbers are counted from. When an entry ages out it is folded into the person's
+    monthly total, which is kept for good.
+
+      BH:<member> = "1;<month>;<donor>~<g all>,<g this>,<g last>,<i all>,<i this>,<i last>/..."
+
+    is each copy's totals for the boards (and NGM Peon). <month> is the guild's month the record was
+    written in, "this" and "last" are relative to it, numbers are base 36 (gold in copper). A board
+    takes the higher number per person over all copies' records.
+]]
 local _, ns = ...
 local BF = {}
 ns.BankFame = BF
@@ -25,6 +51,7 @@ ns.BankFame = BF
 BF.VERSION = "1"
 BF.PUBLISH_EVERY = 600
 BF.HOUR = 3600
+BF.TOLERANCE = 2 * 3600
 -- the game's own idea of a month and a year (TimeUtil: 30 days, 12 months)
 BF.HOURS_PER_DAY, BF.HOURS_PER_MONTH, BF.HOURS_PER_YEAR = 24, 30 * 24, 360 * 24
 
@@ -35,103 +62,106 @@ end
 local function IDOfLink(link) return link and tonumber(link:match("item:(%d+)")) end
 
 ------------------------------------------------------------------------
--- What this copy has read: ns.DB:Guild().bankFame
---   log[<name>] = { sigs = { "sig", ... oldest first }, at = time }  name: "money" or "t<tab>"
---   tally[<donor>][<month>] = { g = copper, i = items }
+-- What this copy has kept: ns.DB:Guild().bankFame
+--   entries = { { t, kind, tab, who, what, n, old }, ... }   what the logs said (old: counted before 3.6.5)
+--   tally[<donor>][<month>] = { g = copper, i = items }      totals of entries that aged out (and those from before 3.6.5)
+--   floor = the time of the first read with 3.6.5
 ------------------------------------------------------------------------
 local function State()
     local g = ns.DB:Guild()
     if not g then return nil end
     g.bankFame = g.bankFame or {}
     local s = g.bankFame
-    s.log, s.tally = s.log or {}, s.tally or {}
+    s.entries, s.tally = s.entries or {}, s.tally or {}
+    s.log = nil -- 3.6.4's read positions: the entries replace them
     return s
 end
 
--- Entries (any order) -> oldest first. Each entry: { sig, age (hours), donor, g | i }.
--- Which end of the log the game lists first isn't documented, so it is read
--- from the ages: a first entry older than the last means oldest first.
-function BF.Order(list)
-    local n = #list
-    if n < 2 then return list end
-    if list[1].age < list[n].age then
-        local out = {}
-        for i = n, 1, -1 do out[#out + 1] = list[i] end
-        return out
-    end
-    return list
-end
+BF.KINDS = { deposit = "d", withdraw = "w", move = "m", repair = "r", withdrawForTab = "f", buyTab = "b" }
 
--- Longest k such that the last k of `prev` equal the first k of `cur`.
-function BF.Overlap(prev, cur)
-    for k = math.min(#prev, #cur), 1, -1 do
-        local same = true
-        for j = 1, k do
-            if prev[#prev - k + j] ~= cur[j].sig then same = false break end
-        end
-        if same then return k end
-    end
-    return 0
-end
+local function Key(e) return table.concat({ e.tab, e.kind, e.who, e.what, e.n }, "|") end
 
--- The entries of `cur` (oldest first) that are new since the last read of
--- this log, `prev` being its signatures then (nil: never read).
--- With no overlap at all, only entries younger than the gap since the last
--- read count (the log may have rolled over completely).
-function BF.NewEntries(prev, cur, sinceHours)
-    local out = {}
-    if not prev then
-        for _, e in ipairs(cur) do out[#out + 1] = e end
-        return out
+-- Adds the `incoming` entries that `list` doesn't have yet; returns those. The same entry seen by
+-- another copy, or at another time of the same hour, is matched one to one.
+function BF.Merge(list, incoming)
+    local index, used, added = {}, {}, {}
+    for _, e in ipairs(list) do
+        local k = Key(e)
+        index[k] = index[k] or {}
+        index[k][#index[k] + 1] = e
     end
-    local k = BF.Overlap(prev, cur)
-    if k == 0 then
-        for _, e in ipairs(cur) do
-            if e.age <= (sinceHours or 0) + 1 then out[#out + 1] = e end
+    for _, w in ipairs(incoming) do
+        local k = Key(w)
+        local hit
+        for _, e in ipairs(index[k] or {}) do
+            if not used[e] and math.abs(e.t - w.t) <= BF.TOLERANCE then hit = e break end
         end
-        return out
+        if hit then
+            used[hit] = true
+        else
+            list[#list + 1] = w
+            used[w] = true
+            index[k] = index[k] or {}
+            index[k][#index[k] + 1] = w
+            added[#added + 1] = w
+        end
     end
-    for i = k + 1, #cur do out[#out + 1] = cur[i] end
-    return out
+    return added
 end
 
 function BF.Month(now, ageHours)
     return ns.HallOfFame.Month(now - ageHours * BF.HOUR)
 end
 
--- Adds entries to the tally; returns how many were added.
-function BF:Count(state, entries, now)
-    local n = 0
-    for _, e in ipairs(entries) do
-        local donor = e.donor
-        if donor and donor ~= "" then
-            local m = BF.Month(now, e.age)
-            local t = state.tally[donor]
-            if not t then t = {} state.tally[donor] = t end
-            local b = t[m]
-            if not b then b = { g = 0, i = 0 } t[m] = b end
-            b.g = b.g + (e.g or 0)
-            b.i = b.i + (e.i or 0)
-            n = n + 1
-        end
-    end
-    return n
+local function Cutoff(now)
+    local keep = ns.Sync and ns.Sync.RetentionSeconds and ns.Sync:RetentionSeconds() or 30 * 86400
+    return now - keep
 end
 
--- Takes one log's entries (as read from the game), updates the tally.
-function BF:Ingest(logName, list, now)
+-- Adds a deposit to the totals of a month
+local function Fold(state, e)
+    if e.kind ~= "d" or not e.who or e.who == "" then return end
+    local m = ns.HallOfFame.Month(e.t)
+    local t = state.tally[e.who]
+    if not t then t = {} state.tally[e.who] = t end
+    local b = t[m]
+    if not b then b = { g = 0, i = 0 } t[m] = b end
+    if e.tab == 0 then b.g = b.g + e.n else b.i = b.i + e.n end
+end
+
+-- Entries older than the Audit keeps go into the totals for good
+function BF:Prune(now)
     local state = State()
     if not state then return 0 end
     now = now or ns.DB:Now()
-    local cur = BF.Order(list)
-    local old = state.log[logName]
-    local sigs = {}
-    for i, e in ipairs(cur) do sigs[i] = e.sig end
-    local fresh = BF.NewEntries(old and old.sigs, cur, old and (now - old.at) / BF.HOUR or 0)
-    local added = self:Count(state, fresh, now)
-    state.log[logName] = { sigs = sigs, at = now }
-    if added > 0 then self.dirty = true end
-    return added
+    local cutoff, keep, n = Cutoff(now), {}, 0
+    for _, e in ipairs(state.entries) do
+        if e.t < cutoff then
+            if not e.old then Fold(state, e) end
+            n = n + 1
+        else
+            keep[#keep + 1] = e
+        end
+    end
+    state.entries = keep
+    return n
+end
+
+-- Takes one log's entries (as read from the game, see ReadMoney/ReadTab), keeps the new ones.
+-- `old`: the first read with 3.6.5, whose deposits the totals already hold.
+function BF:Ingest(logName, list, now, old)
+    local state = State()
+    if not state then return 0 end
+    now = now or ns.DB:Now()
+    local fresh = {}
+    for _, r in ipairs(list) do
+        if r.kind and r.who and r.who ~= "" then
+            fresh[#fresh + 1] = { t = now - r.age * BF.HOUR, kind = r.kind, tab = r.tab, who = r.who, what = r.what or 0, n = r.n or 0, old = old or nil }
+        end
+    end
+    local added = BF.Merge(state.entries, fresh)
+    if #added > 0 then self.dirty = true ns:Fire("BANK_LOG_CHANGED") end
+    return #added
 end
 
 ------------------------------------------------------------------------
@@ -146,52 +176,46 @@ local function Donor(name)
     return (ns.NormalizeName and ns.NormalizeName(name)) or name
 end
 
--- The money log: deposits only (the other types are withdrawals, repairs,
--- tab purchases and the like, and "depositSummary" has no name).
+-- The money log: every entry that names someone (the summary line "depositSummary" has no name).
 function BF:ReadMoney()
     if not self:Available() then return nil end
     local list = {}
     for i = 1, GetNumGuildBankMoneyTransactions() do
         local kind, name, amount, y, mo, d, h = GetGuildBankMoneyTransaction(i)
-        list[#list + 1] = {
-            sig = table.concat({ tostring(kind), tostring(name), tostring(amount) }, "|"),
-            age = BF.AgeHours(y, mo, d, h),
-            donor = kind == "deposit" and Donor(name) or nil,
-            g = kind == "deposit" and (tonumber(amount) or 0) or nil,
-        }
+        list[#list + 1] = { kind = BF.KINDS[kind], who = Donor(name), tab = 0, what = 0, n = tonumber(amount) or 0, age = BF.AgeHours(y, mo, d, h) }
     end
     return list
 end
 
--- One tab's item log: deposits only (withdraw and move don't count).
+-- One tab's item log.
 function BF:ReadTab(tab)
     if type(GetNumGuildBankTransactions) ~= "function" then return nil end
     local list = {}
     for i = 1, GetNumGuildBankTransactions(tab) do
         local kind, name, link, count, _, _, y, mo, d, h = GetGuildBankTransaction(tab, i)
-        count = tonumber(count) or 1
-        list[#list + 1] = {
-            sig = table.concat({ tostring(kind), tostring(name), tostring(IDOfLink(link) or link), count }, "|"),
-            age = BF.AgeHours(y, mo, d, h),
-            donor = kind == "deposit" and Donor(name) or nil,
-            i = kind == "deposit" and count or nil,
-        }
+        list[#list + 1] = { kind = BF.KINDS[kind], who = Donor(name), tab = tab, what = IDOfLink(link) or 0, n = tonumber(count) or 1, age = BF.AgeHours(y, mo, d, h) }
     end
     return list
 end
 
 -- Reads everything the game has loaded: the money log and every tab viewable.
 function BF:ReadAll()
+    local state = State()
+    if not state then return 0 end
+    local now = ns.DB:Now()
+    local first = state.floor == nil
     local added = 0
     local money = self:ReadMoney()
-    if money and #money > 0 then added = added + self:Ingest("money", money) end
+    if money and #money > 0 then added = added + self:Ingest("money", money, now, first) end
     for tab = 1, (GetNumGuildBankTabs and GetNumGuildBankTabs() or 0) do
         local _, _, canView = GetGuildBankTabInfo(tab)
         if canView then
             local list = self:ReadTab(tab)
-            if list and #list > 0 then added = added + self:Ingest("t" .. tab, list) end
+            if list and #list > 0 then added = added + self:Ingest("t" .. tab, list, now, first) end
         end
     end
+    if first then state.floor = now end
+    self:Prune(now)
     return added
 end
 
@@ -218,22 +242,109 @@ end
 local function B36(n) return ns.Sync.Base36(math.floor(n)) end
 local function From36(s) return tonumber(s, 36) or 0 end
 
--- This copy's tally for the month as of `month`: { donor = { g all/this/last, i all/this/last } }
+-- This copy's totals for the month as of `month`: { donor = { g all/this/last, i all/this/last } }
+-- (what aged out and what came before 3.6.5, plus the deposits among the kept entries)
 function BF:Totals(month)
     local state = State()
     local out = {}
     if not state then return out end
     local prev = ns.HallOfFame.PrevMonth(month)
+    local function add(donor, m, g, i)
+        local r = out[donor]
+        if not r then r = { 0, 0, 0, 0, 0, 0 } out[donor] = r end
+        r[1], r[4] = r[1] + g, r[4] + i
+        if m == month then r[2], r[5] = r[2] + g, r[5] + i end
+        if m == prev then r[3], r[6] = r[3] + g, r[6] + i end
+    end
     for donor, months in pairs(state.tally) do
-        local r = { 0, 0, 0, 0, 0, 0 }
-        for m, b in pairs(months) do
-            r[1], r[4] = r[1] + b.g, r[4] + b.i
-            if m == month then r[2], r[5] = b.g, b.i end
-            if m == prev then r[3], r[6] = b.g, b.i end
+        for m, b in pairs(months) do add(donor, m, b.g, b.i) end
+    end
+    for _, e in ipairs(state.entries) do
+        if e.kind == "d" and not e.old and e.who and e.who ~= "" then
+            local m = ns.HallOfFame.Month(e.t)
+            if e.tab == 0 then add(e.who, m, e.n, 0) else add(e.who, m, 0, e.n) end
         end
-        if r[1] > 0 or r[4] > 0 then out[donor] = r end
+    end
+    for donor, r in pairs(out) do if r[1] == 0 and r[4] == 0 then out[donor] = nil end end
+    return out
+end
+
+-- The kept entries, newest first (for the Audit's "Guild bank log")
+function BF:Entries()
+    local state = State()
+    if not state then return {} end
+    local out = {}
+    for _, e in ipairs(state.entries) do out[#out + 1] = e end
+    table.sort(out, function(a, b) return a.t > b.t end)
+    return out
+end
+
+local function Coins(copper)
+    if GetCoinTextureString then return GetCoinTextureString(copper) end
+    return ("%dg %ds %dc"):format(math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
+end
+
+-- One entry as a line: "Mira deposited 20x [item] (tab 2)"
+function BF.Describe(e)
+    local who = ns.ShortName(e.who)
+    if e.tab == 0 then
+        local verb = { d = "deposited", w = "withdrew", r = "paid for repairs:", f = "withdrew for a tab:", b = "bought a tab:" }
+        return ("%s %s %s"):format(who, verb[e.kind] or "moved", Coins(e.n))
+    end
+    local verb = { d = "deposited", w = "withdrew", m = "moved" }
+    return ("%s %s %dx %s (tab %d)"):format(who, verb[e.kind] or "moved", e.n, ns.ItemName and (ns.ItemName(e.what)) or ("item " .. e.what), e.tab)
+end
+
+-- The entries as the shared record: "1;" and newest first as many as fit
+function BF.EncodeLog(list)
+    local sorted = {}
+    for _, e in ipairs(list) do
+        if not (e.who or ""):find("[,/;|\t\n]") then sorted[#sorted + 1] = e end
+    end
+    table.sort(sorted, function(a, b) return a.t > b.t end)
+    local parts, size = {}, 2
+    for _, e in ipairs(sorted) do
+        local part = table.concat({ ns.Sync.Base36(math.floor(e.t / 3600)), e.kind, e.tab, e.who, ns.Sync.Base36(e.what), ns.Sync.Base36(e.n) }, ",")
+        size = size + #part + 1
+        if size > BF.MAX_BYTES then break end
+        parts[#parts + 1] = part
+    end
+    return "1;" .. table.concat(parts, "/")
+end
+
+function BF.DecodeLog(v)
+    local body = (v or ""):match("^1;(.*)$")
+    if not body then return nil end
+    local out = {}
+    for entry in (body .. "/"):gmatch("([^/]*)/") do
+        local hrs, kind, tab, who, what, n = entry:match("^(%w+),(%l),(%d+),([^,]+),(%w+),(%w+)$")
+        if hrs then
+            out[#out + 1] = { t = (tonumber(hrs, 36) or 0) * 3600, kind = kind, tab = tonumber(tab), who = who, what = tonumber(what, 36) or 0, n = tonumber(n, 36) or 0 }
+        end
     end
     return out
+end
+
+-- Takes in what the other copies share
+function BF:Receive()
+    local state = State()
+    if not state then return 0 end
+    local now = ns.DB:Now()
+    local me = "BL:" .. ns.PlayerFullName()
+    local cutoff = Cutoff(now)
+    local added = 0
+    for key, rec in pairs(ns.Sync:Store("guild") or {}) do
+        if key:find("^BL:") and key ~= me then
+            local list = BF.DecodeLog(rec.v)
+            if list then
+                local fresh = {}
+                for _, e in ipairs(list) do if e.t >= cutoff then fresh[#fresh + 1] = e end end
+                added = added + #BF.Merge(state.entries, fresh)
+            end
+        end
+    end
+    if added > 0 then self.dirty = true ns:Fire("BANK_LOG_CHANGED") ns:Fire("HALL_OF_FAME_CHANGED") end
+    return added
 end
 
 -- A record holds at most MAX_BYTES (a record may be 4000 bytes). A big guild
@@ -288,14 +399,21 @@ end
 
 function BF:Publish()
     if not (IsInGuild() and ns.DB:Guild() and ns.Sync.readyFor) then return false end
+    local sent = false
+    local state = State()
+    if state and #state.entries > 0 then
+        local value = BF.EncodeLog(state.entries)
+        local key = "BL:" .. ns.PlayerFullName()
+        if (ns.Sync:Value(key) or "") ~= value then ns.Sync:Set(key, value) sent = true end
+    end
     local month = ns.HallOfFame.Month()
     local totals = self:Totals(month)
-    if not next(totals) then return false end
+    if not next(totals) then self.dirty = false return sent end
     local value = BF.Encode(month, totals)
     local key = "BH:" .. ns.PlayerFullName()
     self.dirty = false
-    if (ns.Sync:Value(key) or "") ~= value then return ns.Sync:Set(key, value) and true or false end
-    return false
+    if (ns.Sync:Value(key) or "") ~= value then return ns.Sync:Set(key, value) and true or sent end
+    return sent
 end
 
 -- Every copy's record, decoded, as of now's month: period -> donor -> { gold, items }
@@ -349,5 +467,6 @@ function BF:Init()
     ns:RegisterEvent("GUILDBANKLOG_UPDATE", function()
         if BF.open then BF.dirty = true end
     end)
+    ns:On("HALL_OF_FAME_CHANGED", function() ns.Debounce("bankfamereceive", 2, function() BF:Receive() end) end)
     C_Timer.NewTicker(BF.PUBLISH_EVERY, function() if BF.dirty then BF:Publish() end end)
 end

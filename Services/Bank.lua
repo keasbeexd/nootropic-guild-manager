@@ -5,7 +5,9 @@
       BK:<source>:<page>  = "scanned;pages;gold;item:count,item:count"
                             source g1..g8 (a guild bank tab), m<character>
                             (a bank character's bags, bank and mailbox), n<character>
-                            (a bank character's own guild's bank)
+                            (a bank character's own guild's bank, up to 3.6.4),
+                            o<Guild> (3.6.5: another guild's bank, once for all the bank
+                            characters in it: "scanned;pages;gold;chars;body")
       BR:<id>             = "stage;requester;item;count;approved by;sent by;note"
                             stage r requested, a approved, s sent, d declined, c cancelled
       BD:<id>             = "item;wanted;note"      a guild need
@@ -120,16 +122,29 @@ end
 
 local function ParsePage(v)
     local t, pages, gold, body = (v or ""):match("^(%w+);(%d+);(%d*);([%d:,]*)$")
-    if not t then return nil end
-    return { t = tonumber(t, 36) or 0, pages = tonumber(pages), gold = tonumber(gold), body = body }
+    local chars
+    if not t then
+        t, pages, gold, chars, body = (v or ""):match("^(%w+);(%d+);(%d*);([^;|\t\n]+);([%d:,]*)$")
+        if not t then return nil end
+    end
+    return { t = tonumber(t, 36) or 0, pages = tonumber(pages), gold = tonumber(gold), body = body, chars = chars }
 end
 
+local function CharList(chars)
+    local out = {}
+    for name in (chars or ""):gmatch("[^,]+") do out[#out + 1] = name end
+    return out
+end
+
+-- A guild's name as a key part (no separators)
+local function KeyName(name) return ((name or ""):gsub("[:;,|\t\r\n]", " "):sub(1, 40)) end
+
 -- Writes a source's stock; unchanged pages are left alone, surplus ones removed
-function BK:WriteSource(source, items, gold, t)
+function BK:WriteSource(source, items, gold, t, chars)
     local bodies = Body(items)
     local first = ParsePage(Val("BK:" .. source .. ":1"))
     local old = first and first.pages or 0
-    local same = first and old == #bodies and (first.gold or 0) == (gold or 0)
+    local same = first and old == #bodies and (first.gold or 0) == (gold or 0) and (first.chars or "") == (chars or "")
     if same then
         for i = 1, #bodies do
             local p = ParsePage(Val("BK:" .. source .. ":" .. i))
@@ -139,7 +154,7 @@ function BK:WriteSource(source, items, gold, t)
     if same then return true end
     local stamp = S().Base36(t or ns.DB:Now())
     for i, body in ipairs(bodies) do
-        local ok, why = S():Set(("BK:%s:%d"):format(source, i), table.concat({ stamp, #bodies, gold or "", body }, ";"))
+        local ok, why = S():Set(("BK:%s:%d"):format(source, i), table.concat(chars and { stamp, #bodies, gold or "", chars, body } or { stamp, #bodies, gold or "", body }, ";"))
         if not ok then return nil, why end
     end
     for i = #bodies + 1, old do S():Set(("BK:%s:%d"):format(source, i), "") end
@@ -156,7 +171,7 @@ function BK:ReadSource(source)
         if not p then return nil end
         for id, n in p.body:gmatch("(%d+):(%d+)") do items[tonumber(id)] = (items[tonumber(id)] or 0) + tonumber(n) end
     end
-    return { items = items, t = first.t, gold = first.gold }
+    return { items = items, t = first.t, gold = first.gold, chars = first.chars }
 end
 
 ------------------------------------------------------------------------
@@ -186,7 +201,7 @@ local function Snapshot(mule, reads)
     local saved = Saved()
     local mine = saved and saved[mule]
     if not mine then return nil end
-    local m, n, gold, t = {}, {}, nil, 0
+    local m, n, gold, t, guild = {}, {}, nil, 0, nil
     local haveM, haveN = false, false
     local map = { b = "bags", k = "bank", m = "mail" }
     for flag, part in pairs(map) do
@@ -194,9 +209,12 @@ local function Snapshot(mule, reads)
         if e then Sum(m, e.items) haveM = true t = math.max(t, e.t) end
     end
     if reads:find("g", 1, true) then
-        for _, e in pairs(mine.tabs) do Sum(n, e.items) haveN = true gold = (gold or 0) + (e.gold or 0) t = math.max(t, e.t) end
+        for _, e in pairs(mine.tabs) do
+            Sum(n, e.items) haveN = true gold = (gold or 0) + (e.gold or 0) t = math.max(t, e.t)
+            if e.guild and e.guild ~= "" then guild = e.guild end
+        end
     end
-    return { m = haveM and m or nil, n = haveN and n or nil, t = t }
+    return { m = haveM and m or nil, n = haveN and n or nil, t = t, guild = guild }
 end
 
 -- Publishes what this character knows: the guild bank tabs it has seen
@@ -217,9 +235,28 @@ function BK:PublishMine()
         if S():BankOwns(me, m.name) and self:Consent(m.name) == "1" then
             local snap = Snapshot(m.name, m.reads or "")
             if snap and snap.m then self:WriteSource("m" .. m.name, snap.m, nil, snap.t) end
-            if snap and snap.n then self:WriteSource("n" .. m.name, snap.n, nil, snap.t) end
+            if snap and snap.n then self:PublishOtherGuild(m.name, snap) end
         end
     end
+end
+
+-- Another guild's bank, seen by one of its bank characters: one source for the
+-- whole guild. The characters named are the ones still listed and sharing; the
+-- newer scan's items win, so two characters in it never double the stock.
+function BK:PublishOtherGuild(mule, snap)
+    local guild = KeyName(snap.guild ~= nil and snap.guild or (ns.ShortName(mule) .. "'s guild"))
+    local source = "o" .. guild
+    local old = self:ReadSource(source)
+    local chars, seen = {}, {}
+    local function add(name)
+        if not seen[name] and self:IsMule(name) and self:Consent(name) == "1" then seen[name] = true chars[#chars + 1] = name end
+    end
+    add(mule)
+    for _, name in ipairs(CharList(old and old.chars)) do add(name) end
+    table.sort(chars)
+    local items, t = snap.n, snap.t
+    if old and old.t > snap.t then items, t = old.items, old.t end
+    return self:WriteSource(source, items, nil, t, table.concat(chars, ","))
 end
 
 function BK:IsMule(name) return S():BankMules()[name] ~= nil end
@@ -234,23 +271,173 @@ end)
 ------------------------------------------------------------------------
 -- Stock for the Bank tab
 ------------------------------------------------------------------------
--- Every source that may show: { id, kind = "guild"|"mule"|"mule-guild", label, items, t, gold, owner }
-function BK:Sources()
+-- Every source that may show: { id, fkey, kind = "guild"|"mule"|"mule-guild"|"other-guild", label, items, t, gold,
+-- owner (a bank character's owner), owners and chars (for an other guild) }.
+-- fkey is what the Filter names: "guild", a bank character's name, or "o<Guild>".
+-- `filter` (optional): { sources = { [fkey] = true }, owner = name, noOther = true }
+local function Passes(s, filter)
+    if not filter then return true end
+    if filter.noOther and (s.kind == "mule-guild" or s.kind == "other-guild") then return false end
+    if filter.sources and next(filter.sources) and not filter.sources[s.fkey] then return false end
+    if filter.owner and filter.owner ~= "" then
+        if s.owner == filter.owner then return true end
+        for _, o in ipairs(s.owners or {}) do if o == filter.owner then return true end end
+        return false
+    end
+    return true
+end
+
+function BK:Sources(filter)
     local out = {}
     for i = 1, 8 do
         local r = self:ReadSource("g" .. i)
-        if r then out[#out + 1] = { id = "g" .. i, kind = "guild", label = "Guild bank, tab " .. i, items = r.items, t = r.t, gold = r.gold } end
+        if r then out[#out + 1] = { id = "g" .. i, fkey = "guild", kind = "guild", label = "Guild bank, tab " .. i, items = r.items, t = r.t, gold = r.gold } end
+    end
+    local mules = S():BankMules()
+    local covered = {}
+    -- other guilds' banks: once each, while one of its characters is still listed and sharing
+    for key, rec in pairs(Store()) do
+        local guild = key:match("^BK:o([^:]+):1$")
+        if guild and (rec.v or "") ~= "" then
+            local r = self:ReadSource("o" .. guild)
+            if r and r.chars then
+                local chars, owners, seenOwner = {}, {}, {}
+                for _, name in ipairs(CharList(r.chars)) do
+                    local m = mules[name]
+                    if m and self:Consent(name) == "1" then
+                        chars[#chars + 1] = ns.ShortName(name)
+                        covered[name] = true
+                        if not seenOwner[m.owner] then seenOwner[m.owner] = true owners[#owners + 1] = m.owner end
+                    end
+                end
+                if #chars > 0 then
+                    table.sort(chars) table.sort(owners)
+                    out[#out + 1] = { id = "o" .. guild, fkey = "o" .. guild, kind = "other-guild", guild = guild,
+                        label = ("%s's bank (%s)"):format(guild, table.concat(chars, ", ")),
+                        items = r.items, t = r.t, owners = owners, chars = chars }
+                end
+            end
+        end
     end
     for _, m in ipairs(self:Mules()) do
         if self:Consent(m.name) == "1" then
             local r = self:ReadSource("m" .. m.name)
-            if r then out[#out + 1] = { id = "m" .. m.name, kind = "mule", label = m.name, items = r.items, t = r.t, owner = m.owner } end
-            local n = self:ReadSource("n" .. m.name)
-            if n then out[#out + 1] = { id = "n" .. m.name, kind = "mule-guild", label = m.name .. " (its guild's bank, withdraw first)", items = n.items, t = n.t, owner = m.owner } end
+            if r then out[#out + 1] = { id = "m" .. m.name, fkey = m.name, kind = "mule", label = m.name, items = r.items, t = r.t, owner = m.owner } end
+            local n = (not covered[m.name]) and self:ReadSource("n" .. m.name)
+            if n then out[#out + 1] = { id = "n" .. m.name, fkey = m.name, kind = "mule-guild", label = m.name .. " (its guild's bank, withdraw first)", items = n.items, t = n.t, owner = m.owner } end
         end
+    end
+    if filter then
+        local kept = {}
+        for _, s2 in ipairs(out) do if Passes(s2, filter) then kept[#kept + 1] = s2 end end
+        return kept
     end
     return out
 end
+
+-- Do I own the bank character(s) behind this source? (the green lines)
+function BK:IsMine(s2)
+    local me = Me()
+    if s2.kind == "mule" or s2.kind == "mule-guild" then return S():BankOwns(me, s2.fkey) end
+    if s2.kind == "other-guild" then
+        for _, name in ipairs(CharList(Val("BK:" .. s2.id .. ":1"):match("^%w+;%d+;%d*;([^;]+);") or "")) do
+            if S():BankOwns(me, name) then return true end
+        end
+    end
+    return false
+end
+
+-- Where an item is held: { source, label, kind, n, t, owner, mine } per source, guild bank first
+-- (fastest to reach), then the newest scan. `mine`: I own that bank character.
+function BK:Holders(id, filter)
+    local out = {}
+    for _, s2 in ipairs(self:Sources(filter)) do
+        local n = s2.items[id]
+        if n and n > 0 then
+            out[#out + 1] = { source = s2.id, fkey = s2.fkey, label = s2.label, kind = s2.kind, n = n, t = s2.t, owner = s2.owner, owners = s2.owners, mine = self:IsMine(s2) }
+        end
+    end
+    table.sort(out, function(a, b)
+        local ga, gb = a.kind == "guild" and 0 or 1, b.kind == "guild" and 0 or 1
+        if ga ~= gb then return ga < gb end
+        if a.t ~= b.t then return a.t > b.t end
+        return a.label < b.label
+    end)
+    return out
+end
+
+-- The owners of the shared bank characters, for the Filter
+function BK:Owners()
+    local seen, out = {}, {}
+    for _, m in ipairs(self:Mules()) do
+        if self:Consent(m.name) == "1" and not seen[m.owner] then seen[m.owner] = true out[#out + 1] = m.owner end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Deletes what a removed (or no longer sharing) bank character left behind:
+-- its stock pages, its consent and what it saw (account-wide). Every client does
+-- this on its own, so no delete message has to reach anyone; the authority
+-- check refuses any copy of it that arrives later.
+function BK:Purge()
+    local store = (S().Store and S():Store("guild"))
+    if not store then return 0 end
+    if store["GS:bank_mules"] == nil then return 0 end -- the list hasn't arrived: nothing is "removed" yet
+    local mules = S():BankMules()
+    local function live(name) return mules[name] ~= nil and self:Consent(name) ~= "0" end
+    local dead = {}
+    for key, rec in pairs(store) do
+        local kind, name = key:match("^BK:([mn])([^:]+):%d+$")
+        if kind then
+            if not live(name) then dead[#dead + 1] = key end
+        elseif key:match("^BK:o[^:]+:%d+$") then
+            local source = key:match("^BK:(o[^:]+):%d+$")
+            local first = store["BK:" .. source .. ":1"]
+            local any = false
+            for _, c in ipairs(CharList(first and (first.v or ""):match("^%w+;%d+;%d*;([^;]+);"))) do
+                if mules[c] and self:Consent(c) == "1" then any = true end
+            end
+            if not any then dead[#dead + 1] = key end
+        else
+            local c = key:match("^BC:(.+)$")
+            if c and not mules[c] then dead[#dead + 1] = key end
+        end
+    end
+    for _, key in ipairs(dead) do store[key] = nil end
+    -- What its owner's characters saw (account-wide) goes too, but only for a character this
+    -- guild's list used to name and now doesn't (or whose owner said no here): another guild
+    -- using NGM may not list it, and that says nothing about this guild's list.
+    local saved = Saved()
+    local dropped = 0
+    local sv = ns.DB.sv
+    local key = ns.DB.GuildKey and ns.DB:GuildKey()
+    if saved and sv and key then
+        sv.bankListed = sv.bankListed or {}
+        local before = sv.bankListed[key] or {}
+        local now = {}
+        for name in pairs(mules) do now[name] = true end
+        for char, mine in pairs(saved) do
+            local gone = (before[char] and not mules[char]) or self:Consent(char) == "0"
+            if gone and not (mules[char] and self:Consent(char) ~= "0") then
+                if next(mine.parts or {}) then mine.parts = {} dropped = dropped + 1 end
+                if mules[char] or before[char] then
+                    if next(mine.tabs or {}) and not (ns.Roster and ns.Roster.byName and ns.Roster.byName[char]) then mine.tabs = {} dropped = dropped + 1 end
+                end
+                if not next(mine.parts or {}) and not next(mine.tabs or {}) then saved[char] = nil end
+            end
+        end
+        sv.bankListed[key] = now
+    end
+    if #dead > 0 or dropped > 0 then
+        if S().auditCache ~= nil then S().auditCache = nil end
+        ns:Fire("BANK_CHANGED")
+    end
+    return #dead
+end
+
+ns:On("BANK_CHANGED", function() ns.Debounce("bankpurge", 1, function() BK:Purge() end) end)
+ns:On("GUILD_SETTINGS_CHANGED", function() ns.Debounce("bankpurge", 1, function() BK:Purge() end) end)
 
 -- Items in total over every source: id -> count
 function BK:Totals()

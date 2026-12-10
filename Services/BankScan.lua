@@ -141,7 +141,8 @@ function SC:ReadGuildTab(tab)
         end
     end
     local gold = GetGuildBankMoney and GetGuildBankMoney() or nil
-    Keep("g" .. tab, items, { gold = gold })
+    local guildName = GetGuildInfo and GetGuildInfo("player") or nil
+    Keep("g" .. tab, items, { gold = gold, guild = guildName })
     local kinds, count = Total(items)
     Say("guild bank tab %d: %d kinds, %d items%s", tab, kinds, count, gold and (", gold %d copper"):format(gold) or "")
 end

@@ -1,7 +1,8 @@
 --[[
     Nootropic Guild Manager - Guild Bank tab (3.6, docs/RELEASE-3.6.md)
     One list of cards, as the Upcoming Events tab's, with four views: Stock
-    (a grid of every source's items, right click to Request), Requests (open ones: approve, decline, send,
+    (one grid of every item from every source, hover for where it is held, right click to Request;
+    the Filter narrows it to the guild bank or some bank characters), Requests (open ones: approve, decline, send,
     cancel; finished ones are in the Audit), Needs (what the guild asks for) and
     Settings (Guild Master only: on/off, bank characters, limits per rank).
     Requests, needs and bank characters are made in UI/BankForm.lua; the
@@ -79,6 +80,29 @@ function BV:Build(frame)
     end)
     self.searchBox = search
 
+    -- Filter (Stock): where the items are held, like Find's Filter
+    local filter = W.Button(page, "Filter", 90, 22)
+    filter:SetPoint("LEFT", search, "RIGHT", 8, 0)
+    filter:SetScript("OnClick", function(b) BV:FilterMenu(b) end)
+    W.Tooltip(filter, "Filter", "Show only what the guild bank or some bank characters hold, or one owner's bank characters.")
+    self.filterBtn = filter
+    local sum = CreateFrame("Button", nil, page)
+    sum:SetPoint("LEFT", filter, "RIGHT", 10, 0)
+    sum:SetPoint("RIGHT", self.info, "LEFT", -10, 0)
+    sum:SetHeight(20)
+    sum.Text = sum:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
+    sum.Text:SetAllPoints()
+    sum.Text:SetJustifyH("LEFT")
+    sum.Text:SetWordWrap(false)
+    sum:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Where the stock comes from")
+        for _, line in ipairs(BV.sourceLines or {}) do GameTooltip:AddLine(line, 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    sum:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.summary = sum
+
     local scrollBox = CreateFrame("Frame", nil, page, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -4, -6)
     scrollBox:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -20, 4)
@@ -100,6 +124,11 @@ function BV:Build(frame)
     self.empty:SetWidth(460)
 
     page:SetScript("OnShow", function() BV:Refresh() end)
+    -- the grid's lines depend on the width: lay it out again when the window is resized
+    scrollBox:HookScript("OnSizeChanged", function(_, w)
+        if BV.lastWidth and math.abs(w - BV.lastWidth) < CELL / 2 then return end
+        if page:IsVisible() then ns.Debounce("bankresize", 0.15, function() BV:Refresh() end) end
+    end)
     local function again() if page:IsVisible() then ns.Debounce("bankview", 0.2, function() BV:Refresh() end) end end
     ns:On("BANK_CHANGED", again)
     ns:On("BANK_SCANNED", again)
@@ -230,7 +259,15 @@ function BV:Cell(row, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink("item:" .. d.id)
         GameTooltip:AddLine(" ")
-        for _, l in ipairs(d.where) do GameTooltip:AddLine(l, 1, 1, 1) end
+        local shown = 0
+        for _, h in ipairs(d.holders) do
+            shown = shown + 1
+            if shown > 8 then GameTooltip:AddLine(("and %d more"):format(#d.holders - 8), 0.6, 0.6, 0.6) break end
+            local line = ("%s: %d"):format(BV:HolderName(h), h.n)
+            if h.kind == "mule-guild" then line = line .. " (withdraw first)" end
+            if h.t and h.t > 0 then line = line .. "  " .. GRAY .. Ago(h.t) .. "|r" end
+            if h.mine then GameTooltip:AddLine(GREEN .. line .. "|r") else GameTooltip:AddLine(line, 1, 1, 1) end
+        end
         if BV.canAsk then GameTooltip:AddLine("Right click to request", 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
@@ -271,16 +308,101 @@ local function Rank(i)
 end
 local function MyName() return ns.PlayerFullName() end
 
+-- A holder's name for a line: a bank character shows its owner ("Mule (Jim's)")
+function BV:HolderName(h)
+    if h.kind == "mule" or h.kind == "mule-guild" then
+        local owner = h.owner and Short(h.owner) or ""
+        local name = h.kind == "mule" and Short(h.label) or Short(h.label:gsub(" %(.*$", ""))
+        return owner ~= "" and ("%s (%s's)"):format(name, owner) or name
+    end
+    return h.label
+end
+
+local SORTS = { { "name", "Name" }, { "quality", "Quality" }, { "type", "Type" } }
+
+function BV:Filter()
+    local s = ns.DB:Settings()
+    s.bankFilter = s.bankFilter or {}
+    return s.bankFilter
+end
+
+function BV:FilterActive()
+    local f = self:Filter()
+    return (f.sources and next(f.sources) ~= nil) or (f.owner and f.owner ~= "") or f.noOther or false
+end
+
+function BV:FilterMenu(owner)
+    local f = self:Filter()
+    local B = ns.Bank
+    local function change(fn) return function() fn() BV:Refresh() end end
+    local items = { { text = "Held by", isTitle = true } }
+    f.sources = f.sources or {}
+    -- Everything is on by default: no choice made (an empty set) shows every box ticked. Unticking
+    -- one keeps the rest; ticking them all again goes back to no choice.
+    local all = {}
+    local function on(key) return next(f.sources) == nil or f.sources[key] == true end
+    local function check(key, text)
+        all[#all + 1] = key
+        items[#items + 1] = { text = text, checked = function() return on(key) end,
+            func = change(function()
+                if next(f.sources) == nil then for _, k in ipairs(all) do f.sources[k] = true end end
+                f.sources[key] = (not f.sources[key]) or nil
+                local full = true
+                for _, k in ipairs(all) do if not f.sources[k] then full = false end end
+                if full then f.sources = {} end
+            end) }
+    end
+    check("guild", "Guild bank")
+    local seen = {}
+    for _, s2 in ipairs(B:Sources()) do
+        if s2.kind == "other-guild" and not seen[s2.fkey] then seen[s2.fkey] = true check(s2.fkey, s2.label) end
+    end
+    for _, m in ipairs(B:Mules()) do
+        if B:Consent(m.name) == "1" then check(m.name, ("%s (%s's)"):format(Short(m.name), Short(m.owner))) end
+    end
+    local owners = B:Owners()
+    if #owners > 1 then
+        local sub = { { text = "Anyone", checked = function() return not f.owner or f.owner == "" end, radio = true, func = change(function() f.owner = nil end) } }
+        for _, o in ipairs(owners) do
+            sub[#sub + 1] = { text = Short(o), checked = function() return f.owner == o end, radio = true, func = change(function() f.owner = o end) }
+        end
+        items[#items + 1] = { divider = true }
+        items[#items + 1] = { text = "Owner", submenu = sub }
+    end
+    items[#items + 1] = { text = "Other guilds' banks", checked = function() return not f.noOther end, func = change(function() f.noOther = (not f.noOther) or nil end) }
+    local sort = {}
+    for _, sd in ipairs(SORTS) do
+        sort[#sort + 1] = { text = sd[2], checked = function() return (f.sort or "name") == sd[1] end, radio = true, func = change(function() f.sort = sd[1] end) }
+    end
+    items[#items + 1] = { text = "Sort", submenu = sort }
+    items[#items + 1] = { divider = true }
+    items[#items + 1] = { text = "Clear the filter", func = change(function() f.sources, f.owner, f.noOther = {}, nil, nil end) }
+    W.ShowMenu(owner, items)
+end
+
 function BV:StockRows()
+    local f = self:Filter()
+    local filter = self:FilterActive() and f or nil
     local byItem, list = {}, {}
-    for _, s in ipairs(ns.Bank:Sources()) do
+    local sources = ns.Bank:Sources(filter)
+    local oldest
+    self.sourceLines = {}
+    for _, s in ipairs(sources) do
+        s.mine = ns.Bank:IsMine(s)
+        oldest = (not oldest or s.t < oldest) and s.t or oldest
+        local who = s.owner and (" (" .. Short(s.owner) .. "'s)") or ""
+        self.sourceLines[#self.sourceLines + 1] = ("%s%s, scanned %s"):format(s.label, s.kind == "mule" and who or "", Ago(s.t))
         for id, n in pairs(s.items) do
             local e = byItem[id]
-            if not e then e = { id = id, total = 0, where = {} } byItem[id] = e list[#list + 1] = e end
+            if not e then e = { id = id, total = 0, holders = {} } byItem[id] = e list[#list + 1] = e end
             e.total = e.total + n
-            e.where[#e.where + 1] = ("%s: %d"):format(s.label, n)
+            e.holders[#e.holders + 1] = { label = s.label, kind = s.kind, n = n, t = s.t, owner = s.owner, mine = s.mine }
         end
     end
+    local line = ("%d source%s"):format(#sources, #sources == 1 and "" or "s")
+    if oldest then line = line .. ", oldest scan " .. Ago(oldest) end
+    if filter then line = (BLUE .. "Filtered|r  ") .. line end
+    self.summaryText = line
     local canAsk = ns.DB:HasPerm("bankrequest")
     local out = {}
     for _, e in ipairs(list) do
@@ -288,21 +410,51 @@ function BV:StockRows()
         local plain = Plain(name)
         if not self.text or self.text == "" or plain:find(self.text, 1, true) then
             local id = e.id
-            local quality = GetItemInfo and select(3, GetItemInfo(id))
+            local quality, itemType
+            if GetItemInfo then
+                local _, _, q, _, _, kind = GetItemInfo(id)
+                quality, itemType = q, kind
+            end
+            table.sort(e.holders, function(a, b)
+                local ga, gb = a.kind == "guild" and 0 or 1, b.kind == "guild" and 0 or 1
+                if ga ~= gb then return ga < gb end
+                if a.t ~= b.t then return a.t > b.t end
+                return a.label < b.label
+            end)
             out[#out + 1] = { sort = plain, id = id, name = name, icon = ItemIcon(id), total = e.total,
-                quality = quality, where = e.where }
+                quality = quality, holders = e.holders, kind = itemType or "Other" }
         end
     end
-    table.sort(out, function(a, b) return a.sort < b.sort end)
+    local mode = f.sort or "name"
+    table.sort(out, function(a, b)
+        if mode == "quality" and (a.quality or 0) ~= (b.quality or 0) then return (a.quality or 0) > (b.quality or 0) end
+        if mode == "type" and a.kind ~= b.kind then return a.kind < b.kind end
+        return a.sort < b.sort
+    end)
     self.canAsk = canAsk
     -- lines of cells that fit the width, as the game's bank lays them out
     local width = self.scrollBox and self.scrollBox:GetWidth() or 0
+    self.lastWidth = width
     local stride = width > 0 and math.max(1, math.floor((width + GAP) / (CELL + GAP))) or 12
     local lines = {}
-    for i = 1, #out, stride do
-        local line = { cells = {} }
-        for k = i, math.min(i + stride - 1, #out) do line.cells[#line.cells + 1] = out[k] end
-        lines[#lines + 1] = line
+    local function lay(from, to)
+        for i = from, to, stride do
+            local line = { cells = {} }
+            for k = i, math.min(i + stride - 1, to) do line.cells[#line.cells + 1] = out[k] end
+            lines[#lines + 1] = line
+        end
+    end
+    if mode == "type" then
+        local i = 1
+        while i <= #out do
+            local j = i
+            while j < #out and out[j + 1].kind == out[i].kind do j = j + 1 end
+            lines[#lines + 1] = { header = out[i].kind }
+            lay(i, j)
+            i = j + 1
+        end
+    else
+        lay(1, #out)
     end
     return lines, #out
 end
@@ -320,6 +472,13 @@ function BV:RequestRows()
             local meta = ("%s, %s"):format(Short(r.requester), Ago(r.t))
             if r.approver ~= "" and r.stage == "a" then meta = meta .. ", approved by " .. Short(r.approver) end
             if ns.IsOfficer() and ns.Bank:OverLimit(r) then meta = meta .. "  " .. RED .. "over limit|r" end
+            if officer then
+                local held = {}
+                for _, h in ipairs(ns.Bank:Holders(r.item)) do
+                    if #held < 3 then held[#held + 1] = ("%s %d"):format(BV:HolderName(h), h.n) end
+                end
+                if #held > 0 then meta = meta .. "  " .. GRAY .. "Held by: " .. table.concat(held, ", ") .. "|r" end
+            end
             local e = {
                 icon = ItemIcon(r.item), title = ("%dx %s"):format(r.count, name),
                 right = st[2] .. st[1] .. "|r",
@@ -399,7 +558,7 @@ function BV:AskLimit(rank)
 end
 
 function BV:RemoveMule(m)
-    W.Confirm(("Remove %s from the guild bank?"):format(Short(m.name)), function()
+    W.Confirm(("Remove %s from the guild bank? Everything it holds, and what it saw, is deleted for everyone."):format(Short(m.name)), function()
         local keep = {}
         for _, x in ipairs(ns.Bank:Mules()) do if x.name ~= m.name then keep[#keep + 1] = x end end
         ns.Bank:SetMules(keep)
@@ -460,6 +619,11 @@ function BV:Show(rows, hint, action)
         self.action:Hide()
     end
     self.searchBox:SetShown(self.view ~= "settings")
+    local stock = self.view == "stock"
+    self.filterBtn:SetShown(stock)
+    self.summary:SetShown(stock)
+    self.summary.Text:SetText(stock and (self.summaryText or "") or "")
+    self.filterBtn:SetText(stock and self:FilterActive() and "Filter *" or "Filter")
     local retain = ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition
     self.scrollBox:SetDataProvider(CreateDataProvider(rows), retain)
     self.empty:SetText(hint)

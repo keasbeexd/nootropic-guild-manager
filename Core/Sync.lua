@@ -976,6 +976,7 @@ function S:Init()
         S.readyFor = key
         S:CanonicalizeSaved()
         S:PurgeUnknown()
+        if ns.Bank and ns.Bank.Purge then ns.Bank:Purge() end
         S:PruneAudit()
         S:PruneExpired()
         S:RebuildAll()

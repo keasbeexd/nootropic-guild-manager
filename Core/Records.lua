@@ -31,6 +31,7 @@
       PS:<member>          sharing choices others must respect ("together")
       HF:<member>          Hall of Fame statistics
       BH:<member>          bank donations their copy read from the guild bank logs (Services/BankFame.lua)
+      BL:<member>          the guild bank log entries their copy has kept, newest first (3.6.5, Services/BankFame.lua)
       HX:<member>          left out of the Hall of Fame: "1" ("" = shown)
       HW:<month>           that month's champions: "quests=Name,Name;kills=Name"
       HA:<month>           that month's champions were announced: "<time>"
@@ -104,6 +105,7 @@ S.TYPES = {
     PS = { scope = "guild",   selfOnly = true, noAudit = true, label = "Sharing choices" },
     HF = { scope = "guild",   selfOnly = true, noAudit = true, low = true, label = "Hall of Fame" },
     BH = { scope = "guild",   selfOnly = true, noAudit = true, low = true, label = "Bank donations" },
+    BL = { scope = "guild",   selfOnly = true, noAudit = true, low = true, label = "Guild bank log" },
     IR = { scope = "guild",   anyone = true, noAudit = true, ttl = 30 * 86400, label = "Install reminder" },
     HX = { scope = "guild",   officer = true, label = "Hidden from Hall of Fame" },
     HW = { scope = "guild",   officer = true, noAudit = true, label = "Hall of Fame champions" },
@@ -198,7 +200,8 @@ function S.ParseKey(key)
     elseif typ == "ES" then
         member = rest:match("^[^:]+:(.+)$")
     elseif typ == "BK" then
-        -- a bank character's stock is about that character (m: bags, bank, mail; n: its own guild's bank)
+        -- a bank character's stock is about that character (m: bags, bank, mail; n: its own guild's bank
+        -- up to 3.6.4); o<Guild> is one other guild's bank, shared by the bank characters in its value
         member = rest:match("^[mn]([^:]+):%d+$")
     elseif not NO_MEMBER[typ] then
         member = rest
@@ -784,6 +787,7 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "BD" then return self:Allowed(author, "bankneeds") end
     if typ == "BC" then return self:BankOwns(author, member) end
     if typ == "BK" then
+        if rest and rest:match("^o[^:]+:%d+$") then return self:BankOwnsShared(author, rec and rec.v) end
         if not member then return RosterEntry(author) ~= nil end -- the guild bank: any guildmate who has it open
         return self:BankOwns(author, member)
     end
@@ -818,6 +822,34 @@ function S:BankOwns(author, mule)
     local m = self:BankMules()[mule]
     if not m then return false end -- only characters the Guild Master listed
     return Same(author, mule) or Same(author, m.owner) or Same(ns.DB:RootOf(author), ns.DB:RootOf(m.owner))
+end
+
+-- 3.6.5: another guild's bank, shared by several bank characters. Page value
+-- "scanned;pages;gold;chars;body" with chars "Mulea-R,Muleb-R". The author must
+-- own one of the listed characters, and every one named must be listed.
+-- (A cleared page, "", may be written by the owner of any listed bank character.)
+function S.BankChars(v)
+    local chars = (v or ""):match("^%w+;%d+;%d*;([^;|\t\n]+);[%d:,]*$")
+    if not chars then return nil end
+    local out = {}
+    for name in chars:gmatch("[^,]+") do out[#out + 1] = name end
+    return out
+end
+
+function S:BankOwnsShared(author, v)
+    local mules = self:BankMules()
+    if (v or "") == "" then
+        for name in pairs(mules) do if self:BankOwns(author, name) then return true end end
+        return false
+    end
+    local chars = S.BankChars(v)
+    if not chars or #chars == 0 then return false end
+    local owns = false
+    for _, name in ipairs(chars) do
+        if not mules[name] then return false end
+        if self:BankOwns(author, name) then owns = true end
+    end
+    return owns
 end
 
 -- Has a request left the open list (sent, declined or cancelled)?
@@ -953,11 +985,14 @@ function S.ValidValue(typ, v)
         local at, snap = v:match("^%w*;%d*,%d*,%d*;%w*;(%w+);(.+)$")
         return at ~= nil and S.ValidValue("EV", snap)
     elseif typ == "BK" then
-        -- scanned;pages;gold;item:count,item:count
-        return v == "" or (#v <= 3600 and v:match("^%w+;%d+;%d*;[%d:,]*$") ~= nil)
+        -- scanned;pages;gold;item:count,item:count, and for o<Guild> (3.6.5) scanned;pages;gold;chars;item:count,...
+        return v == "" or (#v <= 3600 and (v:match("^%w+;%d+;%d*;[%d:,]*$") ~= nil or v:match("^%w+;%d+;%d*;[^;|\t\n]+;[%d:,]*$") ~= nil))
     elseif typ == "BH" then
         -- 3.6.2: version;month;donor~n,n,n,n,n,n/donor~...
         return v == "" or (#v <= 3600 and not v:find("[|\t\n]") and v:match("^1;%d%d%d%d%d%d;") ~= nil)
+    elseif typ == "BL" then
+        -- 3.6.5: 1;hours,kind,tab,who,item,count/...
+        return v == "" or (#v <= 3600 and not v:find("[|\t\n]") and v:match("^1;") ~= nil)
     elseif typ == "BR" then
         -- stage;requester;item;count;approved by;sent by;note
         if v == "" then return true end
@@ -1005,7 +1040,7 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
     if typ == "AN" and (rec.v or "") ~= "" and not (rec.v:match("^[ra];%d$") or rec.v:match("^q;%d+$")) then return false end
     if typ == "KP" and (rec.v or "") ~= "" and rec.v ~= "1" then return false end
     -- guild bank (3.6): BK:<g1..g8 | m<name> | n<name>>:<page>, BR:<id> and BD:<id> short ids
-    if typ == "BK" and not (rest:match("^g[1-8]:%d+$") or rest:match("^[mn][^:]+:%d+$")) then return false end
+    if typ == "BK" and not (rest:match("^g[1-8]:%d+$") or rest:match("^[mno][^:]+:%d+$")) then return false end
     if (typ == "BR" or typ == "BD") and not (rest:match("^[0-9a-z]+$") and #rest <= 14) then return false end
     if typ == "GS" and rest == "bank_on" and (rec.v or "") ~= "" and rec.v ~= "0" and rec.v ~= "1" then return false end
     if typ == "GS" and rest == "bank_mules" and (rec.v or "") ~= "" and not (#rec.v <= 900 and not rec.v:find("[|\t\n]") and rec.v:match("^[^;,]+,[^;,]+,%l*[;]?")) then return false end
@@ -1286,7 +1321,7 @@ function S:Materialize(typ, key, member, rec)
     elseif typ == "RP" then
         ns.Debounce("recipeschanged", 0.3, function() ns:Fire("RECIPES_CHANGED") end)
         return
-    elseif typ == "HF" or typ == "BH" or typ == "HX" or typ == "HW" or typ == "HA" or typ == "HB" or typ == "HC" then
+    elseif typ == "HF" or typ == "BH" or typ == "BL" or typ == "HX" or typ == "HW" or typ == "HA" or typ == "HB" or typ == "HC" then
         ns.Debounce("hofchanged", 0.5, function() ns:Fire("HALL_OF_FAME_CHANGED") end)
         return
     elseif typ == "IR" then
