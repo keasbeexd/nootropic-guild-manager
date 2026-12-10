@@ -24,6 +24,7 @@ AU.CATEGORIES = {
     { key = "DN", label = "Do Not Whisper" },
     { key = "BN", label = "Ban list" },
     { key = "BR", label = "Guild bank requests" },
+    { key = "BL", label = "Guild bank log" },
 }
 
 local GREEN, RED, GRAY = "|cff20ff20", "|cffff2020", "|cff9d9d9d"
@@ -227,6 +228,18 @@ function AU:Entries(filter)
     local out = {}
     if not ns.IsOfficer() then return out end
     local text = filter.text and ns.Trim(filter.text):lower() or ""
+    -- 3.6.5: the guild bank's deposits and withdrawals, kept by every copy (Services/BankFame.lua); only
+    -- listed when picked, so they don't bury everything else
+    if filter.category == "BL" then
+        if not ns.BankFame then return out end
+        for i, b in ipairs(ns.BankFame:Entries()) do
+            if not filter.member or filter.member == b.who then
+                local e = { id = ("BL%06d"):format(i), t = b.t, author = b.who, member = b.who, typ = "BL", old = "", new = "", ref = "", desc = ns.BankFame.Describe(b) }
+                if text == "" or (e.desc:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " Guild bank log"):lower():find(text, 1, true) then out[#out + 1] = e end
+            end
+        end
+        return out
+    end
     for _, e in ipairs(ns.Sync:AuditEntries()) do
         -- NGM Peon's bookkeeping logged by earlier test copies: not something anyone changed
         if e.typ == "GS" and ns.Sync.QUIET_SETTINGS and ns.Sync.QUIET_SETTINGS["GS:" .. (e.ref or "")] then

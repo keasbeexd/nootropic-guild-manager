@@ -2,6 +2,15 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.5
+
+- **The Guild Bank Stock view scales to any number of bank characters.** One grid of every item from every source, one icon per item with the summed count. Hover shows where each part is held ("Mulename (Jim's): 20", newest scan first, the guild bank first); your own bank characters are green. A **Filter** button (like Find's) narrows it to the guild bank, to chosen bank characters, to one owner, or leaves out other guilds' banks, and Sort has Name, Quality and Type. A line next to it says how many sources, and hover lists them with their scan age. The grid lays itself out again when you resize the window.
+- **Officers see who holds a requested item.** Each open request shows "Held by: ..." from the current stock. Who may handle requests is still the Approve and send permission.
+- **Several bank characters in one other guild are one source.** They share "Tradeguild's bank (Mulea, Muleb)", counted once, instead of doubling it. Removing one keeps the source while another is still in it.
+- **Removing a bank character deletes what it left.** Its stock pages, its answer and what it saw are removed from your saved data (every copy does this by itself); the same when its owner stops sharing. The Remove confirmation says so. A 3.6.4 copy doesn't know other guilds' shared banks and won't show them until it updates.
+- **The guild bank log is kept and shared.** The game's log holds only the last 25 entries a tab, so every copy that opens the guild bank now keeps every deposit, withdrawal, move and repair it reads (with an estimated time), shares them with the guild, and merges what others share, so no one has to be there to catch an entry. The Audit has a new **Guild bank log** filter. The Gold donated and Items donated cards are counted from this merged log; entries are kept as long as the Audit keeps its own (they then fold into each person's totals, which are kept for good), and the totals from 3.6.4 and earlier carry over unchanged. The log goes to the whole guild, from the tabs the person who read it can view. A 3.6.4 copy ignores it.
+- **NGM Peon's dashboard** has the same Stock (with Filter and "Held by"), and now offers Keep me signed in and Sign out everywhere. New file content only; restart the game fully after updating.
+
 ## 3.6.4
 
 - **Requests are private to who can act on them.** The Requests view shows the whole guild's open requests only to ranks that can approve them; everyone else sees their own (and their alts'). NGM Peon's Guild Bank page does the same.

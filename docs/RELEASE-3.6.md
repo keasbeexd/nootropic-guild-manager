@@ -30,7 +30,7 @@ A Bank tab in the NGM Addon (and a read-only Guild Bank tab on NGM Peon's dashbo
 
 | View | Who | What |
 |---|---|---|
-| Stock | see-the-bank ranks | searchable grid of everything the guild holds, like the game's guild bank: hover for the item and where it is held, right click to Request |
+| Stock | see-the-bank ranks | searchable grid of everything the guild holds, like the game's guild bank: one icon per item with the summed count; hover for where each part is held (your own bank characters in green), right click to Request; a Filter (guild bank, bank characters, one owner, other guilds' banks) and Sort (3.6.5) |
 | Requests | members and officers | ask for an item, officers approve and mark it sent |
 | Needs | everyone sees, officers post | what the guild wants donated, against what the stock holds |
 | Guild Bank settings | ranks the Guild Master lets in | the sources (mules and what each reads), per-rank request limits |
@@ -110,7 +110,14 @@ Any number, each its own line in the Stock view:
 
 - **The guild bank**, one source per tab.
 - **Mules**: any number, from any number of owners (accounts), in this
-  guild, in another guild, or in none.
+  guild, in another guild, or in none. The mixed grid adds them all; the
+  Filter picks which to show.
+- **Another guild's bank** (3.6.5): bank characters in the same other guild
+  share one source, `o<Guild>`, named with the characters in it. The newest
+  scan wins, so two of them never double it. It is shown while one of its
+  characters is still listed and sharing.
+- **Removing a bank character** deletes its pages, its answer and what its
+  owner's characters saw, on every copy by itself (`BK:Purge`).
 
 ### The guild bank
 

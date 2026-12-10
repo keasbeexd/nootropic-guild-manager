@@ -74,6 +74,8 @@ shape (names settled in the build, in `Core/Records.lua`):
 |---|---|---|
 | `BH:<member>` | `1;<month>;<donor>~<g all>,<g this>,<g last>,<i all>,<i this>,<i last>/...` (base 36, capped at 3500 bytes, biggest donors kept) | one per copy that read the log; boards take the higher number per donor |
 
+3.6.5: the totals are counted from a kept log. Each copy keeps every entry it reads (all kinds, money and item tabs; time estimated from the game's "hours ago"), and shares them as `BL:<member>` = `1;<hours>,<kind>,<tab>,<who>,<item>,<count>/...` (base 36, newest first, capped at 3500 bytes; kind d deposit, w withdraw, m move, r repair, f withdrawn for a tab, b tab bought; tab 0 is the money log). Copies merge entries one to one when kind, tab, person, item and count match within two hours. Totals = the 3.6.4 tally (kept as the base; the first read after updating is marked old so it isn't counted twice) plus the kept deposits; entries older than the Audit's retention fold into the tally. The Audit's **Guild bank log** filter lists them.
+
 Own sync lane is not needed (selfOnly, low lane). The hub reads it from the update code (BH is in the bank list) and fills the cards for Peon guilds.
 The cards are added to `HF.STATS` as computed cards, so the switches, the
 Hall of Fame tab, the posts and Options pick them up like any other card.
