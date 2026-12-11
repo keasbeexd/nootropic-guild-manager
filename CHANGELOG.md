@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.7
+
+- **The guild bank is noticed however the game says it opened.** A report (#133) showed a copy that received the bank's logs but never the game's "guild bank opened" event, so it never read them and the Gold donated and Items donated cards stayed blank. The Hall of Fame log, the guild bank item scan and `/ngm bankdebug` now also notice the bank from the game's interaction event and from the bank window itself, whichever comes first. The deposits already in the log at a copy's first read are still not counted (earlier versions counted them), so make one deposit after the first read. The `/ngm bankdebug` report now lists which signals told your copy the bank opened.
+
 ## 3.6.6
 
 - **`/ngm bankdebug` (or `/ngm banktest`): a report for guild bank problems.** It opens the `/ngm bug` window with a Guild bank part: whether the game's bank functions exist, how often the bank opened and the game answered, what each log held (counts by kind, no names), what your copy kept and counted, what it shared and why not when it didn't, and what the Hall of Fame shows for your character. Open the guild bank first and the command reads the logs again (about 15 seconds) so the report is live. Copy it into a bug report; it holds no names. `/ngm bug` now has the same part whenever the Guild Bank is on.

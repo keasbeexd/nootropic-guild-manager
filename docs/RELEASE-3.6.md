@@ -122,7 +122,9 @@ Any number, each its own line in the Stock view:
 ### The guild bank
 
 - Scanned when someone who may see a tab opens the guild bank (event
-  `GUILDBANKFRAME_OPENED`, then `GetGuildBankTabInfo`, `GetGuildBankItemInfo`,
+  `GUILDBANKFRAME_OPENED`, or from 3.6.7 also the interaction manager's
+  GuildBanker event or the bank window showing, whichever comes first;
+  then `GetGuildBankTabInfo`, `GetGuildBankItemInfo`,
   `GetGuildBankItemLink`, `GetGuildBankMoney`; checked on Forever's UI
   source, branch `forever`, 2026-12-09).
 - Only the tabs that player may view are written. A tab nobody could see

@@ -411,7 +411,7 @@ A note on trust: every copy of the NGM Addon checks each change it receives agai
 | `/ngm bans` | the guild's ban list (ranks the Guild Master allows) |
 | `/ngm mules` | the Guild Bank's "My bank characters": change what each of your bank characters shares |
 | `/ngm bug` | a report of what went wrong (anything the game blocked, the NGM Addon's own errors, versions, which options are on), to copy into a bug report; nothing personal. `/ngm bug log` tries to turn on the game's own detailed log |
-| `/ngm bankdebug` (or `/ngm banktest`) | the same window with a Guild bank part: what your copy read from the guild bank's logs, what it counted and what it shared, for a bug report about the guild bank or the donation cards. Open the guild bank first for a live read (about 15 seconds). Counts only: no names |
+| `/ngm bankdebug` (or `/ngm banktest`) | the same window with a Guild bank part: what your copy read from the guild bank's logs, what it counted and what it shared, for a bug report about the guild bank or the donation cards. Open the guild bank first for a live read (about 15 seconds). It also says which signals told your copy the bank opened. Counts only: no names |
 | `/ngm diag` | report what the Guild & Communities shortcut, the guild roster hooks and the /who whisper buttons and the Invite prompt can see, and which name and version the NGM Addon uses for you |
 | `/ngm sync` | sync now and show sync stats |
 | `/ngm reload` | With NGM Desktop installed: Reload and Sync (a `/reload` that sends your changes to NGM Peon and brings its news in) |

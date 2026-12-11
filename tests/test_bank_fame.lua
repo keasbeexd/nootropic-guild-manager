@@ -218,4 +218,19 @@ do
   GetNumGuildBankMoneyTransactions = nil
   check("a missing function is named", BF:Report(false):find("GetNumGuildBankMoneyTransactions", 1, true) ~= nil, true)
 end
+-- the bank opening without GUILDBANKFRAME_OPENED (3.6.6 report): the window and the interaction event are enough
+do
+  BF.open = false
+  BF.session.via = nil
+  GuildBankFrame = { IsShown = function() return true end }
+  check("a shown bank window counts as open", BF:IsOpen(), true)
+  check("and the report says which signal told it", BF:Report(false):find("window 1", 1, true) ~= nil, true)
+  BF:Closed("window")
+  check("closing from the window closes it", BF.open, false)
+  BF:Opened("interaction")
+  BF:Opened("event")
+  check("the first signal wins, the second is only counted", BF.session.opened >= 1 and BF.open, true)
+  BF:Closed("interaction")
+  GuildBankFrame = nil
+end
 print("OK")

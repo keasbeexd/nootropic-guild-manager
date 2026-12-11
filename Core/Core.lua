@@ -494,7 +494,7 @@ SlashCmdList.NOOTROPICGM = function(msg)
         ns.BankMules:Open()
     elseif cmd == "bankdebug" or cmd == "banktest" then
         -- 3.6.6: what this copy sees of the guild bank logs and does with them, in the bug report window
-        if ns.BankFame.open then
+        if ns.BankFame:IsOpen() then
             ns:Print("Reading the guild bank's logs, about 15 seconds. Keep the guild bank open.")
             ns.BankFame:Start(function() ns.BugReport:Open("live") end)
         else
