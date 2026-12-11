@@ -2,6 +2,12 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.8
+
+- **Rank Tools: member rules can ask for Social Butterfly hours and for being linked.** The Add a member rule form in Auto-Rank Rules only had days and level, though NGM Peon's dashboard has had Social Butterfly hours (30 days) and Must be linked all along, and rules made there already showed in the list. With NGM Peon connected, the form now has a Social Butterfly hours box and a Must be linked tick, so those rules can be made in game too and show on the dashboard. Without NGM Peon the two are hidden, as the game can't judge them.
+
+- **Auto-ranks are the Guild Master's.** The rules, Suggest changes from the rules and the quiet days are now changed by the Guild Master only, in game and on NGM Peon's dashboard (before, whoever had the Use the rank tools row). With Suggest changes on, every copy whose rank has that row is also told in game when the rules would move someone (once per change, at most every 10 minutes), alongside NGM Peon's officer channel post. The NGM Peon part needs the hub update that goes live with this release.
+
 ## 3.6.7
 
 - **The guild bank is noticed however the game says it opened.** A report (#133) showed a copy that received the bank's logs but never the game's "guild bank opened" event, so it never read them and the Gold donated and Items donated cards stayed blank. The Hall of Fame log, the guild bank item scan and `/ngm bankdebug` now also notice the bank from the game's interaction event and from the bank window itself, whichever comes first. The deposits already in the log at a copy's first read are still not counted (earlier versions counted them), so make one deposit after the first read. The `/ngm bankdebug` report now lists which signals told your copy the bank opened.

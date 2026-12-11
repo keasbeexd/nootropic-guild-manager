@@ -27,7 +27,7 @@ assert(RT.Lines("X Y", 5, 4)[1] == "/gbefoerdern X Y", "the game's own (localize
 function ns.Split(str, sep) local t = {} for x in (str .. sep):gmatch("(.-)" .. sep) do t[#t + 1] = x end return t end
 -- records, as the guild's store holds them
 local store, peonOwn, NOW = {}, {}, 1800000000
-local mayUse, peonGuild = true, false
+local mayUse, peonGuild, isGM = true, false, true
 ns.Sync = {
   Store = function() return store end, PeonOwn = function() return peonOwn end,
   Plan = function(_, k) return store[k] or peonOwn[k] end, Get = function(_, k) return store[k] end,
@@ -35,7 +35,7 @@ ns.Sync = {
   Base36 = function(n) return tostring(n) end, PeonGuild = function() return peonGuild end,
 }
 local mains = {}
-ns.DB = { Now = function() return NOW end, HasPerm = function(_, k) return k == "ranktools" and mayUse end,
+ns.DB = { IsGuildMaster = function() return isGM end, Now = function() return NOW end, HasPerm = function(_, k) return k == "ranktools" and mayUse end,
   RootOf = function(_, full) return mains[full] or full end,
   GuildRanks = function() local r = {} for i = 0, 7 do r[#r + 1] = { index = i, name = "R" .. i } end return r end }
 ns.PlayerFullName = function() return "Gm Boss" end
@@ -56,10 +56,10 @@ assert(RT.DecodeRule("x", "a;1;1;7").kind == "alts" and RT.DecodeRule("x", "a;2;
 assert(RT.DecodeRule("x", "m;5;6;;;;0") == nil, "members rules only promote")
 assert(RT.DecodeRule("x", "a;1;1;0") == nil, "never to the Guild Master's rank")
 
--- writing rules needs the rank tools row
-mayUse = false
+-- writing rules and settings is the Guild Master's (3.6.8), even for a rank with the rank tools row
+mayUse, isGM = true, false
 assert(RT:AddRule({ kind = "alts", hi = 2, lo = 4, to = 7 }) == nil and next(store) == nil)
-mayUse = true
+mayUse, isGM = true, true
 assert(RT:AddRule({ kind = "members", from = 6, to = 5, level = 10, link = false }))
 assert(RT:AddRule({ kind = "alts", hi = 2, lo = 4, to = 7 }))      -- alts of raiders etc. -> 7
 assert(RT:AddRule({ kind = "alts", hi = 1, lo = 1, to = 2 }))      -- officers' alts -> 2

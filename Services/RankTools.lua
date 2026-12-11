@@ -166,15 +166,18 @@ end
 
 function RT:MayUse() return ns.DB:HasPerm("ranktools") end
 
+-- The settings and the rules are the Guild Master's (3.6.8); the marks and the window stay with the rank tools row.
+function RT:MayEdit() return ns.DB:IsGuildMaster() end
+
 function RT:SaveSettings(enabled, quietDays)
-    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    if not self:MayEdit() then return nil, "Only the Guild Master changes the auto-ranks." end
     if quietDays and (quietDays < self.QUIET_MIN or quietDays > self.QUIET_MAX) then return nil, "Quiet days: 7 to 365, or empty for off." end
     return ns.Sync:Set("AR:settings", (enabled and "1" or "0") .. ";" .. (quietDays and tostring(quietDays) or ""))
 end
 
 -- A new rule (a members rule replaces any for the same starting rank, as on NGM Peon).
 function RT:AddRule(r)
-    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    if not self:MayEdit() then return nil, "Only the Guild Master changes the auto-ranks." end
     local v = self.EncodeRule(r)
     if not self.DecodeRule("x", v) then return nil, "That rule doesn't work." end
     local id
@@ -187,7 +190,7 @@ function RT:AddRule(r)
 end
 
 function RT:DeleteRule(id)
-    if not self:MayUse() then return nil, "Only those who may use the rank tools (Permissions) change auto-ranks." end
+    if not self:MayEdit() then return nil, "Only the Guild Master changes the auto-ranks." end
     return ns.Sync:Set("AR:" .. id, "")
 end
 
@@ -345,4 +348,29 @@ function RT:KickLines(members)
         else skipped = skipped + 1 end
     end
     return lines, skipped
+end
+
+------------------------------------------------------------------------
+-- The in-game notice (3.6.8): with Suggest promotions on, every copy whose
+-- rank may use the rank tools is told who the rules would move, as NGM
+-- Peon tells the officer channel. Once per change, at most every 10 minutes.
+------------------------------------------------------------------------
+local lastTold, lastSig = 0, ""
+local function Tell()
+    if not (RT:Settings().enabled and RT:MayUse()) then return end
+    local ev = RT:Evaluate()
+    if #ev.suggestions == 0 then lastSig = "" return end
+    local parts = {}
+    for _, s in ipairs(ev.suggestions) do parts[#parts + 1] = s.e.full .. ">" .. s.to end
+    table.sort(parts)
+    local sig = table.concat(parts, ",")
+    local now = ns.DB:Now()
+    if sig == lastSig or now - lastTold < 600 then return end
+    lastSig, lastTold = sig, now
+    ns:Print(("Rank Tools: %d %s the auto-rank rules would move. Open Rank Tools (/ngm ranktools) to apply %s."):format(
+        #ev.suggestions, #ev.suggestions == 1 and "member" or "members", #ev.suggestions == 1 and "it" or "them"))
+end
+function RT:Init()
+    ns:On("ROSTER_UPDATED", function() ns.Debounce("ranktoolstell", 8, Tell) end)
+    ns:On("RANKS_CHANGED", function() ns.Debounce("ranktoolstell", 8, Tell) end)
 end
