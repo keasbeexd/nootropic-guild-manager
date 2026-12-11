@@ -578,6 +578,12 @@ function BF:ReportLines(live)
 
     add("This session: bank opened %d times (last %s), closed %d, log updates from the game %d, read cycles %d, reads done %d.",
         S.opened, Ago(S.openedAt, now), S.closed, S.updates, S.starts, S.reads)
+    do
+        local v = {}
+        for k, n in pairs(S.via or {}) do v[#v + 1] = k .. " " .. n end
+        table.sort(v)
+        add("Opening and closing signals seen: %s.", #v > 0 and table.concat(v, ", ") or "none (no sign of the bank window at all)")
+    end
     add("Tabs known when the bank opened: %s. Logs asked for: %s.", S.tabsAtOpen and tostring(S.tabsAtOpen) or "no read this session",
         S.queried and #S.queried > 0 and table.concat(S.queried, ",") or "none")
     add("Last send: %s (%s).", S.publish or "none this session", Ago(S.publishAt, now))
@@ -642,19 +648,61 @@ function BF:Report(live)
     return table.concat(self:ReportLines(live), "\n")
 end
 
+-- The guild bank opened or closed. The game can say so in more than one way, and a client may use
+-- only some of them (a 3.6.6 report showed logs arriving but GUILDBANKFRAME_OPENED never): the event,
+-- the interaction manager's event and the bank window itself all lead here; the first one wins.
+local function Via(via)
+    local S = BF.session
+    S.via = S.via or {}
+    S.via[via] = (S.via[via] or 0) + 1
+end
+
+function BF:Opened(via)
+    Via(via)
+    if self.open then return end
+    local S = self.session
+    self.open = true
+    S.opened, S.openedAt = S.opened + 1, ns.DB:Now()
+    if via ~= "event" and ns.BankScan and ns.BankScan.StartGuildBank then ns.BankScan:StartGuildBank() end
+    self:Start()
+end
+
+function BF:Closed(via)
+    Via(via)
+    if not self.open then return end
+    self.session.closed = self.session.closed + 1
+    self.open = false
+    if self:Available() then self:ReadAll() self:Publish() end
+end
+
+-- Is the bank window up right now, whether or not an event said so?
+function BF:IsOpen()
+    if self.open then return true end
+    local f = _G.GuildBankFrame
+    if f and f.IsShown and f:IsShown() then self:Opened("window") return true end
+    return false
+end
+
+local hooked
+local function HookWindow()
+    local f = _G.GuildBankFrame
+    if hooked or not (f and f.HookScript) then return end
+    hooked = true
+    f:HookScript("OnShow", function() BF:Opened("window") end)
+    f:HookScript("OnHide", function() BF:Closed("window") end)
+    if f:IsShown() then BF:Opened("window") end
+end
+
 function BF:Init()
-    ns:RegisterEvent("GUILDBANKFRAME_OPENED", function()
-        BF.open = true
-        BF.session.opened, BF.session.openedAt = BF.session.opened + 1, ns.DB:Now()
-        BF:Start()
-    end)
-    ns:RegisterEvent("GUILDBANKFRAME_CLOSED", function()
-        BF.session.closed = BF.session.closed + 1
-        if BF.open then
-            BF.open = false
-            if BF:Available() then BF:ReadAll() BF:Publish() end
-        end
-    end)
+    ns:RegisterEvent("GUILDBANKFRAME_OPENED", function() BF:Opened("event") end)
+    ns:RegisterEvent("GUILDBANKFRAME_CLOSED", function() BF:Closed("event") end)
+    local kind = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
+    if kind then
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(t) if t == kind then BF:Opened("interaction") end end)
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(t) if t == kind then BF:Closed("interaction") end end)
+    end
+    ns:RegisterEvent("ADDON_LOADED", function(name) if name == "Blizzard_GuildBankUI" then HookWindow() end end)
+    HookWindow()
     ns:RegisterEvent("GUILDBANKLOG_UPDATE", function()
         BF.session.updates = BF.session.updates + 1
         if BF.open then BF.dirty = true end
