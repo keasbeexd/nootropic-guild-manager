@@ -329,10 +329,18 @@ function BF:Entries()
     return out
 end
 
-local function Coins(copper)
-    if GetCoinTextureString then return GetCoinTextureString(copper) end
+-- Copper as the game's coin text. Newer clients only have it as C_CurrencyInfo.GetCoinTextureString
+-- (the global is gone, 3.6.9); fall back to plain text so a missing function never breaks a window.
+function ns.CoinText(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    local fn = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+    if type(fn) == "function" then
+        local ok, text = pcall(fn, copper)
+        if ok and text then return text end
+    end
     return ("%dg %ds %dc"):format(math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100)
 end
+local Coins = ns.CoinText
 
 -- One entry as a line: "Mira deposited 20x [item] (tab 2)"
 function BF.Describe(e)
@@ -574,6 +582,9 @@ function BF:ReportLines(live)
         "GetGuildBankTransaction", "QueryGuildBankLog", "GetNumGuildBankTabs", "GetGuildBankTabInfo" }) do
         if type(_G[name]) ~= "function" then api[#api + 1] = name end
     end
+    if not (C_CurrencyInfo and type(C_CurrencyInfo.GetCoinTextureString) == "function") and type(GetCoinTextureString) ~= "function" then
+        api[#api + 1] = "GetCoinTextureString (shown as plain text)"
+    end
     add("Game functions missing: %s.", #api > 0 and table.concat(api, ", ") or "none")
 
     add("This session: bank opened %d times (last %s), closed %d, log updates from the game %d, read cycles %d, reads done %d.",
@@ -622,8 +633,8 @@ function BF:ReportLines(live)
         for _, r in pairs(totals) do donorsNow = donorsNow + 1 gold, items = gold + r[1], items + r[4] end
         local mine = totals[me]
         add("This copy's totals: %d donors, %s gold donated, %d items. This character's own: %s.", donorsNow,
-            GetCoinTextureString and GetCoinTextureString(gold) or tostring(gold), items,
-            mine and ("%s, %d items"):format(GetCoinTextureString and GetCoinTextureString(mine[1]) or tostring(mine[1]), mine[4]) or "none")
+            Coins(gold), items,
+            mine and ("%s, %d items"):format(Coins(mine[1]), mine[4]) or "none")
     else
         add("This copy has no guild data yet.")
     end
@@ -639,7 +650,7 @@ function BF:ReportLines(live)
         ownLog and ownLog ~= "" and (#ownLog .. " bytes, valid " .. YN(ns.Sync.ValidValue("BL", ownLog))) or "none", bh, bl)
     local board = self:For(me, "all")
     add("Shown for this character on the Hall of Fame (all time): gold %s, items %s.",
-        board and board.bankgold and (GetCoinTextureString and GetCoinTextureString(board.bankgold) or tostring(board.bankgold)) or "none",
+        board and board.bankgold and Coins(board.bankgold) or "none",
         board and board.bankitems and tostring(board.bankitems) or "none")
     return L
 end
