@@ -193,6 +193,7 @@ do
   GetNumGuildBankTabs = function() return 1 end
   GetGuildBankTabInfo = function() return "Tab", "icon", true end
   QueryGuildBankLog = function() end
+  C_CurrencyInfo = { GetCoinTextureString = function(c) return c .. "c" end }
   BF:ReadAll()
   BF:Publish()
   local r = BF:Report(true)
@@ -209,6 +210,11 @@ do
   check("it says what was sent", r:find("donation record written", 1, true) ~= nil, true)
   check("it holds no names", r:find("Secret Donor", 1, true) == nil and r:find("Other Guy", 1, true) == nil, true)
   check("no functions missing", r:find("Game functions missing: none", 1, true) ~= nil, true)
+  check("coin text uses the C_CurrencyInfo function", ns.CoinText(12345), "12345c")
+  -- 3.6.9: a client without the global or the namespaced function must not break the Stock view (#137)
+  C_CurrencyInfo, GetCoinTextureString = nil, nil
+  check("coin text falls back to plain text", ns.CoinText(123456), "12g 34s 56c")
+  check("the report says the coin function is missing", BF:Report(true):find("GetCoinTextureString (shown as plain text)", 1, true) ~= nil, true)
   -- without the bank open and without a read
   guild.bankFame = nil
   local r2 = BF:Report(false)

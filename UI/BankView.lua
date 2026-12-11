@@ -592,7 +592,7 @@ function BV:BuildRows(B, mayManage)
         local count
         rows, count = self:StockRows()
         local gold = B:Gold()
-        self.info:SetText(gold and ("Bank gold: " .. GetCoinTextureString(gold)) or "")
+        self.info:SetText(gold and ("Bank gold: " .. ns.CoinText(gold)) or "")
         hint = count == 0 and "No stock yet. Open the guild bank, or log in a bank character (its owner must agree first)." or ""
     elseif self.view == "requests" then
         rows = self:RequestRows()
