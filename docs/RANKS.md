@@ -62,10 +62,13 @@ rules, and Rank Tools applies their suggestions with a click. Kinds:
   in the officer channel, "▼ Clifton Umbra (Trial) hasn't been active in game
   or on Discord for 14 days.", also shows in Rank Tools' **Notices**.
 
-Who edits the rules (user, 2026-12-01): **the Use the rank tools row**, on
-both sides. Auto-ranks count as a rank tool: on the dashboard, the rules
-and auto-rank settings are for those whose best rank has the row (the
-Guild Master always), no longer every manager.
+Who edits the rules (user, 2026-12-11, 3.6.8): **the Guild Master only**, on
+both sides: the rules, **Suggest changes from the rules** and the quiet days.
+Before 3.6.8 it was whoever the Use the rank tools row allowed; that row now
+only decides who sees the suggestions and uses Rank Tools. When Suggest
+changes is on, every copy whose rank has the row is told in game ("Rank
+Tools: 3 members the auto-rank rules would move", once per change, at most
+every 10 minutes), and NGM Peon posts the same to its officer channel.
 
 Without NGM Peon (user, 2026-12-01): the rules work in game on their own,
 with the conditions the game knows; Social Butterfly hours and "linked"

@@ -218,7 +218,7 @@ function RV:BuildRuleForm()
     local p = CreateFrame("Frame", nil, self.content)
     p:SetPoint("TOPLEFT", 0, 0)
     p:SetPoint("RIGHT", self.content, "RIGHT", 0, 0)
-    p:SetHeight(196)
+    p:SetHeight(222)
     p:Hide()
     self.ruleForm = p
 
@@ -281,23 +281,35 @@ function RV:BuildRuleForm()
     ll:SetPoint("LEFT", days, "RIGHT", 8, 0)
     local level = NumberBox(p, 30)
     level:SetPoint("LEFT", ll, "RIGHT", 8, 0)
+    -- what only NGM Peon knows: Social Butterfly hours and linked (shown with it)
+    local hl = Label(p, "Social Butterfly hours (30 days)")
+    hl:SetPoint("TOPLEFT", 8, -130)
+    local hours = NumberBox(p, 30)
+    hours:SetPoint("LEFT", hl, "RIGHT", 8, 0)
+    local linked = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
+    linked:SetSize(22, 22)
+    linked:SetPoint("LEFT", hours, "RIGHT", 14, 0)
+    local lkl = Label(p, "Must be linked")
+    lkl:SetPoint("LEFT", linked, "RIGHT", 4, 0)
+    self.peonOnly = { hl, hours, linked, lkl }
     local addM = W.Button(p, "Add", 54, 22)
     addM:SetPoint("LEFT", level, "RIGHT", 8, 0)
     addM:SetScript("OnClick", function()
         if not (F.mFrom and F.mTo) or F.mTo >= F.mFrom then ns:Print("Rank Tools: pick a lower rank first, then the higher one they go up to.") return end
-        local ok, err = rt:AddRule({ kind = "members", from = F.mFrom, to = F.mTo, days = tonumber(days:GetText()), level = tonumber(level:GetText()), link = false })
+        local ok, err = rt:AddRule({ kind = "members", from = F.mFrom, to = F.mTo, days = tonumber(days:GetText()), level = tonumber(level:GetText()),
+            hours = hl:IsShown() and tonumber(hours:GetText()) or nil, link = hl:IsShown() and linked:GetChecked() and true or false })
         if not ok and err then ns:Print(err) return end
-        days:SetText(""); level:SetText("")
+        days:SetText(""); level:SetText(""); hours:SetText(""); linked:SetChecked(false)
     end)
     local mh = p:CreateFontString(nil, "OVERLAY", "NGMFontDimSmall")
-    mh:SetPoint("TOPLEFT", 8, -126)
-    mh:SetText("Someone on the first rank goes up to the second after that many days in the guild and that level (empty: any).")
+    mh:SetPoint("TOPLEFT", 8, -152)
+    mh:SetText("Goes up once every filled-in condition is met (empty: any). Hours and linked need NGM Peon.")
     self.mFrom, self.mTo = mFrom, mTo
 
     -- an alts rule: the same order, lowest rank first
-    Head("Add an alts rule", -150)
+    Head("Add an alts rule", -176)
     local al = Label(p, "Alts of mains on")
-    al:SetPoint("TOPLEFT", 8, -172)
+    al:SetPoint("TOPLEFT", 8, -198)
     local aLo = Picker(p, 110, "Mains from rank (lowest)", function() return F.aLo end, function(i) F.aLo = i end)
     aLo:SetPoint("LEFT", al, "RIGHT", 6, 0)
     local atl = Label(p, "up to")
@@ -445,10 +457,10 @@ function RV:ShowSuggestions()
             tick = on, enabled = can, onTick = function(v) RV.ticked[full] = v; RV:Refresh() end,
             menu = function() return { { text = sg.e.short, isTitle = true }, { text = "Keep as is (the rules skip them)", func = function() rt:SetKept(full, true) end } } end })
     end
-    if #ev.suggestions == 0 then self:Row(GRAY .. (s.enabled and "Nobody to change." or "Off: turn it on under Auto-Rank Rules.") .. "|r") end
+    if #ev.suggestions == 0 then self:Row(GRAY .. (s.enabled and "Nobody to change." or "Off: the Guild Master turns it on under Auto-Rank Rules.") .. "|r") end
     self:Heading(("Quiet (%d)"):format(#ev.notices))
     for _, nt in ipairs(ev.notices) do self:Row(rt.NoticeLine(nt)) end
-    if #ev.notices == 0 then self:Row(GRAY .. (s.quietDays and "Nobody quiet." or "Off: set the days under Auto-Rank Rules.") .. "|r") end
+    if #ev.notices == 0 then self:Row(GRAY .. (s.quietDays and "Nobody quiet." or "Off: the Guild Master sets the days under Auto-Rank Rules.") .. "|r") end
     local kept = {}
     for _, e in ipairs(ns.Roster.members or {}) do if rt:Kept(e.full) then kept[#kept + 1] = e end end
     if #kept > 0 then
@@ -528,13 +540,14 @@ function RV:ShowRules()
     local rt = RT()
     local s = rt:Settings()
     local peon = ns.Sync.PeonGuild and ns.Sync:PeonGuild()
-    self.intro:SetText("The same rules as NGM Peon's dashboard: changed here or there, both follow." .. (peon and " Where NGM Peon posts its notices is set on its dashboard." or ""))
-    local may = rt:MayUse()
+    self.intro:SetText("The same rules as NGM Peon's dashboard: changed here or there, both follow. Only the Guild Master changes them." .. (peon and " Where NGM Peon posts its notices is set on its dashboard." or ""))
+    local may = rt:MayEdit()
     self.promoteCheck:SetChecked(s.enabled)
     self.quietBtn:SetText(s.quietDays and (s.quietDays .. " days") or "Off")
     for _, b in ipairs({ self.mFrom, self.mTo, self.aLo, self.aHi, self.aTo }) do b.Update() end
     for _, w in ipairs({ self.promoteCheck, self.quietBtn }) do w:SetEnabled(may) end
-    self.rowTop = 200
+    for _, w in ipairs(self.peonOnly) do w:SetShown(peon and true or false) end
+    self.rowTop = 226
     self:Heading("Rules")
     local rules = rt:Rules()
     for _, r in ipairs(rules) do

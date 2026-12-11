@@ -771,7 +771,7 @@ function S:PermitsAuthor(typ, author, member, rest, rec)
     if typ == "L" then return self:Allowed(author, "officerlog") end
     -- 3.5 rank tools: rules and keep-as-is marks from whoever may use them
     -- (rules from before 3.5 are NGM Peon's); notices only from NGM Peon
-    if typ == "AR" then return Same(author, S.PEON) or self:Allowed(author, "ranktools") end
+    if typ == "AR" then return Same(author, S.PEON) or IsGuildMaster(author) end
     if typ == "KP" then return self:Allowed(author, "ranktools") end
     if typ == "AN" then return Same(author, S.PEON) end
     -- 3.6 guild bank: requests by the member (or NGM Peon for them), moved on by
