@@ -306,25 +306,25 @@ function RV:BuildRuleForm()
     mh:SetText("Goes up once every filled-in condition is met (empty: any). Hours and linked need NGM Peon.")
     self.mFrom, self.mTo = mFrom, mTo
 
-    -- an alts rule: the same order, lowest rank first
+    -- an alts rule: highest rank first, like the saved rule (either order works)
     Head("Add an alts rule", -176)
     local al = Label(p, "Alts of mains on")
     al:SetPoint("TOPLEFT", 8, -198)
-    local aLo = Picker(p, 110, "Mains from rank (lowest)", function() return F.aLo end, function(i) F.aLo = i end)
-    aLo:SetPoint("LEFT", al, "RIGHT", 6, 0)
-    local atl = Label(p, "up to")
-    atl:SetPoint("LEFT", aLo, "RIGHT", 6, 0)
-    local aHi = Picker(p, 110, "Up to rank (highest)", function() return F.aHi end, function(i) F.aHi = i end)
-    aHi:SetPoint("LEFT", atl, "RIGHT", 6, 0)
+    local aHi = Picker(p, 110, "Mains from rank (highest)", function() return F.aHi end, function(i) F.aHi = i end)
+    aHi:SetPoint("LEFT", al, "RIGHT", 6, 0)
+    local atl = Label(p, "to")
+    atl:SetPoint("LEFT", aHi, "RIGHT", 6, 0)
+    local aLo = Picker(p, 110, "To rank (lowest)", function() return F.aLo end, function(i) F.aLo = i end)
+    aLo:SetPoint("LEFT", atl, "RIGHT", 6, 0)
     local gl = Label(p, "go on")
-    gl:SetPoint("LEFT", aHi, "RIGHT", 6, 0)
+    gl:SetPoint("LEFT", aLo, "RIGHT", 6, 0)
     local aTo = Picker(p, 100, "Their alts go on", function() return F.aTo end, function(i) F.aTo = i end, function(i) return i ~= 0 end)
     aTo:SetPoint("LEFT", gl, "RIGHT", 6, 0)
     local addA = W.Button(p, "Add", 54, 22)
     addA:SetPoint("LEFT", aTo, "RIGHT", 8, 0)
     addA:SetScript("OnClick", function()
-        if not (F.aLo and F.aHi and F.aTo) or F.aHi > F.aLo then ns:Print("Rank Tools: pick the mains' lowest rank, then their highest, then the alts' rank.") return end
-        local ok, err = rt:AddRule({ kind = "alts", hi = F.aHi, lo = F.aLo, to = F.aTo })
+        if not (F.aLo and F.aHi and F.aTo) then ns:Print("Rank Tools: pick the mains' two ranks, then the alts' rank.") return end
+        local ok, err = rt:AddRule({ kind = "alts", hi = math.min(F.aHi, F.aLo), lo = math.max(F.aHi, F.aLo), to = F.aTo })
         if not ok and err then ns:Print(err) end
     end)
     self.aLo, self.aHi, self.aTo = aLo, aHi, aTo
@@ -553,7 +553,7 @@ function RV:ShowRules()
     for _, r in ipairs(rules) do
         local text
         if r.kind == "alts" then
-            text = ("Alts of mains on %s go on %s"):format(r.hi == r.lo and RankName(r.lo) or (RankName(r.lo) .. " up to " .. RankName(r.hi)), RankName(r.to))
+            text = ("Alts of mains on %s go on %s"):format(r.hi == r.lo and RankName(r.lo) or (RankName(r.hi) .. " to " .. RankName(r.lo)), RankName(r.to))
         else
             local parts = {}
             if r.days then parts[#parts + 1] = r.days .. "+ days" end

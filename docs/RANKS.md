@@ -50,10 +50,10 @@ rules, and Rank Tools applies their suggestions with a click. Kinds:
 
 - **Members:** "Rank A -> Rank B when" any of: days in the guild, level,
   Social Butterfly hours (last 30 days), linked to NGM Peon (today's rules).
-- **Alts:** "Alts whose main is on Rank A (lowest) up to Rank B -> Rank X"
-  (both kinds are entered lowest rank first, on fixed pickers), e.g. "alts
-  of mains on Veteran to Raider -> Alt", "alts of mains on Officer to Guild
-  Master -> Officer Alt" (the real rank names). This replaces separate alt
+- **Alts:** "Alts whose main is on Rank A to Rank B -> Rank X"
+  (the two ranks go in either order; the saved rule reads highest rank
+  first, as on NGM Peon), e.g. "alts of mains on Raider to Veteran ->
+  Alt", "alts of mains on Guild Master to Officer -> Officer Alt" (the real rank names). This replaces separate alt
   rank settings. Which characters are alts comes from main/alt links; with
   NGM Peon, links between characters of one Battle.net account are verified
   and false links corrected (as since 3.0).
