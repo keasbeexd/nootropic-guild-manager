@@ -107,6 +107,10 @@ function RV:Build()
         apply:SetAttribute("macrotext", "")
         -- the game runs the macro on one half of the click (the release, for
         -- a mouse); move on only after the release, when it has run
+        -- what the button held when it was pressed (the macro it ran), to compare in Ran
+        apply:HookScript("PreClick", function(btn)
+            RV.heldText = btn:GetAttribute("macrotext") or ""
+        end)
         apply:HookScript("PostClick", function(_, _, down) if not down then RV:Ran() end end)
         W.Tooltip(apply, "Apply", "Runs the next changes, up to 10 a click, with the game's own /gpromote, /gdemote and /gremove. Click again until none are left.")
         self.apply = apply
@@ -577,11 +581,40 @@ function RV:SyncMacro()
     self.apply:SetAttribute("macrotext", table.concat(RT().PeekBatch(self.queue), "\n"))
 end
 
+-- 3.6.11: for 4 seconds after a click, say what the game answered (its error
+-- text or system message), since the server may refuse a step without a word in chat.
+local listenUntil = 0
+local listening = false
+function RV:ListenForReply()
+    listenUntil = (GetTime and GetTime() or 0) + 4
+    if listening then return end
+    local function say(_, ...)
+        if (GetTime and GetTime() or 0) > listenUntil then return end
+        local msg
+        for i = 1, select("#", ...) do
+            local v = select(i, ...)
+            if type(v) == "string" and v ~= "" and not v:match("^%d+$") then msg = v break end
+        end
+        if msg then ns:Print("Rank Tools: the game said: " .. msg) end
+    end
+    local a = ns:RegisterEvent("UI_ERROR_MESSAGE", say)
+    local b = ns:RegisterEvent("CHAT_MSG_SYSTEM", say)
+    listening = a or b
+end
+
 -- After a click ran its lines
 function RV:Ran()
+    -- 3.6.11: the lines may be reported as sent only if the button really held them
+    local expected = table.concat(RT().PeekBatch(self.queue), "\n")
+    if expected ~= "" and (self.heldText or "") ~= expected then
+        ns:Print(("|cffff2020Rank Tools: nothing was sent: the button held %d characters, not the %d expected. Click Apply again.|r"):format(#(self.heldText or ""), #expected))
+        self:SyncMacro()
+        return
+    end
     local ran = RT().TakeBatch(self.queue)
     if #ran == 0 then return end
     ns:Print(("Rank Tools: sent %s."):format(table.concat(ran, ", ")))
+    self:ListenForReply()
     -- a moment before the next click, so these land before the next step
     self.waitUntil = (GetTime and GetTime() or 0) + self.CLICK_GAP
     if C_Timer then C_Timer.After(self.CLICK_GAP + 0.05, function() RV:RefreshApply() end) end
