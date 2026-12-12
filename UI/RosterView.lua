@@ -437,8 +437,10 @@ function RV:BuildToolbar(page, frame)
     self.rankToolsBtn = rankTools
     -- 3.6.11: a red "!" on the button while the auto-rank rules have suggestions waiting
     local alert = rankTools:CreateFontString(nil, "OVERLAY", "NGMFontLabel")
+    local face, size, flags = alert:GetFont()
+    if face and size then alert:SetFont(face, size * 3, flags) end -- three times the label size
     alert:SetPoint("RIGHT", rankTools, "LEFT", -4, 0)
-    alert:SetText("|cffff2a2a!|r")
+    alert:SetText("|cffff2a2a!!!|r")
     alert:Hide()
     local pulse = alert:CreateAnimationGroup()
     pulse:SetLooping("BOUNCE")

@@ -88,7 +88,7 @@ Where they're worked out:
 **Rank Tools**, opened from the Find tab (for those the row allows) and
 `/ngm ranktools` (not `/ngm ranks`: that's NGM Peon's Discord command).
 While Suggest changes from the rules is on and the rules have suggestions
-waiting, a pulsing red **!** shows just left of the Rank Tools button (for those the row
+waiting, a pulsing red **!!!** shows just left of the Rank Tools button (for those the row
 allows); it goes away once the roster shows the changes made.
 
 1. **Suggestions:** everyone an auto-rank rule moves, each line "Brindle Oak:
