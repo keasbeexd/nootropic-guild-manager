@@ -2,6 +2,12 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.11
+
+- **Rank Tools: a pulsing red "!" beside the Rank Tools button (just left of it) while there are suggestions waiting.** Shown only for those who may use the rank tools, with Suggest changes from the rules on; it clears when the roster shows the changes made.
+
+- **Rank Tools: Apply only says "sent" when the button really held those lines, and shows the game's answer.** If the button's commands differ from the queue, Apply says nothing was sent and leaves the queue as it is (click again). For 4 seconds after each click, the game's error text or system message is printed as "Rank Tools: the game said: ...", since the server can refuse a step without a word in chat.
+
 ## 3.6.10
 
 - **Rank Tools: alts rules take the two ranks in either order, and read highest first.** The Add an alts rule form now goes "Alts of mains on [highest] to [lowest] go on [rank]", picking them the other way round works too, and a saved rule reads the same way, matching NGM Peon's dashboard.

@@ -435,6 +435,18 @@ function RV:BuildToolbar(page, frame)
     W.Tooltip(rankTools, "Rank Tools", "The auto-rank rules' suggestions, and setting ranks, kicking or banning many at once (Find's list as it's shown). Also /ngm ranktools.")
     rankTools:Hide()
     self.rankToolsBtn = rankTools
+    -- 3.6.11: a red "!" on the button while the auto-rank rules have suggestions waiting
+    local alert = rankTools:CreateFontString(nil, "OVERLAY", "NGMFontLabel")
+    alert:SetPoint("RIGHT", rankTools, "LEFT", -4, 0)
+    alert:SetText("|cffff2a2a!|r")
+    alert:Hide()
+    local pulse = alert:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.25)
+    fade:SetDuration(0.7)
+    self.rankToolsAlert, self.rankToolsPulse = alert, pulse
     craft:SetScript("OnClick", function() ns.RecipesView:Open() end)
     W.Tooltip(craft, "Who can craft it?", "Search the recipes guildmates share and see who can make it. Recipes are shared automatically when someone with the NGM Addon opens one of their profession windows. Also /ngm craft <name>.")
 
@@ -1134,6 +1146,17 @@ function RV:SetSearch(text)
     if self.searchBox then self.searchBox:SetText(text or "") end
 end
 
+-- The red "!" on the Rank Tools button: shown while there are suggestions to apply.
+function RV:UpdateRankAlert()
+    local alert = self.rankToolsAlert
+    if not alert then return end
+    local RT = ns.RankTools
+    local n = 0
+    if RT and RT:Settings().enabled and RT:MayUse() then n = #RT:Evaluate().suggestions end
+    alert:SetShown(n > 0)
+    if n > 0 then self.rankToolsPulse:Play() else self.rankToolsPulse:Stop() end
+end
+
 function RV:Refresh()
     if not self.page then return end
     if not self.page:IsVisible() then
@@ -1148,6 +1171,8 @@ function RV:Refresh()
     ns.Roster:Sort(list, s.sortKey, s.sortAsc, true)
     self.lastList = list -- (Rank Tools takes Find's list as it's shown)
     if self.rankToolsBtn then self.rankToolsBtn:SetShown(ns.DB:HasPerm("ranktools")) end
+    -- Evaluate walks the roster: check once things settle, not on every redraw
+    ns.Debounce("rankalert", 2, function() RV:UpdateRankAlert() end)
     for i, e in ipairs(list) do e._stripe = (i % 2 == 0) end
 
     local provider = CreateDataProvider(list)
