@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.10
+
+- **Rank Tools: alts rules take the two ranks in either order, and read highest first.** The Add an alts rule form now goes "Alts of mains on [highest] to [lowest] go on [rank]", picking them the other way round works too, and a saved rule reads the same way, matching NGM Peon's dashboard.
+
 ## 3.6.9
 
 - **The Guild Bank Stock view opens again on game versions without the old coin function.** Two reports (#137, #139) showed "Something went wrong showing this: ...BankView.lua:595: attempt to call a nil value" as soon as the guild bank had been read, so no stock showed. The Stock view called the game's `GetCoinTextureString`, which these game versions only have as `C_CurrencyInfo.GetCoinTextureString`. The Stock view, the Hall of Fame log and `/ngm bug` now use whichever one exists, and plain text ("12g 34s 56c") if neither does. `/ngm bug` lists the function under "Game functions missing" when neither exists.
