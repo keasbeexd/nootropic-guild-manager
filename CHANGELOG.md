@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.12
+
+- **Rank Tools: the red alert is three red "!!!", three times the size.** It still sits just left of the Rank Tools button and pulses while the auto-rank rules have suggestions waiting.
+
 ## 3.6.11
 
 - **Rank Tools: a pulsing red "!" beside the Rank Tools button (just left of it) while there are suggestions waiting.** Shown only for those who may use the rank tools, with Suggest changes from the rules on; it clears when the roster shows the changes made.
