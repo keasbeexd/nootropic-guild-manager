@@ -39,7 +39,10 @@ local function check(name, got, want) print(("%-58s %s"):format(name, got == wan
 -- Mira becomes a known officer by sending on the officer channel
 S:OnMessage(P .. "\tD\tofficer\t", "OFFICER", "Mira Officer-R")
 check("member writes Guild Master permission as himself", rec("Bob Member-R", "GS:perm_links", "Bob Member-R", "4"), nil)
-check("member forges Guild Master permission (author = GM)", rec("Bob Member-R", "GS:perm_links", "Gm Boss-R", "4"), nil)
+-- 3.6.13: any guildmate passes on the Guild Master's permissions; the Guild Info code
+-- (Services/GuildRules.lua) is what makes a forged one count for nothing
+check("member passes on a Guild Master permission (author = GM)", rec("Bob Member-R", "GS:perm_bankneeds", "Gm Boss-R", "4"), "4")
+check("member forges the officer ranks (author = GM)", rec("Bob Member-R", "GS:officers", "Gm Boss-R", "Member"), nil)
 check("Guild Master sets permission", rec("Gm Boss-R", "GS:perm_links", "Gm Boss-R", "1"), "1")
 check("officer relays the GM's permission", rec("Mira Officer-R", "GS:perm_profiles", "Gm Boss-R", "1"), "1")
 check("officer forges permission as herself", rec("Mira Officer-R", "GS:perm_recruit", "Mira Officer-R", "-"), nil)
