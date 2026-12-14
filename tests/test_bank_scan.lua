@@ -3,7 +3,11 @@
 -- Run with tests/run.sh (it passes the repo root as arg[1]).
 local ROOT = arg[1]
 local ns, events, timers, printed = {}, {}, {}, {}
-function ns:RegisterEvent(e, fn) events[e] = fn end
+-- like Core.lua: every handler is called with the event's name first
+local handlers = {}
+function ns:RegisterEvent(e, fn) handlers[e] = handlers[e] or {} table.insert(handlers[e], fn) events[e] = function(...) for _, f in ipairs(handlers[e]) do f(e, ...) end end end
+function ns.Debounce(_, _, fn) fn() end
+Enum = { PlayerInteractionType = { Banker = 8, GuildBanker = 10 } }
 function ns:Fire() end
 function ns:Print(s) printed[#printed + 1] = s end
 ns.DB = {}
@@ -63,6 +67,35 @@ known = 0 SC:OnGuildBankOpened()
 events.GUILDBANKBAGSLOTS_CHANGED()
 check("bank closed and nothing asked: not read", SC.found.g1, nil)
 
+-- the personal bank: the game's slots, container -1 and one bank bag
+local slots, held = { [-1] = 0, [6] = 0 }, {}
+C_Container = {
+    GetContainerNumSlots = function(bag) return slots[bag] or 0 end,
+    GetContainerItemInfo = function(bag, slot) local id = held[bag] and held[bag][slot] return id and { itemID = id, stackCount = 2 } end,
+}
+NUM_BAG_SLOTS, NUM_BANKBAGSLOTS = 4, 7
+SC:ScanBank()
+check("bank closed: not read", SC.found.bank, nil)
+-- opened by the interaction manager only (the event name comes first)
+events.PLAYER_INTERACTION_MANAGER_FRAME_SHOW(10)
+check("the guild banker is not the bank", SC.bankOpen, false)
+events.PLAYER_INTERACTION_MANAGER_FRAME_SHOW(8)
+check("the interaction manager opens the bank", SC.bankOpen, true)
+runTimers()
+check("bank slots not there yet: nothing kept", SC.found.bank, nil)
+check("and counted as too early", SC.bk.early, 2)
+slots[-1], slots[6], held = 28, 4, { [-1] = { [3] = 777 }, [6] = { [1] = 888 } }
+events.PLAYERBANKSLOTS_CHANGED()
+check("the bank arrives: read", SC.found.bank and SC.found.bank.items[777], 2)
+check("bank bags too", SC.found.bank.items[888], 2)
+held[-1][5] = 999
+events.BAG_UPDATE_DELAYED()
+check("a change while open is read", SC.found.bank.items[999], 2)
+events.PLAYER_INTERACTION_MANAGER_FRAME_HIDE(8)
+held[-1][6] = 111
+events.PLAYERBANKSLOTS_CHANGED()
+check("closed: changes no longer read", SC.found.bank.items[111], nil)
+
 SC:Report()
-check("/ngm bankscan names the guild bank side", printed[#printed]:find("^guild bank: opened") ~= nil, true)
+check("/ngm bankscan names the guild bank side", printed[#printed]:find("^guild bank: opened") ~= nil and printed[#printed - 1]:find("^bank: opened") ~= nil, true)
 print("OK")

@@ -6,7 +6,13 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 - **Guild bank: the stock loads even when the game doesn't know the tabs as the bank opens.** On a first open the game can answer "0 tabs", so no tab was asked for and every tab clicked afterwards was ignored: the Bank tab stayed empty. Now the tabs are asked for again a moment later and when the game sends the tab list, and any tab shown while the bank is open is read.
 
-- **`/ngm bankscan` adds a guild bank line:** times opened, tabs the game knows, tabs viewable, tabs waiting, the game's answers and tabs read.
+- **Guild bank: the backup ways of noticing the bank opened now work.** Since 3.6.6 the addon also watches the game's interaction event and the bank window, for clients where the usual event never comes, but both read the wrong argument and never fired. On those clients the guild bank was never scanned and its logs never read.
+
+- **Guild bank logs (Hall of Fame): when the game still knows no tab 3 seconds after opening, it looks again** (up to 4 times) instead of reading the gold log alone. `/ngm bankdebug` says how many looks it took.
+
+- **Bank characters: the personal bank is read only once the game has sent it, and again when items move.** It was read once, 1 second after opening, and could keep an empty bank if the contents were late. It is now read after 1 and 4 seconds, on every change while open, never while closed, and the bank's opening is noticed the same three ways as the guild bank's.
+
+- **`/ngm bankscan` adds a bank line and a guild bank line:** times opened, tabs the game knows, tabs viewable, tabs waiting, the game's answers and tabs read.
 
 ## 3.6.12
 

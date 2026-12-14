@@ -75,19 +75,65 @@ function SC:ScanBags()
 end
 
 -- Bank: every container above the bags that the game gives slots for
--- (the bank itself is -1; bank bags and, where the game has them, bank tabs follow)
+-- (the bank itself is -1; bank bags and, where the game has them, bank tabs follow).
+-- Only while the bank is open, and only once the game has the bank's own slots:
+-- a read before then would keep an empty bank (3.6.13).
+SC.bankOpen = false
+SC.bk = { opens = 0, reads = 0, early = 0 }
+
 function SC:ScanBank()
+    if not self.bankOpen then return end
     local items, ids = {}, {}
-    local last = (NUM_BAG_SLOTS or 4) + (NUM_BANKBAGSLOTS or 7) + 8
-    for bag = -1, last do
-        if bag < 0 or bag > (NUM_BAG_SLOTS or 4) then
-            local n = ReadBag(bag, items)
-            if n > 0 then ids[#ids + 1] = bag .. "=" .. n end
-        end
+    local main = ReadBag(-1, items)
+    if main == 0 then
+        self.bk.early = self.bk.early + 1
+        Say("bank: the game has no bank slots yet, not kept")
+        return
     end
+    ids[1] = "-1=" .. main
+    local last = (NUM_BAG_SLOTS or 4) + (NUM_BANKBAGSLOTS or 7) + 8
+    for bag = (NUM_BAG_SLOTS or 4) + 1, last do
+        local n = ReadBag(bag, items)
+        if n > 0 then ids[#ids + 1] = bag .. "=" .. n end
+    end
+    self.bk.reads = self.bk.reads + 1
     Keep("bank", items)
     local kinds, count = Total(items)
-    Say("bank: %d kinds, %d items (container ids %s)", kinds, count, #ids > 0 and table.concat(ids, " ") or "none")
+    Say("bank: %d kinds, %d items (container ids %s)", kinds, count, table.concat(ids, " "))
+end
+
+-- The bank opened or closed. The game can say so in more than one way (the event, the
+-- interaction manager, the bank window), and a client may use only some of them.
+function SC:BankOpened()
+    if self.bankOpen then return end
+    self.bankOpen = true
+    self.bk.opens = self.bk.opens + 1
+    -- once the contents have had time to arrive, and once more in case they were slow
+    C_Timer.After(1, function() SC:ScanBank() end)
+    C_Timer.After(4, function() SC:ScanBank() end)
+end
+
+function SC:BankClosed()
+    self.bankOpen = false
+end
+
+-- Something moved in the bank while it is open: read it again
+local function BankChanged()
+    if SC.bankOpen then ns.Debounce("bankscan", 1, function() SC:ScanBank() end) end
+end
+
+local bankHooked
+local function HookBankWindow()
+    local f = _G.BankFrame
+    if bankHooked or not (f and f.HookScript) then return end
+    bankHooked = true
+    f:HookScript("OnShow", function() SC:BankOpened() end)
+    f:HookScript("OnHide", function() SC:BankClosed() end)
+end
+
+function SC:BankLine()
+    local bk = self.bk
+    return ("bank: opened %d time(s) this session, read %d, too early %d, open now %s"):format(bk.opens, bk.reads, bk.early, self.bankOpen and "yes" or "no")
 end
 
 -- Mailbox: attachments of every letter in the inbox (needs the mailbox open)
@@ -219,12 +265,23 @@ function SC:Report()
         end
     end
     if not any then ns:Print("Nothing scanned yet. Open your bank, mailbox or guild bank, or log in on a bank character.") end
+    ns:Print(SC:BankLine())
     ns:Print(SC:GuildBankLine())
 end
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(5, function() SC:ScanBags() end) end)
-ns:RegisterEvent("BAG_UPDATE_DELAYED", function() if SC.found.bags then SC:ScanBags() end end)
-ns:RegisterEvent("BANKFRAME_OPENED", function() C_Timer.After(1, function() SC:ScanBank() end) end)
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function() if SC.found.bags then SC:ScanBags() end BankChanged() end)
+ns:RegisterEvent("BANKFRAME_OPENED", function() SC:BankOpened() end)
+ns:RegisterEvent("BANKFRAME_CLOSED", function() SC:BankClosed() end)
+ns:RegisterEvent("PLAYERBANKSLOTS_CHANGED", BankChanged)
+do
+    local kind = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
+    if kind then
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, t) if t == kind then SC:BankOpened() end end)
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, t) if t == kind then SC:BankClosed() end end)
+    end
+end
+HookBankWindow()
 ns:RegisterEvent("MAIL_INBOX_UPDATE", function() C_Timer.After(0.5, function() SC:ScanMail() end) end)
 ns:RegisterEvent("GUILDBANKFRAME_OPENED", function() SC:OnGuildBankOpened() end)
 ns:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED", function() SC:OnGuildBankSlots() end)

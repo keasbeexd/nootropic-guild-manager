@@ -270,20 +270,28 @@ function BF:Start(done)
         end
     end
     C_Timer.After(1.5, function() ask((MAX_GUILDBANK_TABS or 8) + 1) end)
-    C_Timer.After(3, function()
+    -- 3.6.13: the game may still know no tab after 3 seconds; look again (up to 4 more
+    -- times, 2 seconds apart) rather than read the money log alone
+    local function askTabs(try)
         local n = 0
-        for tab = 1, GetNumGuildBankTabs() do
+        for tab = 1, GetNumGuildBankTabs() or 0 do
             local _, _, canView = GetGuildBankTabInfo(tab)
             if canView then
                 n = n + 1
                 C_Timer.After(n * 1.5, function() ask(tab) end)
             end
         end
+        S.tabsAsked, S.tabTries = n, try + 1
+        if n == 0 and try < 4 and self.open then
+            C_Timer.After(2, function() askTabs(try + 1) end)
+            return
+        end
         C_Timer.After(n * 1.5 + 2, function()
             if self.open then self:ReadAll() self:Publish() end
             if done then done() end
         end)
-    end)
+    end
+    C_Timer.After(3, function() askTabs(0) end)
 end
 
 ------------------------------------------------------------------------
@@ -595,7 +603,8 @@ function BF:ReportLines(live)
         table.sort(v)
         add("Opening and closing signals seen: %s.", #v > 0 and table.concat(v, ", ") or "none (no sign of the bank window at all)")
     end
-    add("Tabs known when the bank opened: %s. Logs asked for: %s.", S.tabsAtOpen and tostring(S.tabsAtOpen) or "no read this session",
+    add("Tabs known when the bank opened: %s; tab logs asked for after %s look(s): %s. Logs asked for: %s.", S.tabsAtOpen and tostring(S.tabsAtOpen) or "no read this session",
+        tostring(S.tabTries or 0), tostring(S.tabsAsked or "none"),
         S.queried and #S.queried > 0 and table.concat(S.queried, ",") or "none")
     add("Last send: %s (%s).", S.publish or "none this session", Ago(S.publishAt, now))
 
@@ -709,10 +718,10 @@ function BF:Init()
     ns:RegisterEvent("GUILDBANKFRAME_CLOSED", function() BF:Closed("event") end)
     local kind = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker
     if kind then
-        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(t) if t == kind then BF:Opened("interaction") end end)
-        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(t) if t == kind then BF:Closed("interaction") end end)
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, t) if t == kind then BF:Opened("interaction") end end)
+        ns:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, t) if t == kind then BF:Closed("interaction") end end)
     end
-    ns:RegisterEvent("ADDON_LOADED", function(name) if name == "Blizzard_GuildBankUI" then HookWindow() end end)
+    ns:RegisterEvent("ADDON_LOADED", function(_, name) if name == "Blizzard_GuildBankUI" then HookWindow() end end)
     HookWindow()
     ns:RegisterEvent("GUILDBANKLOG_UPDATE", function()
         BF.session.updates = BF.session.updates + 1
