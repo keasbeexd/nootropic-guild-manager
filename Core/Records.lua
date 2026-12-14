@@ -462,8 +462,28 @@ end
 -- Will guildmates accept other people's records of this lane from `name`?
 -- (Recruitment statuses from anyone; the officer channel is officers only;
 -- other guild records only from officers. See SenderAllowed.)
+-- 3.6.13: records any guildmate may pass on, in a lane otherwise passed on by officers:
+-- the Guild Master's permissions, switches and locks (the Guild Info code vouches for them)
+-- and the Guild Bank settings. Who may write them is still the author's rule (PermitsAuthor).
+function S.AnyoneRelays(key)
+    local rest = key:match("^GS:(.+)$")
+    if not rest then return false end
+    local head = rest:sub(1, 5)
+    return head == "perm_" or head == "feat_" or head == "lock_" or head == "bank_"
+end
+
+-- May `name` pass on others' records of this lane, or (in the guild lane) at
+-- least the ones AnyoneRelays names? "part" when only those.
+function S:MayRelayPart(name, lane)
+    if self:MayRelay(name, lane) then return true end
+    if lane == "guild" and RosterEntry(name) ~= nil then return "part" end
+    return false
+end
+
 function S:MayRelay(name, lane)
-    if lane == "recruit" or lane == "officer" then return true end
+    -- 3.6.13: the guild bank lane (stock, bank characters, requests, needs, consent) too:
+    -- any guildmate passes it on, so a guild with one officer online still gets it
+    if lane == "recruit" or lane == "officer" or lane == "bank" then return true end
     return self:KnownOfficer(name)
 end
 
@@ -919,10 +939,14 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
         -- officers may pass on anyone's; the author must still have been allowed
         return self:MayWriteEvent(author, rec.v, (self:Store("guild") or {})[ctx.key])
     end
-    if typ == "BR" or typ == "BD" or typ == "BC" or typ == "BK" then return Same(sender, author) or self:KnownOfficer(sender) end
+    -- the guild bank (3.6.13): any guildmate may pass these on; who may write each is the
+    -- author's rule (PermitsAuthor, above)
+    if typ == "BR" or typ == "BD" or typ == "BC" or typ == "BK" then return Same(sender, author) or RosterEntry(sender) ~= nil or self:KnownOfficer(sender) end
     if typ == "GS" and (rest:sub(1, 5) == "bank_" or rest:sub(1, 5) == "perm_" or rest:sub(1, 5) == "feat_" or rest:sub(1, 5) == "lock_" or rest == "officers" or rest == "recruiters"
         or rest:sub(1, 4) == "rmsg" or rest:sub(1, 4) == "imsg" or rest == "months") then
-        -- (who may author it: PermitsAuthor, above)
+        -- (who may author it: PermitsAuthor, above); 3.6.13: permissions, switches, locks
+        -- and the Guild Bank settings from any guildmate (S.AnyoneRelays)
+        if S.AnyoneRelays("GS:" .. rest) and RosterEntry(sender) ~= nil then return true end
         return Same(sender, author) or self:KnownOfficer(sender)
     end
     if Same(sender, author) then return self:MayAuthor(author, typ, member, rest) end

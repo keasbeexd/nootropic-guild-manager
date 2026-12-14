@@ -339,11 +339,13 @@ function S:SourceFor(lane, author, peer, skip)
     local me = Me()
     local e = RosterEntry(author)
     if e and e.online and not Same(author, me) and not Same(author, skip) and self:Speaks(author) then return author end
+    -- (officers come first in the guild lane; a guildmate who passes on only part of it,
+    -- S.AnyoneRelays, when no officer is around)
     local list = self:Candidates(lane, author, function(n)
-        return not Same(n, me) and not Same(n, skip) and self:MayRelay(n, lane)
+        return not Same(n, me) and not Same(n, skip) and self:MayRelayPart(n, lane)
     end)
     if list[1] then return list[1] end
-    if not Same(peer, skip) and (Same(peer, author) or self:MayRelay(peer, lane)) then return peer end
+    if not Same(peer, skip) and (Same(peer, author) or self:MayRelayPart(peer, lane)) then return peer end
 end
 
 -- Ask for whatever `theirs` shows we lack, from the best source for each author.
@@ -442,19 +444,22 @@ function S:OnAsk(lane, target, pullsText, who)
     r.n = r.n + 1
     if r.n > self.MAX_ASKS or self:QueueSize() > self.MAX_BACKLOG then return end
     local me = Me()
-    local want = {}
+    local want, part = {}, nil
     for _, p in ipairs(pulls) do
         local author, since = p[1], p[2]
         local ak = lane .. "|" .. author .. "|" .. since
-        if (Same(author, me) or self:MayRelay(me, lane)) and now - (self.answeredAsk[ak] or -1e9) > 20 then
+        local may = Same(author, me) or self:MayRelayPart(me, lane)
+        if may and now - (self.answeredAsk[ak] or -1e9) > 20 then
             self.answeredAsk[ak] = now
             want[author:lower()] = math.min(want[author:lower()] or since, since)
+            if may == "part" then part = part or {} part[author:lower()] = true end
         end
     end
     if not next(want) then return end
     local out, tnow = {}, Now()
     for key, rec in pairs(self:Store(LANE_STORE[lane]) or {}) do
         local since = rec.a and want[rec.a:lower()]
+        if since and part and part[rec.a:lower()] and not S.AnyoneRelays(key) then since = nil end
         if since and rec.t > since and LaneOf(key) == lane and not self:Excluded(key, rec, tnow) then
             out[#out + 1] = { key, rec }
         end

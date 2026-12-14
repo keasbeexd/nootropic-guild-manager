@@ -2,6 +2,22 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.13
+
+- **Guild bank: the stock loads even when the game doesn't know the tabs as the bank opens.** On a first open the game can answer "0 tabs", so no tab was asked for and every tab clicked afterwards was ignored: the Bank tab stayed empty. Now the tabs are asked for again a moment later and when the game sends the tab list, and any tab shown while the bank is open is read.
+
+- **Guild bank: the backup ways of noticing the bank opened now work.** Since 3.6.6 the addon also watches the game's interaction event and the bank window, for clients where the usual event never comes, but both read the wrong argument and never fired. On those clients the guild bank was never scanned and its logs never read.
+
+- **Guild bank logs (Hall of Fame): when the game still knows no tab 3 seconds after opening, it looks again** (up to 4 times) instead of reading the gold log alone. `/ngm bankdebug` says how many looks it took.
+
+- **Bank characters: the personal bank is read only once the game has sent it, and again when items move.** It was read once, 1 second after opening, and could keep an empty bank if the contents were late. It is now read after 1 and 4 seconds, on every change while open, never while closed, and the bank's opening is noticed the same three ways as the guild bank's.
+
+- **Guild bank: any guildmate passes the bank on, not only officers.** Stock (the guild bank's tabs and the bank characters'), requests, needs and the owners' consent now reach a member who logs in while no officer is online, from whoever was. Who may write each is unchanged: the guild bank's tabs anyone who opens it, a bank character's stock only its owner, requests and needs as the Permissions page says. The Guild Bank settings too (on/off, bank characters, request limits), so the Bank tab shows for someone who logs in while no officer is online.
+
+- **The Guild Master's permissions, feature switches and locks are passed on by any guildmate too.** The Guild Info code still has to match them before they count. The officer and recruiter ranks, recruit and invite messages, rank tools rules, everyone's profiles and the rest are still passed on by officers only.
+
+- **`/ngm bankscan` adds a bank line and a guild bank line:** times opened, tabs the game knows, tabs viewable, tabs waiting, the game's answers and tabs read.
+
 ## 3.6.12
 
 - **Rank Tools: the red alert is three red "!!!", three times the size.** It still sits just left of the Rank Tools button and pulses while the auto-rank rules have suggestions waiting.
