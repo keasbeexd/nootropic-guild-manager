@@ -2,6 +2,12 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.13
+
+- **Guild bank: the stock loads even when the game doesn't know the tabs as the bank opens.** On a first open the game can answer "0 tabs", so no tab was asked for and every tab clicked afterwards was ignored: the Bank tab stayed empty. Now the tabs are asked for again a moment later and when the game sends the tab list, and any tab shown while the bank is open is read.
+
+- **`/ngm bankscan` adds a guild bank line:** times opened, tabs the game knows, tabs viewable, tabs waiting, the game's answers and tabs read.
+
 ## 3.6.12
 
 - **Rank Tools: the red alert is three red "!!!", three times the size.** It still sits just left of the Rank Tools button and pulses while the auto-rank rules have suggestions waiting.

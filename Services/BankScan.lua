@@ -115,19 +115,45 @@ function SC:ScanMail()
     Say("mailbox: %d letters, %d kinds, %d items", letters, kinds, count)
 end
 
--- Guild bank: ask for every tab we may view, read each as the game answers
+-- Guild bank: ask for every tab we may view, read each as the game answers.
+-- The game may not know the tabs the moment the bank opens (GetNumGuildBankTabs
+-- answers 0 on a first open): we ask again a few times, and again when the tab
+-- list arrives (GUILDBANK_UPDATE_TABS). Whatever tab the game answers for while
+-- the bank is open is read, asked for or not (3.6.13: a GM's bank never loaded).
 local pending
-function SC:StartGuildBank()
+SC.gb = { starts = 0, tabs = nil, viewable = nil, slotEvents = 0, reads = 0 }
+
+local function BankOpen()
+    if ns.BankFame and ns.BankFame.IsOpen then return ns.BankFame:IsOpen() end
+    local f = _G.GuildBankFrame
+    return f and f.IsShown and f:IsShown() or false
+end
+
+local function Count(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end
+
+function SC:StartGuildBank(retry)
     if not (GetNumGuildBankTabs and GetGuildBankTabInfo and QueryGuildBankTab) then Say("no guild bank functions here") return end
-    pending = {}
-    for tab = 1, GetNumGuildBankTabs() do
+    pending = pending or {}
+    local gb = self.gb
+    gb.starts = gb.starts + 1
+    local tabs, viewable = GetNumGuildBankTabs() or 0, 0
+    for tab = 1, tabs do
         local _, _, canView = GetGuildBankTabInfo(tab)
         if canView then
-            pending[tab] = true
-            QueryGuildBankTab(tab)
+            viewable = viewable + 1
+            if not pending[tab] and not (self.found["g" .. tab] and self.found["g" .. tab].session == gb.session) then
+                pending[tab] = true
+                QueryGuildBankTab(tab)
+            end
         end
     end
-    Say("guild bank opened: asking for %d tab(s)", (function() local n = 0 for _ in pairs(pending) do n = n + 1 end return n end)())
+    gb.tabs, gb.viewable = tabs, viewable
+    Say("guild bank opened: %d tab(s), %d viewable, %d waiting", tabs, viewable, Count(pending))
+    -- the tabs aren't known yet: ask again shortly while the bank stays open
+    retry = retry or 0
+    if viewable == 0 and retry < 4 and C_Timer then
+        C_Timer.After(1.5 * (retry + 1), function() if BankOpen() then SC:StartGuildBank(retry + 1) end end)
+    end
 end
 
 function SC:ReadGuildTab(tab)
@@ -142,28 +168,43 @@ function SC:ReadGuildTab(tab)
     end
     local gold = GetGuildBankMoney and GetGuildBankMoney() or nil
     local guildName = GetGuildInfo and GetGuildInfo("player") or nil
-    Keep("g" .. tab, items, { gold = gold, guild = guildName })
+    self.gb.reads = self.gb.reads + 1
+    Keep("g" .. tab, items, { gold = gold, guild = guildName, session = self.gb.session })
     local kinds, count = Total(items)
     Say("guild bank tab %d: %d kinds, %d items%s", tab, kinds, count, gold and (", gold %d copper"):format(gold) or "")
 end
 
 function SC:OnGuildBankSlots()
-    if not pending then return end
+    self.gb.slotEvents = self.gb.slotEvents + 1
     local tab = GetCurrentGuildBankTab and GetCurrentGuildBankTab()
-    -- the tab the game just answered for is read as it is; the others we asked
-    -- for only once they show items (an empty answer may just not have arrived)
-    for t in pairs(pending) do
-        local ready = t == tab
-        if not ready then
-            for slot = 1, 98 do
-                if GetGuildBankItemLink(t, slot) then ready = true break end
+    -- the tab the game just answered for is read as it is, asked for or not
+    if tab and tab >= 1 and (pending and pending[tab] or BankOpen()) then
+        self:ReadGuildTab(tab)
+        if pending then pending[tab] = nil end
+    end
+    -- the others we asked for only once they show items (an empty answer may just not have arrived)
+    for t in pairs(pending or {}) do
+        for slot = 1, 98 do
+            if GetGuildBankItemLink(t, slot) then
+                self:ReadGuildTab(t)
+                pending[t] = nil
+                break
             end
         end
-        if ready then
-            self:ReadGuildTab(t)
-            pending[t] = nil
-        end
     end
+end
+
+function SC:OnGuildBankOpened()
+    pending = {}
+    self.gb.session = (self.gb.session or 0) + 1
+    self:StartGuildBank()
+end
+
+-- One line on the guild bank side of the scan, for /ngm bankscan
+function SC:GuildBankLine()
+    local gb = self.gb
+    return ("guild bank: opened %d time(s) this session, tabs %s, viewable %s, waiting %d, game answers %d, tabs read %d"):format(
+        gb.session or 0, tostring(gb.tabs or "?"), tostring(gb.viewable or "?"), Count(pending), gb.slotEvents, gb.reads)
 end
 
 function SC:Report()
@@ -178,11 +219,13 @@ function SC:Report()
         end
     end
     if not any then ns:Print("Nothing scanned yet. Open your bank, mailbox or guild bank, or log in on a bank character.") end
+    ns:Print(SC:GuildBankLine())
 end
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(5, function() SC:ScanBags() end) end)
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function() if SC.found.bags then SC:ScanBags() end end)
 ns:RegisterEvent("BANKFRAME_OPENED", function() C_Timer.After(1, function() SC:ScanBank() end) end)
 ns:RegisterEvent("MAIL_INBOX_UPDATE", function() C_Timer.After(0.5, function() SC:ScanMail() end) end)
-ns:RegisterEvent("GUILDBANKFRAME_OPENED", function() SC:StartGuildBank() end)
+ns:RegisterEvent("GUILDBANKFRAME_OPENED", function() SC:OnGuildBankOpened() end)
 ns:RegisterEvent("GUILDBANKBAGSLOTS_CHANGED", function() SC:OnGuildBankSlots() end)
+ns:RegisterEvent("GUILDBANK_UPDATE_TABS", function() if BankOpen() then SC:StartGuildBank() end end)

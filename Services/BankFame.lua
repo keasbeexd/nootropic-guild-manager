@@ -674,7 +674,7 @@ function BF:Opened(via)
     local S = self.session
     self.open = true
     S.opened, S.openedAt = S.opened + 1, ns.DB:Now()
-    if via ~= "event" and ns.BankScan and ns.BankScan.StartGuildBank then ns.BankScan:StartGuildBank() end
+    if via ~= "event" and ns.BankScan and ns.BankScan.OnGuildBankOpened then ns.BankScan:OnGuildBankOpened() end
     self:Start()
 end
 
