@@ -12,6 +12,8 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 - **Bank characters: the personal bank is read only once the game has sent it, and again when items move.** It was read once, 1 second after opening, and could keep an empty bank if the contents were late. It is now read after 1 and 4 seconds, on every change while open, never while closed, and the bank's opening is noticed the same three ways as the guild bank's.
 
+- **Guild bank: any guildmate passes the bank on, not only officers.** Stock (the guild bank's tabs and the bank characters'), requests, needs and the owners' consent now reach a member who logs in while no officer is online, from whoever was. Who may write each is unchanged: the guild bank's tabs anyone who opens it, a bank character's stock only its owner, requests and needs as the Permissions page says. The Guild Bank settings are still passed on by officers only.
+
 - **`/ngm bankscan` adds a bank line and a guild bank line:** times opened, tabs the game knows, tabs viewable, tabs waiting, the game's answers and tabs read.
 
 ## 3.6.12

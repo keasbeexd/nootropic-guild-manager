@@ -103,6 +103,7 @@ return function(ROOT)
       function ns.DB:Settings() return { auditDays = 30 } end
       function ns.DB:EnsureMember(f) saved.members[f] = saved.members[f] or {} return saved.members[f] end
       function ns.DB:GetMember(f) return saved.members[f] end
+      function ns.DB:RootOf(n) return n end
       function ns.DB:PermRanks() return nil end
       function ns.DB:PermDef(k) return k == "ownprofile" and { everyone = true } or {} end
       function ns.DB:IsGuildMaster() return me.rankIndex == 0 end
