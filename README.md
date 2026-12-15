@@ -1,16 +1,22 @@
+<div align="center">
+
 # Nootropic Guild Manager (NGM Addon)
 
-Your whole guild in one window, for **World of Warcraft: Forever**. Profiles,
-crafters, raid readiness, who to play with tonight, a guild census, a Hall
-of Fame and friendly recruiting, shared between everyone in the guild who runs it.
-
 <img src="docs/logo.svg" width="96" alt="The NGM Addon's herald banner: blue, on a gilt rod, sealed in red wax with an N">
+
+Your whole guild in one window, for **World of Warcraft: Forever**. Profiles, crafters, raid readiness, who to play with tonight, a guild census, a Hall of Fame and friendly recruiting, shared between everyone in the guild who runs it.
+
+[![Get it on CurseForge](https://img.shields.io/badge/Get_it_on-CurseForge-F16436?logo=curseforge&logoColor=white)](https://www.curseforge.com/wow/addons/nootropic-guild-manager) [![Get it on Wago Addons](https://img.shields.io/badge/Get_it_on-Wago_Addons-C1272D)](https://addons.wago.io/addons/nootropic-guild-manager)
 
 ![Nootropic Guild Manager: your whole guild in one window. The Find, Hall of Fame, Upcoming Events and Who Can Craft? windows](docs/screenshots/0-main.png)
 
 ![The Find tab, in the guild's colors: every guildmate with level, class, spec, main or alt, location, professions, rank, public note and addon version](docs/screenshots/1-find.png)
 
+[Install](#install) · [NGM Peon](https://ngmpeon.app) · [Changelog](CHANGELOG.md) · [Discord](https://discord.gg/BCnPbyBSyb)
+
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/keasbeexd) [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor_on-GitHub-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/keasbeexd)
+
+</div>
 
 Nootropic Guild Manager works on top of the game's own Guild & Communities
 window rather than replacing it, and adds a window of its own for what the
