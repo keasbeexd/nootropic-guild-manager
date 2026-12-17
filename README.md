@@ -59,8 +59,8 @@ and connect it on NGM Peon's dashboard.
   From 3.1, create events and sign up right here: Tank, Healer, DPS (or
   Going), Tentative, Can't come, with an alt if you like. Without NGM Peon
   the Guild Master and officers create them, and everything travels by guild
-  sync. With NGM Peon its Event Settings decide who creates what, you sign up
-  once your characters are linked, and changes travel between the game and
+  sync. With NGM Peon its Event Settings decide who creates what, anyone can sign
+  up (not linked: under your character's name until you link), and changes travel between the game and
   Discord when someone with NGM Desktop reloads or logs out (yours with your
   own NGM Desktop; everyone's with an officer's). Each card matches its
   Discord post: who's signed up, how long until it starts, "Cancelled:" and

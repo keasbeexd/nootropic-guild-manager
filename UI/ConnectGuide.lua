@@ -87,8 +87,8 @@ function CG:Steps()
         or { title = "NGM Addon", state = "done", text = "Installed and up to date." }
     local linked = Linked()
     steps[#steps + 1] = { title = "Link with NGM Peon", state = linked and "done" or "todo",
-        text = linked and "Your characters are linked: on Discord they count as you, and you can sign up for events here."
-            or "In your guild's Discord, type " .. ns.GOLD .. "/ngm link|r and sign in with Battle.net. It shows here after the next update from NGM Peon." }
+        text = linked and "Your characters are linked: on Discord they count as you."
+            or "In your guild's Discord, type " .. ns.GOLD .. "/ngm link|r and sign in with Battle.net. Until then your event sign-ups show under your character's name. It shows here after the next update from NGM Peon." }
     if GuildChatOnDiscord() then
         local dx = self:DiscordInWoW()
         steps[#steps + 1] = { title = "Discord in WoW", state = dx == "1" and "done" or dx == "0" and "todo" or "unknown",

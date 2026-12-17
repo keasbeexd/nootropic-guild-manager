@@ -135,6 +135,7 @@ function EV:FillSignups(c, ev, inner, top)
     local y = top + 8 + c.Signups:GetStringHeight() + 8
     local mine, picked = E:Mine(ev)
     local ok, why = E:CanSignUp(ev, picked)
+    if not ok then ok, why = E:CanSignUp(ev) end -- the character brought before can't be: this one may
     for _, b in pairs(c.Parts) do b:Hide() end
     c.Change:Hide()
     c.Notice:Hide()
