@@ -12,6 +12,7 @@
       is:addon               only members running Nootropic Guild Manager
       is:missing             only members without it
       is:online              only members online now
+      is:linked  is:unlinked players linked to NGM Peon, or not
       role:tank              tank / healer / damage, as set on their profile
       level>=50              numeric filter
       level:60  level>=50
@@ -299,7 +300,7 @@ function R:Decorate(e)
     local discord = ns.Profile:Contact(e.full)
     e.discord = (discord and discord ~= "") and ns.Profile.DiscordLabel(discord) or nil
     s.contact = (discord or ""):lower()
-    s.is    = (e.isAlt and "alt" or "main") .. (e.hasAddon and "\naddon" or "\nmissing") .. (e.online and "\nonline" or "")
+    s.is    = (e.isAlt and "\nalt" or "\nmain") .. (e.hasAddon and "\naddon" or "\nmissing") .. (e.online and "\nonline" or "")
 end
 
 ------------------------------------------------------------------------
@@ -387,11 +388,29 @@ local function Compare(v, op, n)
     return v == n
 end
 
-local function MatchToken(e, t)
+-- Can this copy tell who is linked to NGM Peon? Only with NGM Peon, and once
+-- its link records are here: before that everyone would look unlinked (and
+-- "is:unlinked" is used to pick people to demote).
+function R:LinksKnown()
+    if not (ns.Sync.PeonGuild and ns.Sync:PeonGuild()) then return false end
+    for _, e in ipairs(self.members) do
+        if ns.Sync:Linked(e.full) then return true end
+    end
+    return false
+end
+
+-- "linked" or "unlinked": the player's (any of their characters).
+local function LinkWord(e) return ns.Profile:LinkedToPeon(e.full) and "linked" or "unlinked" end
+
+local function MatchToken(e, t, linksKnown)
     local hit
     if t.field and NUMERIC[t.field] then
         if not t.num then return true end -- incomplete filter, ignore
         hit = Compare(e.level, t.op, t.num)
+    elseif t.field == "is" then
+        -- from the start of a word: "linked" must not find "unlinked"
+        local words = e.search.is .. (linksKnown and ("\n" .. LinkWord(e)) or "")
+        hit = t.value == "" or words:find("\n" .. t.value, 1, true) ~= nil
     elseif t.field then
         hit = t.value == "" or e.search[t.field]:find(t.value, 1, true) ~= nil
     else
@@ -408,11 +427,14 @@ local function MatchToken(e, t)
 end
 
 -- opts: { onlineOnly = bool, kind = "main" | "alt", classFile, rank (name),
---         addonOnly = bool }
+--         addonOnly = bool, link = "linked" | "unlinked" }
 function R:Query(text, opts)
     opts = opts or EMPTY
     local tokens = self:ParseQuery(text)
     local out = {}
+    local linksKnown = self:LinksKnown()
+    -- the Filter menu's choice is only offered with NGM Peon
+    local link = ns.Sync and ns.Sync.PeonGuild and ns.Sync:PeonGuild() and opts.link
     for _, e in ipairs(self.members) do
         local ok = not (opts.onlineOnly and not e.online)
         if ok and opts.kind == "main" and e.isAlt then ok = false end
@@ -420,9 +442,10 @@ function R:Query(text, opts)
         if ok and opts.classFile and e.classFile ~= opts.classFile then ok = false end
         if ok and opts.rank and e.rank ~= opts.rank then ok = false end
         if ok and opts.addonOnly and not e.hasAddon then ok = false end
+        if ok and link and not (linksKnown and LinkWord(e) == link) then ok = false end
         if ok then
             for _, t in ipairs(tokens) do
-                if not MatchToken(e, t) then ok = false break end
+                if not MatchToken(e, t, linksKnown) then ok = false break end
             end
         end
         if ok then out[#out + 1] = e end

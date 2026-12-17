@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.14
+
+- **Find: see who is linked to NGM Peon.** Search `is:linked` or `is:unlinked`, or pick **Filter > NGM Peon**. Any of a player's characters counts. Both need NGM Peon and show nobody until your copy has received its links. With Rank Tools' **Tick All on Find**, this changes the rank of everyone unlinked in one go.
+
 ## 3.6.13
 
 - **Guild bank: the stock loads even when the game doesn't know the tabs as the bank opens.** On a first open the game can answer "0 tabs", so no tab was asked for and every tab clicked afterwards was ignored: the Bank tab stayed empty. Now the tabs are asked for again a moment later and when the game sends the tab list, and any tab shown while the bank is open is read.

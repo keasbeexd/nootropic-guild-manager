@@ -415,6 +415,7 @@ function RV:BuildToolbar(page, frame)
         "Words match names, classes, specs and professions. Every word must match.",
         (ns.GOLD .. "prof:|r " .. ns.GOLD .. "spec:|r " .. ns.GOLD .. "class:|r " .. ns.GOLD .. "race:|r " .. ns.GOLD .. "role:|r " .. ns.GOLD .. "name:|r " .. ns.GOLD .. "rank:|r " .. ns.GOLD .. "zone:|r " .. ns.GOLD .. "note:|r " .. ns.GOLD .. "discord:|r limit a word to one field."),
         (ns.GOLD .. "main:markpri|r  a main and their alts    " .. ns.GOLD .. "is:alt|r  " .. ns.GOLD .. "is:main|r  " .. ns.GOLD .. "is:addon|r  " .. ns.GOLD .. "is:online|r"),
+        ("With NGM Peon: " .. ns.GOLD .. "is:linked|r  " .. ns.GOLD .. "is:unlinked|r"),
         (ns.GOLD .. "level>=50|r  level filter"),
         (ns.GOLD .. "-alchemy|r excludes, " .. ns.GOLD .. "zone:\"elwynn forest\"|r matches a phrase."),
         "Right-click a column header to choose columns.")
@@ -507,7 +508,8 @@ function RV:ClosePanels()
 end
 
 ------------------------------------------------------------------------
--- Filter menu: online only, mains/alts, class, rank, addon users
+-- Filter menu: online only, mains/alts, class, rank, addon users, and with
+-- NGM Peon, linked or not
 -- (saved in settings.onlineOnly and settings.rosterFilter)
 ------------------------------------------------------------------------
 function RV:Filters()
@@ -517,6 +519,7 @@ function RV:Filters()
 end
 
 local KIND_LABELS = { main = "Mains only", alt = "Alts only" }
+local LINK_LABELS = { linked = "Linked", unlinked = "Not linked" }
 
 function RV:BuildFilterPanel(page)
     local p = DropPanel(page, 250, 196)
@@ -581,6 +584,21 @@ function RV:BuildFilterPanel(page)
     end)
     p.Addon = addon
 
+    p.LinkLabel = p:CreateFontString(nil, "OVERLAY", "NGMFontLabelSmall")
+    p.LinkLabel:SetPoint("TOPLEFT", 16, -148)
+    p.LinkLabel:SetText("NGM Peon")
+    p.Link = W.Button(p, "", 150, 20)
+    p.Link:SetPoint("TOPLEFT", 84, -144)
+    p.Link:SetScript("OnClick", function(btn)
+        local f = RV:Filters()
+        local items = { { text = "NGM Peon", isTitle = true } }
+        for _, k in ipairs({ { nil, "Any" }, { "linked", "Linked" }, { "unlinked", "Not linked" } }) do
+            items[#items + 1] = { text = k[2], radio = true, checked = function() return f.link == k[1] end,
+                func = function() f.link = k[1]; RV:RefreshFilterPanel(); RV:Refresh() end }
+        end
+        W.ShowMenu(btn, items)
+    end)
+
     local reset = W.Button(p, "Reset filters", 110, 20, "alt")
     reset:SetPoint("BOTTOMLEFT", 12, 12)
     reset:SetScript("OnClick", function()
@@ -614,13 +632,18 @@ function RV:RefreshFilterPanel()
     p.Class:SetText(f.classFile and ("|c%s%s|r"):format(ns.ClassHex(f.classFile), D:ClassName(f.classFile)) or "Any")
     p.Rank:SetText(f.rank or "Any")
     p.Addon:SetChecked(f.addonOnly and true or false)
+    local peon = ns.Sync:PeonGuild()
+    p.Link:SetText(LINK_LABELS[f.link] or "Any")
+    p.Link:SetShown(peon)
+    p.LinkLabel:SetShown(peon)
+    p:SetHeight(peon and 222 or 196)
 end
 
 -- Everything the Filter menu narrows the roster by, for Query.
 function RV:QueryOptions()
     local f = self:Filters()
     return { onlineOnly = ns.DB:Settings().onlineOnly,
-        kind = f.kind, classFile = f.classFile, rank = f.rank, addonOnly = f.addonOnly }
+        kind = f.kind, classFile = f.classFile, rank = f.rank, addonOnly = f.addonOnly, link = f.link }
 end
 
 function RV:ClearFilters()
@@ -650,6 +673,7 @@ function RV:RefreshFilterInfo()
     if f.classFile then add(("|c%s%s|r"):format(ns.ClassHex(f.classFile), D:ClassName(f.classFile))) end
     if f.rank then add(f.rank) end
     if f.addonOnly then add("using the NGM Addon") end
+    if f.link and ns.Sync:PeonGuild() then add(LINK_LABELS[f.link]:lower() .. " to NGM Peon") end
     self.filterInfo:SetText(table.concat(parts, "  |cff6e6e6e-|r  "))
     self.clearBtn:SetShown(#parts > 0)
     self.filterBtn:SetText(filterCount > 0 and ("Filter (%d)"):format(filterCount) or "Filter")
