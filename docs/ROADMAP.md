@@ -45,7 +45,3 @@ No new features are planned.
 - Rank Tools and alt rank rules (3.5)
 - Guild bank, including the Gold donated and Items donated boards (3.6)
 - Find who is linked to NGM Peon (3.6.14)
-
-## Not planned
-
-Returning members, kudos, officer and absence tools, fundraisers, loot history and attendance.
