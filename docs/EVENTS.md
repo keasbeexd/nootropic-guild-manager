@@ -98,10 +98,18 @@ the dashboard can say what isn't in game yet.
   linked: that's how NGM Peon knows the rank, and whose event it is). Each
   `EG` id is posted once (events.game_id).
 - `ES`: the sign-up counts on the Discord post (as the character picked, or
-  their main). Only linked characters can sign up at all in a guild with NGM
-  Peon, in game as on Discord: a character without `LK` gets no sign-up
-  buttons, but "Link your characters to sign up: type /ngm link in Discord".
-  NGM Peon refuses an `ES` from a character that isn't linked.
+  their main). With NGM Peon, a player with
+  no linked character signs up in game too, shown by the character's name
+  (Discord's buttons still need a link), and the event card and the chat line
+  after signing up recommend linking. Once any of their mains and alts is
+  linked, the character they're on and the one they bring must be linked, else
+  there are no buttons but "Not all your characters are linked". NGM Peon
+  never takes an unlinked character's `ES` for a linked person. It keeps an
+  unlinked sign-up against the main's character, and moves it to the Discord
+  account on linking (or to the main once mains and alts say so): the newer
+  entry stays, and the other name comes back as "" so nobody shows twice. An
+  unlinked member has no NGM Desktop upload of their own, so theirs reaches
+  NGM Peon with the Guild Master's or an officer's.
 
 **NGM Peon to game (NGMP1, NGM Desktop or `/ngm peon`):**
 
@@ -113,15 +121,15 @@ the dashboard can say what isn't in game yet.
   (`ES:p<id>:...`); ones written before the link (`ES:g<EG id>:...`) are
   read with them, newest per member wins.
 - Every sign-up NGM Peon has comes back as `ES:p<id>:<member>` records
-  written by NGM Peon (each linked member's main as the member name; "" for
+  written by NGM Peon (each member's main as the member name; "" for
   none, a withdrawal from the game included), at the time it last changed,
   and a second after the game's for a change that came from the game. So
   NGM Peon's copy replaces the game's (newest wins, whatever the member's
   name), and the game knows a sign-up is on Discord exactly when the newest
   copy is NGM Peon's.
 - `GS:evranks` as an `R` line, and `LK:<member>` for every linked character
-  (cleared when they unlink). After linking, in-game sign-ups open with the
-  next update from NGM Peon; Discord's buttons work at once.
+  (cleared when they unlink). After linking, the addon counts them as linked
+  from the next update from NGM Peon; Discord's buttons work at once.
 - `EL` also carries the post's reminder (the game reminds those signed up at
   the same time) and, once cancelled, when; a cancelled post isn't upcoming,
   so its `EL` carries the event itself, sent while the post is up.

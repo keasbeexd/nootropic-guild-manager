@@ -628,6 +628,7 @@ S.EVENT_KINDS = { "dungeon", "raid", "event" }
 -- keeps them apart (g.peonOwn), out of guild sync. Read with Plan().
 S.OWN_PEON = { LK = true, DX = true, EL = true, ES = true, GS = true, AR = true, AN = true }
 S.OWN_PEON_KEEP = 60 * 86400
+S.OWN_PEON_AGES = { EL = true, ES = true, AN = true }
 
 function S:PeonOwn()
     local g = ns.DB:Guild()
@@ -649,7 +650,11 @@ function S:KeepPeonOwn(key, rec)
     local cur = own[key]
     if cur and cur.t >= rec.t then return false end
     own[key] = { v = rec.v, t = rec.t, a = rec.a }
-    for k, r in pairs(own) do if r.t < Now() - S.OWN_PEON_KEEP then own[k] = nil end end
+    -- only what is about one event or notice ages out: links, settings and rules
+    -- are sent once and hold until NGM Peon changes them
+    for k, r in pairs(own) do
+        if S.OWN_PEON_AGES[k:match("^(%u+):")] and r.t < Now() - S.OWN_PEON_KEEP then own[k] = nil end
+    end
     return true
 end
 
@@ -727,10 +732,23 @@ function S:MayWriteEvent(author, v, old)
     return Same(author, ev.creator) and self:MayCreateEvent(author, ev.kind)
 end
 
--- With NGM Peon, only characters linked to it may sign up (LK).
+-- Is this character linked to NGM Peon (LK)?
 function S:Linked(name)
     local rec = self:Plan("LK:" .. (name or ""))
     return rec ~= nil and rec.v == "1"
+end
+
+-- With NGM Peon, may `writer` sign `member` (a main) up as `brought`? With
+-- nobody among their mains and alts linked: yes, under the character's name.
+-- Once one is, both characters must be (it counts for their Discord account).
+function S:MaySignUp(member, brought, writer)
+    if not self:PeonGuild() then return true end
+    if self:Linked(brought) and self:Linked(writer) then return true end
+    if self:Linked(member) or self:Linked(brought) or self:Linked(writer) then return false end
+    for _, alt in ipairs(ns.DB:GetAltsOf(member) or {}) do
+        if self:Linked(alt) then return false end
+    end
+    return true
 end
 
 function S:MayAuthor(name, typ, member, rest)
@@ -927,12 +945,11 @@ function S:SenderAllowed(typ, member, rest, def, rec, ctx)
         if typ == "ES" then
             -- NGM Peon's copy of a Discord sign-up
             if author == S.PEON then return true end
-            -- the member themselves (any of their characters); with NGM Peon,
-            -- the character they bring must be linked to it
+            -- the member themselves (any of their characters)
             if not (Same(ns.DB:RootOf(author), member) or Same(author, member)) then return false end
-            if (rec.v or "") ~= "" and self:PeonGuild() then
-                local picked = rec.v:match(";(.*)$")
-                return self:Linked(picked ~= "" and picked or member)
+            if (rec.v or "") ~= "" then
+                local picked = rec.v:match(";(.*)$") or ""
+                return self:MaySignUp(member, picked ~= "" and picked or member, author)
             end
             return true
         end

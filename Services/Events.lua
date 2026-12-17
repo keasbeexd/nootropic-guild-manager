@@ -443,21 +443,35 @@ function E:MineUnsent(ev)
     return true, newest
 end
 
+-- The character a sign-up brings ("" = your main): the one picked; else your
+-- main, or this character when it's linked to NGM Peon and your main isn't.
+local function Brought(picked)
+    if picked and picked ~= "" then return picked end
+    local main, me = MyMain(), ns.PlayerFullName()
+    if picked == nil and ns.Sync:PeonGuild() and not ns.Sync:Linked(main) and ns.Sync:Linked(me) then return me end
+    return main
+end
+
 function E:CanSignUp(ev, picked)
     if ev.cancelled then return nil, "Cancelled: sign-ups are closed." end
     if ns.DB.HasPerm and not ns.DB:HasPerm("signup") then return nil, "Your rank can't sign up for events (the Guild Master's Permissions)." end
     if ev.starts <= ns.DB:Now() then return nil, "Sign-ups are closed: it has started." end
-    if ns.Sync:PeonGuild() and not ns.Sync:Linked((picked and picked ~= "") and picked or MyMain()) then
-        return nil, "Link your characters to sign up: type /ngm link in Discord."
+    if not ns.Sync:MaySignUp(MyMain(), Brought(picked), ns.PlayerFullName()) then
+        return nil, "Not all your characters are linked: type /ngm link in Discord again."
     end
     return true
 end
 
 function E:SignUp(ev, part, picked)
     if not ns.Sync.PARTS[part] then return nil, "Pick a role." end
-    if picked == nil then picked = select(2, self:Mine(ev)) or "" end
+    if picked == nil then
+        picked = select(2, self:Mine(ev))
+        if picked and not self:CanSignUp(ev, picked) then picked = nil end
+    end
     local ok, why = self:CanSignUp(ev, picked)
     if not ok then return nil, why end
+    picked = Brought(picked)
+    if picked == MyMain() then picked = "" end
     Mark("ES:" .. E.SignupEvent(ev))
     return ns.Sync:Set("ES:" .. E.SignupEvent(ev) .. ":" .. MyMain(), part .. ";" .. picked)
 end

@@ -22,6 +22,7 @@ function ns.DB:EnsureMember(f) guild.members[f] = guild.members[f] or {} return 
 function ns.DB:PermRanks() return nil end
 function ns.DB:PermDef() return {} end
 function ns.DB:RootOf(n) return mains[n] or n end
+function ns.DB:GetAltsOf(n) local out = {} for a, m in pairs(mains) do if m == n then out[#out + 1] = a end end return out end
 ns.Roster = { byName = {
   ["Gm Boss-R"] = { rankIndex = 0 }, ["Mira Officer-R"] = { rankIndex = 1 }, ["Rae Raider-R"] = { rankIndex = 3 },
   ["Bob Member-R"] = { rankIndex = 4 }, ["Bob Alt-R"] = { rankIndex = 4 }, ["Ann Member-R"] = { rankIndex = 4 }, ["Me Self-R"] = { rankIndex = 4 } } }
@@ -72,7 +73,7 @@ check("member claims to be linked", rec("Bob Member-R", "LK:Bob Member-R", "Bob 
 check("member forges NGM Peon", rec("Bob Member-R", "LK:Bob Member-R", "NGM Peon", "1"), nil)
 check("officer passes on NGM Peon's link", rec("Mira Officer-R", "LK:Rae Raider-R", "NGM Peon", "1"), "1")
 
--- with NGM Peon: its Event Settings decide; linked characters only sign up
+-- with NGM Peon: its Event Settings decide
 rec("Mira Officer-R", "GS:peon", "NGM Peon", "1")
 rec("Mira Officer-R", "GS:evranks", "NGM Peon", "dungeon=3;raid=-;event=4;officers=0")
 check("with NGM Peon, Event Settings: rank 3 makes dungeons", rec("Rae Raider-R", "EG:b1", "Rae Raider-R", ev("dungeon", "Rae Raider-R")), ev("dungeon", "Rae Raider-R"))
@@ -82,7 +83,7 @@ check("the creator cancels their own", rec("Bob Member-R", "EG:b3", "Bob Member-
 check("officers aren't managers here (officers=0)", rec("Mira Officer-R", "EG:b4", "Mira Officer-R", ev("raid", "Mira Officer-R")), nil)
 check("the Guild Master always is", rec("Gm Boss-R", "EG:b4", "Gm Boss-R", ev("raid", "Gm Boss-R")), ev("raid", "Gm Boss-R"))
 check("MayCreateEvent agrees", tostring(S:MayCreateEvent("Rae Raider-R", "dungeon")) .. tostring(S:MayCreateEvent("Rae Raider-R", "raid")), "truefalse")
-check("unlinked member can't sign up", rec("Ann Member-R", "ES:gb1:Ann Member-R", "Ann Member-R", "tank;"), nil)
+check("an unlinked member can sign up", rec("Ann Member-R", "ES:gb1:Ann Member-R", "Ann Member-R", "tank;"), "tank;")
 check("linked member can", rec("Rae Raider-R", "ES:gb1:Rae Raider-R", "Rae Raider-R", "tank;"), "tank;")
 check("withdrawing needs no link", rec("Bob Member-R", "ES:ga1:Bob Member-R", "Bob Member-R", ""), "")
 check("NGM Peon's copy of a Discord sign-up", rec("Mira Officer-R", "ES:p42:Ann Member-R", "NGM Peon", "going;"), "going;")
@@ -95,6 +96,11 @@ check("...and it counts: she may sign up", S:Linked("Ann Member-R"), true)
 check("only NGM Peon's own records", S:KeepPeonOwn("LK:Bob Member-R", { v = "1", t = NOW, a = "Bob Member-R" }), false)
 check("only the 3.1 kinds", S:KeepPeonOwn("M:Bob Member-R", { v = "", t = NOW, a = "NGM Peon" }), false)
 check("an older copy doesn't replace a newer one", S:KeepPeonOwn("LK:Ann Member-R", { v = "", t = NOW - 5, a = "NGM Peon" }), false)
+S:KeepPeonOwn("LK:Old Link-R", { v = "1", t = NOW - 90 * 86400, a = "NGM Peon" })
+S:KeepPeonOwn("ES:p1:Ann Member-R", { v = "going;", t = NOW - 90 * 86400, a = "NGM Peon" })
+S:KeepPeonOwn("ES:p2:Ann Member-R", { v = "going;", t = NOW, a = "NGM Peon" })
+check("a link older than 60 days is kept", S:Plan("LK:Old Link-R") ~= nil, true)
+check("an old sign-up isn't", S:Plan("ES:p1:Ann Member-R"), nil)
 ns.PlayerFullName = function() return "Me Self-R" end
 
 -- kept until 7 days after the event starts
@@ -129,21 +135,24 @@ local dung = assert(E:Create({ kind = "dungeon", starts = NOW + 3600, minutes = 
 local dev = { source = "game", id = dung, kind = "dungeon", starts = NOW + 3600 }
 ns.PlayerFullName = function() return "Me Self-R" end -- guildmates' sign-ups arrive from others
 rec("Rae Raider-R", "ES:g" .. dung .. ":Rae Raider-R", "Rae Raider-R", "tank;")
-rec("Mira Officer-R", "ES:g" .. dung .. ":Gm Boss-R", "Gm Boss-R", "tank;") -- linked? no: refused with NGM Peon
-check("with NGM Peon, an unlinked member's sign-up is refused", guild.sync.guild["ES:g" .. dung .. ":Gm Boss-R"], nil)
-rec("Mira Officer-R", "LK:Gm Boss-R", "NGM Peon", "1")
 rec("Mira Officer-R", "LK:Bob Alt-R", "NGM Peon", "1")
 rec("Gm Boss-R", "ES:g" .. dung .. ":Gm Boss-R", "Gm Boss-R", "tank;")
 local fields = E:Fields(dev)
 check("first tank in, the second on the bench", fields[1].name .. " " .. fields[1].value, "Tanks (1/1) Rae Raider")
 check("limits shown, as on the post", fields[2].name .. "|" .. fields[3].name, "Healers (0/1)|DPS (0/3)")
 check("bench", fields[4].name .. " " .. fields[4].value, "Bench (1) Gm Boss")
--- you sign up as your main; with NGM Peon the character brought must be linked
+-- you sign up as your main; once one of yours is linked, the one you bring and
+-- the one you're on must be too
+ns.PlayerFullName = function() return "Bob Member-R" end
+check("linked alt, unlinked main: why, not buttons", select(2, E:CanSignUp(dev)), "Not all your characters are linked: type /ngm link in Discord again.")
 ns.PlayerFullName = function() return "Bob Alt-R" end
-check("not linked: why, not buttons", select(2, E:CanSignUp(dev)), "Link your characters to sign up: type /ngm link in Discord.")
-check("bringing a linked alt works", (E:SignUp(dev, "healer", "Bob Alt-R")), true)
+check("on the linked alt it brings the alt", (E:CanSignUp(dev)), true)
+check("signing up there works", (E:SignUp(dev, "healer")), true)
 check("kept under the main, with the alt picked", guild.sync.guild["ES:g" .. dung .. ":Bob Member-R"].v, "healer;Bob Alt-R")
 check("Mine", table.concat({ E:Mine(dev) }, ","), "healer,Bob Alt-R")
+ns.PlayerFullName = function() return "Ann Member-R" end
+check("nobody of yours linked: you may sign up", (E:CanSignUp(dev)), true)
+ns.PlayerFullName = function() return "Bob Alt-R" end
 check("the card lists the alt, with class and level", E:Fields(dev)[2].value, "Bob Alt · Priest 60")
 check("changing role keeps the alt", (E:SignUp(dev, "absent")) and guild.sync.guild["ES:g" .. dung .. ":Bob Member-R"].v, "absent;Bob Alt-R")
 check("Can't come listed by name", E:Fields(dev)[#E:Fields(dev)].name, "Can't come (1)")

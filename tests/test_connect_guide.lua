@@ -29,6 +29,10 @@ assert(CG:Needed(), "not linked: worth opening")
 plan["LK:Ann Main"] = { v = "1" }
 assert(states() == "NGM Addon=done, Link with NGM Peon=done", states())
 assert(not CG:Needed(), "all done")
+assert(CG:Nudge() == nil, "linked: no recommendation")
+plan["LK:Ann Main"] = nil
+assert(CG:Nudge():find("Recommended: link", 1, true), "nothing linked: recommended")
+plan["LK:Ann Main"] = { v = "1" }
 -- the guild's chat reaches Discord: Discord in WoW joins the list
 plan["GS:gamechat"] = { v = "1" }
 assert(states():find("Discord in WoW=unknown", 1, true), states())

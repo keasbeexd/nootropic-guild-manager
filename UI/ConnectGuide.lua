@@ -49,6 +49,14 @@ local function Linked()
     return false
 end
 
+-- Said where it matters (signing up for an event) while nothing of yours is
+-- linked: it works without, linking is recommended. nil = nothing to say.
+function CG:Nudge()
+    if not self:Available() or Linked() then return nil end
+    return ORANGE .. "Recommended: link your characters.|r Type " .. ns.GOLD
+        .. "/ngm link|r in your guild's Discord, so your sign-ups count as you there."
+end
+
 -- "1" connected, "0" not yet, nil not seen: NGM Peon's DX records. (Never
 -- C_Discord.IsUserOAuthed: the game forbids it to addons even out of
 -- combat, "Interface action failed", 3.2.0-test5.)
@@ -87,8 +95,8 @@ function CG:Steps()
         or { title = "NGM Addon", state = "done", text = "Installed and up to date." }
     local linked = Linked()
     steps[#steps + 1] = { title = "Link with NGM Peon", state = linked and "done" or "todo",
-        text = linked and "Your characters are linked: on Discord they count as you, and you can sign up for events here."
-            or "In your guild's Discord, type " .. ns.GOLD .. "/ngm link|r and sign in with Battle.net. It shows here after the next update from NGM Peon." }
+        text = linked and "Your characters are linked: on Discord they count as you."
+            or "In your guild's Discord, type " .. ns.GOLD .. "/ngm link|r and sign in with Battle.net. Until then your event sign-ups show under your character's name. It shows here after the next update from NGM Peon." }
     if GuildChatOnDiscord() then
         local dx = self:DiscordInWoW()
         steps[#steps + 1] = { title = "Discord in WoW", state = dx == "1" and "done" or dx == "0" and "todo" or "unknown",
