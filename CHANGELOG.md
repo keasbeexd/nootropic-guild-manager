@@ -4,7 +4,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## 3.6.15
 
-- **Events: you can sign up without linking to NGM Peon.** The Discord post shows you by character name, and once you link, the entry becomes yours, so you don't show twice. It reaches Discord when an officer with NGM Desktop reloads or logs out. If some of your characters are linked, sign up on a linked one, or type /ngm link in Discord again. Officers need this version too, or their copy won't pass these sign-ups on.
+- **Events: you can sign up without linking to NGM Peon.** The Discord post shows you by character name, and once you link, the entry becomes yours, so you don't show twice. Linking is still recommended: the event and chat say so until you do. It reaches Discord when an officer with NGM Desktop reloads or logs out. If some of your characters are linked, sign up on a linked one, or type /ngm link in Discord again. Officers need this version too, or their copy won't pass these sign-ups on.
 - **Events: signing up works when your main isn't the linked character.** Get Connected showed you as linked, but sign-ups looked only at your main.
 - **Links no longer expire for members.** A link older than 60 days was forgotten, so you were told to link again.
 

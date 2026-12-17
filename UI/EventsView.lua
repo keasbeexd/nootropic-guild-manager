@@ -156,7 +156,11 @@ function EV:FillSignups(c, ev, inner, top)
         b:SetScript("OnClick", function()
             local done, err = E:SignUp(ev, part)
             if not done then ns:Print(err or "That didn't work.")
-            else ns:Print(("Signed up: %s. %s"):format(E.PART_BUTTON[part], ns.DiscordCode:Reach())) end
+            else
+                ns:Print(("Signed up: %s. %s"):format(E.PART_BUTTON[part], ns.DiscordCode:Reach()))
+                local nudge = ns.ConnectGuide:Nudge()
+                if nudge then ns:Print(nudge) end
+            end
             EV:Refresh()
         end)
         W.Tooltip(b, E.PART_BUTTON[part], mine == part and "You're signed up as this." or "Sign up as this.")
@@ -185,13 +189,17 @@ function EV:FillSignups(c, ev, inner, top)
         W.Tooltip(c.Change, "Change character", "Which of your characters you're bringing (your main unless you pick another).")
         c.Change:Show()
     end
-    -- with NGM Peon: your sign-up changed this session isn't on the Discord post yet
+    -- under the buttons, with NGM Peon: your sign-up changed this session isn't
+    -- on the Discord post yet; and, not linked, that linking is recommended
+    local notes = {}
     local unsent, yours = E:MineUnsent(ev)
-    if ns.Sync:PeonGuild() and unsent then
+    if ns.Sync:PeonGuild() and unsent then notes[#notes + 1] = Pending("Your sign-up isn't on the Discord post yet", yours) end
+    notes[#notes + 1] = ns.ConnectGuide:Nudge()
+    if #notes > 0 then
         c.Notice:ClearAllPoints()
         c.Notice:SetPoint("TOPLEFT", PAD, -(y + 28))
         c.Notice:SetWidth(inner - 2 * PAD)
-        c.Notice:SetText(Pending("Your sign-up isn't on the Discord post yet", yours))
+        c.Notice:SetText(table.concat(notes, "\n"))
         c.Notice:Show()
         return (y - top) + 28 + c.Notice:GetStringHeight()
     end

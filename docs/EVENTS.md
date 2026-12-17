@@ -100,7 +100,8 @@ the dashboard can say what isn't in game yet.
 - `ES`: the sign-up counts on the Discord post (as the character picked, or
   their main). With NGM Peon, a player with
   no linked character signs up in game too, shown by the character's name
-  (Discord's buttons still need a link). Once any of their mains and alts is
+  (Discord's buttons still need a link), and the event card and the chat line
+  after signing up recommend linking. Once any of their mains and alts is
   linked, the character they're on and the one they bring must be linked, else
   there are no buttons but "Not all your characters are linked". NGM Peon
   never takes an unlinked character's `ES` for a linked person. It keeps an

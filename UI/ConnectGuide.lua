@@ -49,6 +49,14 @@ local function Linked()
     return false
 end
 
+-- Said where it matters (signing up for an event) while nothing of yours is
+-- linked: it works without, linking is recommended. nil = nothing to say.
+function CG:Nudge()
+    if not self:Available() or Linked() then return nil end
+    return ORANGE .. "Recommended: link your characters.|r Type " .. ns.GOLD
+        .. "/ngm link|r in your guild's Discord, so your sign-ups count as you there."
+end
+
 -- "1" connected, "0" not yet, nil not seen: NGM Peon's DX records. (Never
 -- C_Discord.IsUserOAuthed: the game forbids it to addons even out of
 -- combat, "Interface action failed", 3.2.0-test5.)
