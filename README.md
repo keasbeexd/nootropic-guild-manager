@@ -194,7 +194,7 @@ The first time you log in with the NGM Addon, a short **welcome tour** opens: a 
 - **Right-click a member** for the right-click menu (below).
 
 **The right-click menu** (3.5.4) is the same on Find, the Audit tab and the game's guild roster (where Blizzard's own Whisper and Invite stay above it): **Open Profile**, **Whisper**, **Invite to Group**, **Main / Alt** (mark as alt, change main, make main, unlink, add an alt), **Rank** (promote, demote, set rank, remove from the guild, keep as is), **Ban from the guild** (or **Unban**), **Hide from Hall of Fame** and **Remind to install the NGM Addon**. Only what your rank may use is shown. The game only lets a button you click change ranks, so the Rank entries open **Rank Tools** with that member ticked and the change filled in: click **Apply** there. **Keep as is** takes effect at once. **Ban from the guild** bans them with all their characters, then (if you may use Rank Tools and the game lets your rank remove members) opens Rank Tools with every one of those characters still in the guild lined up to be kicked: one **Apply**.
-- **The bar at the top:** search on the left, **Who Can Craft?** and **Filter** on the right. **Filter** has **Online only**, **Show** (mains and alts, mains only, alts only), **Class**, **Rank** and **Only guildmates using the NGM Addon**, plus **Reset filters**; your filter choices are saved. The button shows how many are on, e.g. "Filter (2)".
+- **The bar at the top:** search on the left, **Who Can Craft?** and **Filter** on the right. **Filter** has **Online only**, **Show** (mains and alts, mains only, alts only), **Class**, **Rank** and **Only guildmates using the NGM Addon** and, with NGM Peon, **NGM Peon** (any, linked, not linked), plus **Reset filters**; your filter choices are saved. The button shows how many are on, e.g. "Filter (2)".
 - **The summary line** under the bar shows members, how many are online and how many use the NGM Addon (and how many are showing when you search or filter). Active filters are listed on its right, with **Clear** to turn them all off.
 - **"x using Nootropic Guild Manager"** at the bottom of the window: click it to list only guildmates running the NGM Addon, with the Version column turned on. It turns on **Filter > Only guildmates using the NGM Addon**; click **Clear** on the summary line to see everyone again. Options can hide it.
 
@@ -348,6 +348,7 @@ Type any words. A member is shown when every word matches their name, class, spe
 | `is:alt` / `is:main` | only alts / only mains |
 | `is:addon` | only guildmates running Nootropic Guild Manager |
 | `is:missing` | only guildmates without it |
+| `is:linked` / `is:unlinked` | with NGM Peon: players linked to it, or not (any of their characters counts) |
 | `-alchemy` | exclude a match |
 
 `/ngm find <text>` opens the roster with a search already typed.
