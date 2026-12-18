@@ -464,6 +464,7 @@ Nootropic Guild Manager was created by [aigoodandy](https://github.com/aigoodand
 Thank you to the people who support NGM:
 
 - linksu
+- Riverjack
 
 ## Licence
 

@@ -2,6 +2,11 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.17
+
+- **Guild bank logs: no more "script ran too long" in combat.** Taking in the logs other copies share compared each entry with every other entry that looked alike, which got very slow on a busy bank. It now checks only the few that are close in time.
+- **Supporters list: Riverjack**, for boosting the Discord and for all the testing and feature ideas.
+
 ## 3.6.16
 
 - **About: a Supporters list**, thanking the people who support NGM.
