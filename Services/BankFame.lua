@@ -83,28 +83,52 @@ BF.KINDS = { deposit = "d", withdraw = "w", move = "m", repair = "r", withdrawFo
 
 local function Key(e) return table.concat({ e.tab, e.kind, e.who, e.what, e.n }, "|") end
 
--- Adds the `incoming` entries that `list` doesn't have yet; returns those. The same entry seen by
--- another copy, or at another time of the same hour, is matched one to one.
-function BF.Merge(list, incoming)
-    local index, used, added = {}, {}, {}
-    for _, e in ipairs(list) do
+-- A lookup of `list` by key and by time slot, so a match checks a few entries, not every one that
+-- shares the key (a busy bank log repeats the same entry many times).
+function BF.Index(list)
+    local by = {}
+    local idx = { by = by }
+    function idx.put(e)
         local k = Key(e)
-        index[k] = index[k] or {}
-        index[k][#index[k] + 1] = e
+        local slots = by[k]
+        if not slots then slots = {} by[k] = slots end
+        local s = math.floor(e.t / BF.TOLERANCE)
+        local slot = slots[s]
+        if not slot then slot = {} slots[s] = slot end
+        slot[#slot + 1] = e
     end
+    for _, e in ipairs(list) do idx.put(e) end
+    return idx
+end
+
+-- Adds the `incoming` entries that `list` doesn't have yet; returns those. The same entry seen by
+-- another copy, or at another time of the same hour, is matched one to one. Pass `idx` (BF.Index of
+-- `list`) to take in several logs without rebuilding the lookup each time.
+function BF.Merge(list, incoming, idx)
+    idx = idx or BF.Index(list)
+    local used, added = {}, {}
+    local span = BF.TOLERANCE
     for _, w in ipairs(incoming) do
-        local k = Key(w)
         local hit
-        for _, e in ipairs(index[k] or {}) do
-            if not used[e] and math.abs(e.t - w.t) <= BF.TOLERANCE then hit = e break end
+        local slots = idx.by[Key(w)]
+        if slots then
+            local s = math.floor(w.t / span)
+            for d = -1, 1 do
+                local slot = slots[s + d]
+                if slot then
+                    for _, e in ipairs(slot) do
+                        if not used[e] and math.abs(e.t - w.t) <= span then hit = e break end
+                    end
+                end
+                if hit then break end
+            end
         end
         if hit then
             used[hit] = true
         else
             list[#list + 1] = w
             used[w] = true
-            index[k] = index[k] or {}
-            index[k][#index[k] + 1] = w
+            idx.put(w)
             added[#added + 1] = w
         end
     end
@@ -399,13 +423,14 @@ function BF:Receive()
     local me = "BL:" .. ns.PlayerFullName()
     local cutoff = Cutoff(now)
     local added = 0
+    local idx = BF.Index(state.entries)
     for key, rec in pairs(ns.Sync:Store("guild") or {}) do
         if key:find("^BL:") and key ~= me then
             local list = BF.DecodeLog(rec.v)
             if list then
                 local fresh = {}
                 for _, e in ipairs(list) do if e.t >= cutoff then fresh[#fresh + 1] = e end end
-                added = added + #BF.Merge(state.entries, fresh)
+                added = added + #BF.Merge(state.entries, fresh, idx)
             end
         end
     end
