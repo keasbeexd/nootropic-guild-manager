@@ -90,6 +90,16 @@ Missing secrets just skip their post. If Discord is down, the step fails but the
 - Use the same name, description and logo (`docs/logo.svg`; most sites want a square PNG: render it with `rsvg-convert -w 400 -h 400 docs/logo.svg -o logo.png`) and screenshots on every site.
 - Screenshots live in `docs/screenshots/` (the README shows them too). Blur other players' names before publishing one: guildmates, recruits and anyone on the Do Not Whisper list.
 
+## Supporters list
+
+A hand-kept list of the people who support NGM, from GitHub Sponsors or Ko-fi. Add a name only if it's already public (a public GitHub sponsorship) or the person agreed. Names only: no amounts, no ranking, no perks.
+
+Add it in all three places, in the same order:
+
+- `D.SUPPORTERS` in `Core/Data.lua` (the About page; shows from the next release)
+- the Thanks section of `README.md`
+- `site/thanks.html` in NGM Peon (ngmpeon.app/thanks; shows from the next deploy)
+
 ## Security of the workflow
 
 - It runs only when you push a tag, never for pull requests, so code from forks can't reach the tokens.

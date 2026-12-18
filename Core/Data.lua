@@ -153,6 +153,12 @@ D.LINKS = {
 }
 
 ------------------------------------------------------------------------
+-- Options > About > Supporters: names only, never links, amounts or a request
+-- (Blizzard's add-on policy: no asking for donations in game). Add people who
+-- agreed to be listed; keep NGM Peon's site/thanks.html and the README the same.
+D.SUPPORTERS = { "linksu" }
+
+------------------------------------------------------------------------
 -- Raid readiness (Services/Readiness.lua). Each check is worked out by the
 -- member's own addon. IDs from Wowhead's WoW Forever database.
 ------------------------------------------------------------------------
