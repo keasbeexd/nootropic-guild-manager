@@ -856,6 +856,8 @@ function O:BuildAbout()
     L:Header("Credits")
     L:Text(("Maintained by " .. ns.GOLD .. "Keasbeexd|r for " .. ns.GOLD .. "<Nootropic>|r.\n")
         .. "Built on the original Nootropic Guild Manager by " .. ns.GOLD .. "aigoodandy|r, with permission.")
+    L:Header("Supporters")
+    L:Text("Thank you for supporting NGM: " .. ns.GOLD .. table.concat(D.SUPPORTERS, "|r, " .. ns.GOLD) .. "|r.")
     L:Text("Not affiliated with Blizzard Entertainment or Discord.", "NGMFontDimSmall")
     L:Finish()
     return outer

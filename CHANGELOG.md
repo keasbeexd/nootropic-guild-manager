@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.16
+
+- **About: a Supporters list**, thanking the people who support NGM.
+
 ## 3.6.15
 
 - **Events: you can sign up without linking to NGM Peon.** The Discord post shows you by character name, and once you link, the entry becomes yours, so you don't show twice. Linking is still recommended: the event and chat say so until you do. It reaches Discord when an officer with NGM Desktop reloads or logs out. If some of your characters are linked, sign up on a linked one, or type /ngm link in Discord again. Officers need this version too, or their copy won't pass these sign-ups on.

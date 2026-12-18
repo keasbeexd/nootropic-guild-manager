@@ -459,6 +459,12 @@ Forever characters have a first and second name (e.g. "Audrey Pichhale") and no 
 
 Nootropic Guild Manager was created by [aigoodandy](https://github.com/aigoodandy), who wrote the 1.x addon this fork is built on ([aigoodandy/nootropic-guild-manager](https://github.com/aigoodandy/nootropic-guild-manager)). Version 2.0 and later are maintained by [keasbeexd](https://github.com/keasbeexd) with Andy's permission.
 
+## Thanks
+
+Thank you to the people who support NGM:
+
+- linksu
+
 ## Licence
 
 From 3.0.8 on: the [PolyForm Shield License 1.0.0](LICENSE). It's free to use, read, change and share, but not to build a product that competes with it, like another guild manager addon. Versions up to 3.0.7 were released under the MIT License and stay under it. The original Nootropic Guild Manager (1.x) by aigoodandy is MIT licensed ([LICENSE-MIT](LICENSE-MIT)).
