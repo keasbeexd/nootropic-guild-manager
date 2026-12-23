@@ -178,7 +178,7 @@ function DC:MakeUpdate(region, guild, ranks, update)
     return "NGM2." .. DC.Base64Url(payload) .. "." .. DC.Adler32(payload)
 end
 
--- An update of any size, as the codes to send in order (3.6.18). NGM Peon
+-- An update of any size, as the codes to send in order (3.6.19). NGM Peon
 -- takes a code of limited size, and what a guild sends grows with it (every
 -- copy of the addon has its own bank donation record), so a big one goes in
 -- parts. What other records depend on goes first (settings, then events),
@@ -221,7 +221,7 @@ function DC:MakeParts(region, guild, ranks, update)
     return codes
 end
 
--- The donation records worth sending (3.6.18). Every copy of the addon has one
+-- The donation records worth sending (3.6.19). Every copy of the addon has one
 -- (BH:<member>) and they mostly say the same: NGM Peon, like the game's own
 -- boards, takes the highest number per donor over all of them. So only the
 -- few that hold those highest numbers go, picked from every record this game
