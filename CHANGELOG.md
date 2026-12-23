@@ -2,7 +2,7 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
-## Unreleased
+## 3.6.18
 
 - **Supporters list: Mobold**, for supporting NGM on Ko-fi.
 
