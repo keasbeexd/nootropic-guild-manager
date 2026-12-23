@@ -221,16 +221,79 @@ function DC:MakeParts(region, guild, ranks, update)
     return codes
 end
 
--- A code to copy and paste is one piece, so a huge one leaves out the oldest
--- of the other copies' donation records: they largely repeat each other (a
--- copy adds what the others share to its own), and NGM Desktop sends them all.
+-- The donation records worth sending (3.6.18). Every copy of the addon has one
+-- (BH:<member>) and they mostly say the same: NGM Peon, like the game's own
+-- boards, takes the highest number per donor over all of them. So only the
+-- few that hold those highest numbers go, picked from every record this game
+-- has, not only the changed ones: a record left out before is sent as soon as
+-- the one that covered for it no longer does. Officers' updates only (a
+-- member's carries just their own). NGM Peon refuses a record whose author
+-- isn't in the guild, so those don't count for anyone else's.
+function DC:Tallies(records)
+    local byName = ns.Roster and ns.Roster.byName
+    if not byName or not next(byName) then return records end
+    local out, tallies = {}, {}
+    for _, r in ipairs(records) do
+        if not r.key:find("^BH:") then out[#out + 1] = r end
+    end
+    local numbers = {} -- "a,b,c,d,e,f" -> the six numbers
+    local best = {}    -- month -> donor -> the six highest
+    for key, rec in pairs(ns.Sync:Store("guild") or {}) do
+        local who = key:match("^BH:(.+)$")
+        local month, rest = (rec.v or ""):match("^1;(%d+);(.*)$")
+        if who and month and rest ~= "" and rec.a == who and byName[who] and (rec.t or 0) > 0 and ns.Sync.ValidValue("BH", rec.v) then
+            local donors = best[month] or {}
+            best[month] = donors
+            local t = { rec = { key = key, v = rec.v, t = rec.t, a = rec.a }, rows = {}, score = 0 }
+            for donor, text in rest:gmatch("([^~/]+)~([^/]*)") do
+                local n = numbers[text]
+                if not n then
+                    n = {}
+                    for x in text:gmatch("[^,]+") do n[#n + 1] = tonumber(x, 36) or 0 end
+                    for i = #n + 1, 6 do n[i] = 0 end
+                    numbers[text] = n
+                end
+                local top = donors[donor]
+                if not top then top = { 0, 0, 0, 0, 0, 0 } donors[donor] = top end
+                for i = 1, 6 do if n[i] > top[i] then top[i] = n[i] end end
+                t.rows[#t.rows + 1] = { top, n }
+            end
+            tallies[#tallies + 1] = t
+        end
+    end
+    for _, t in ipairs(tallies) do
+        for _, row in ipairs(t.rows) do
+            local top, n = row[1], row[2]
+            for i = 1, 6 do if n[i] > 0 and n[i] == top[i] then t.score = t.score + 1 end end
+        end
+    end
+    table.sort(tallies, function(x, y)
+        if x.score ~= y.score then return x.score > y.score end
+        return x.rec.key < y.rec.key
+    end)
+    local held = {} -- top -> which of its six numbers a chosen record has
+    for _, t in ipairs(tallies) do
+        local needed = false
+        for _, row in ipairs(t.rows) do
+            local top, n = row[1], row[2]
+            local h = held[top]
+            if not h then h = {} held[top] = h end
+            for i = 1, 6 do if n[i] > 0 and n[i] == top[i] and not h[i] then h[i], needed = true, true end end
+        end
+        if needed then out[#out + 1] = t.rec end
+    end
+    return out
+end
+
+-- A code to copy and paste is one piece, so a huge one leaves out some
+-- of the other copies' donation records (NGM Desktop sends them all).
 DC.PASTE_BYTES = 600000
 function DC:FitPaste(records)
     local size = 0
     for _, r in ipairs(records) do size = size + RecordSize(r) end
     if size <= self.PASTE_BYTES then return records end
     local mine, out = "BH:" .. ((ns.PlayerFullName and ns.PlayerFullName()) or ""), {}
-    for _, r in ipairs(records) do -- oldest first
+    for _, r in ipairs(records) do
         if size > self.PASTE_BYTES and r.key:find("^BH:") and r.key ~= mine then
             size = size - RecordSize(r)
         else out[#out + 1] = r end
@@ -408,7 +471,8 @@ function DC:ForMyGuild(mode)
         if g.peon.has then since = math.max(0, g.peon.has - self.ARRIVAL)
         elseif g.peon.made then since = math.max(0, g.peon.made - self.OVERLAP) end
     end
-    local records = self:FitPaste(self:Changes(since))
+    local changes = self:Changes(since)
+    local records = self:FitPaste(self:Tallies(changes))
     -- the When we play grid only when NGM Peon's differs (or everything was asked for)
     local hours = self:Hours()
     if hours and since > 0 and g.peon.hoursHash and ns.Sync.Hash(self.HoursValue(hours)) == g.peon.hoursHash then hours = nil end
@@ -419,7 +483,7 @@ function DC:ForMyGuild(mode)
     local code = self:MakeUpdate(region, guild, ranks, { since = since, upto = upto, hours = hours, records = records, tabard = tabard, calendar = self:Calendar(), motd = self:ReadMotd(), addon = self:AddonUsers(), version = ns.version, got = self:PeonGot() })
     g.peon.made = upto
     if gm then g.peon.ranks = self.RankSignature(ranks) end
-    return code, nil, since == 0, #records, since
+    return code, nil, since == 0, #changes, since
 end
 
 ------------------------------------------------------------------------
@@ -691,6 +755,7 @@ function DC:ForDesktop()
     local records = self:Changes(since)
     local hours, tabard, calendar, motd, addon
     if officer then
+        records = self:Tallies(records)
         hours = self:Hours()
         if hours and since > 0 and peon.hoursHash and ns.Sync.Hash(self.HoursValue(hours)) == peon.hoursHash then hours = nil end
         local bg, border, emblem

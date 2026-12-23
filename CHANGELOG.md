@@ -4,7 +4,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## Unreleased
 
-- **NGM Desktop: updates of any size reach NGM Peon.** Every copy of the addon has its own bank donation record, so in a big guild the update an officer's game sends outgrew what NGM Peon takes ("Too big"). A big update now goes in parts.
+- **NGM Desktop: updates of any size reach NGM Peon.** Every copy of the addon has its own bank donation record, so in a big guild the update an officer's game sends outgrew what NGM Peon takes ("Too big"). A big update now goes in parts, and donation records that only repeat what others say are left out.
 - **Supporters list: Mobold**, for supporting NGM on Ko-fi.
 
 ## 3.6.17

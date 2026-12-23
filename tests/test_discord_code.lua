@@ -352,6 +352,66 @@ assert(not memberBody:find("\nhours\t") and not memberBody:find("\naccent\t"), "
 assert(memberBody:find("R\tEG:a1\t", 1, true) and memberBody:find("R\tES:gb1:Ann Main\t", 1, true), "her event and her sign-up go up")
 assert(not memberBody:find("EG:b1", 1, true) and not memberBody:find("ES:p5", 1, true), "not someone else's event, not NGM Peon's own copies")
 assert(gmBody:find("R\tEG:b1\t", 1, true) and not gmBody:find("ES:p5", 1, true), "the Guild Master's carries every event, still not NGM Peon's copies")
+-- donation records: only those holding someone's highest number go, and
+-- NGM Peon's boards (the highest per donor over all of them) come out the same
+do
+    math.randomseed(7)
+    local realStore, realRoster = store, ns.Roster
+    local function boards(recs)
+        local top = {}
+        for _, r in pairs(recs) do
+            local month, rest = r.v:match("^1;(%d+);(.*)$")
+            for donor, nums in rest:gmatch("([^~/]+)~([^/]*)") do
+                local i = 0
+                for x in nums:gmatch("[^,]+") do
+                    i = i + 1
+                    local k = month .. donor .. i
+                    top[k] = math.max(top[k] or 0, tonumber(x, 36))
+                end
+            end
+        end
+        return top
+    end
+    local function same(x, y)
+        for k, v in pairs(x) do if (y[k] or 0) ~= v then return false end end
+        for k, v in pairs(y) do if (x[k] or 0) ~= v then return false end end
+        return true
+    end
+    for round = 1, 200 do
+        store = {}
+        ns.Roster = { byName = {} }
+        local copies = math.random(1, 12)
+        for c = 1, copies do
+            local who, rows = "Copy" .. c, {}
+            ns.Roster.byName[who] = {}
+            for d = 1, 6 do
+                if math.random() < 0.8 then
+                    local n = {}
+                    for i = 1, 6 do n[i] = DC.B36(math.random(0, round % 5 + 1)) end
+                    rows[#rows + 1] = "Donor" .. d .. "~" .. table.concat(n, ",")
+                end
+            end
+            store["BH:" .. who] = { v = "1;" .. (math.random() < 0.5 and "202612" or "202611") .. ";" .. table.concat(rows, "/"), t = math.random(1, 9), a = who }
+        end
+        local all = {}
+        for k, r in pairs(store) do all[k] = r end
+        -- someone who left, with the highest of all: covers for nobody
+        store["BH:Gone"] = { v = "1;202612;Donor1~zz,zz,zz,zz,zz,zz", t = 5, a = "Gone" }
+        local out = DC:Tallies({ { key = "RL:Ann", v = "tank", t = 1, a = "Ann" } })
+        assert(out[1].key == "RL:Ann", "other records stay")
+        table.remove(out, 1)
+        assert(same(boards(all), boards(out)), "round " .. round .. ": the boards changed")
+        for _, r in ipairs(out) do assert(r.a ~= "Gone") end
+    end
+    -- copies that agree: one record is enough
+    store, ns.Roster = {}, { byName = {} }
+    for c = 1, 50 do store["BH:C" .. c] = { v = "1;202612;Ann~a,a,0,1,1,0", t = c, a = "C" .. c } ns.Roster.byName["C" .. c] = {} end
+    assert(#DC:Tallies({}) == 1)
+    -- no roster yet: whatever changed goes, as before
+    ns.Roster = nil
+    assert(#DC:Tallies({ { key = "BH:C1", v = "", t = 1, a = "C1" } }) == 1)
+    store, ns.Roster = realStore, realRoster
+end
 -- a guild of 1000, every one with a full donation record: in parts NGM Peon takes
 do
     local small, keep = store, guildData
