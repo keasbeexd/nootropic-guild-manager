@@ -352,6 +352,45 @@ assert(not memberBody:find("\nhours\t") and not memberBody:find("\naccent\t"), "
 assert(memberBody:find("R\tEG:a1\t", 1, true) and memberBody:find("R\tES:gb1:Ann Main\t", 1, true), "her event and her sign-up go up")
 assert(not memberBody:find("EG:b1", 1, true) and not memberBody:find("ES:p5", 1, true), "not someone else's event, not NGM Peon's own copies")
 assert(gmBody:find("R\tEG:b1\t", 1, true) and not gmBody:find("ES:p5", 1, true), "the Guild Master's carries every event, still not NGM Peon's copies")
+-- a guild of 1000, every one with a full donation record: in parts NGM Peon takes
+do
+    local small, keep = store, guildData
+    store = {}
+    for i = 1, 1000 do
+        local who = ("Member%04d"):format(i)
+        store["BH:" .. who] = { v = "1;202612;" .. ("x"):rep(3490), t = now - 20, a = who }
+        store["RL:" .. who] = { v = "tank", t = now - 5, a = who }
+    end
+    store["EG:z1"] = { v = "raid;tozso0;3c;Zed;;Late;", t = now, a = "Zed" }
+    gm, guildData = true, { desktopCode = "old", peon = { got = 7 } }
+    local started = os.clock()
+    DC:SaveForDesktop()
+    print(("  1000 members: %.2fs"):format(os.clock() - started))
+    assert(guildData.desktopCode == nil and #guildData.desktopParts > 10, "in parts")
+    local seen, count, uptos = {}, 0, {}
+    for i, p in ipairs(guildData.desktopParts) do
+        assert(#p.desktopCode < 400000, "each part within NGM Peon's limit")
+        local text = body(p.desktopCode)
+        assert(DC.Adler32(text) == p.desktopCode:match("%x+$"))
+        uptos[i] = text:match("\nupto\t(%w+)")
+        for key in text:gmatch("\nR\t([^\t]+)") do
+            assert(not seen[key], "sent once: " .. key)
+            seen[key], count = i, count + 1
+        end
+    end
+    assert(count == 2001, "nothing left out: " .. count)
+    assert(seen["EG:z1"] == 1 and seen["RL:Member0001"] == 1, "events and roles before the donation records")
+    for i = 1, #uptos - 1 do assert(uptos[i] == "0", "only the last part says how far it reaches") end
+    assert(uptos[#uptos] == DC.B36(now))
+    -- copied by hand: one code, the roles and events all there
+    local one = body(assert(DC:ForMyGuild("all")))
+    assert(#one < 650000 and one:find("EG:z1", 1, true) and select(2, one:gsub("\nR\tRL:", "")) == 1000)
+    -- small again: one code, no old parts
+    store = small
+    DC:SaveForDesktop()
+    assert(guildData.desktopCode and guildData.desktopParts == nil)
+    guildData, gm = keep, false
+end
 GetGuildInfo = function() return nil end
 DC:SaveForDesktop()
 assert(guildData.desktopCode == nil, "no guild: an old code goes")

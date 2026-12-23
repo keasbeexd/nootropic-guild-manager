@@ -55,19 +55,32 @@ ns.DiscordCode = DC
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
+-- Two characters for every 12 bits: a big guild's update is megabytes, and
+-- the game stops a script that runs too long.
+local PAIR = {}
+for i = 0, 4095 do
+    local hi, lo = math.floor(i / 64), i % 64
+    PAIR[i] = B64:sub(hi + 1, hi + 1) .. B64:sub(lo + 1, lo + 1)
+end
+
 -- base64url, no padding. Arithmetic only (no bit library needed).
 function DC.Base64Url(s)
-    local out, n = {}, #s
-    for i = 1, n, 3 do
-        local a, b, c = s:byte(i, i + 2)
-        local v = a * 65536 + (b or 0) * 256 + (c or 0)
-        local c1 = math.floor(v / 262144) % 64
-        local c2 = math.floor(v / 4096) % 64
-        local c3 = math.floor(v / 64) % 64
-        local c4 = v % 64
-        out[#out + 1] = B64:sub(c1 + 1, c1 + 1) .. B64:sub(c2 + 1, c2 + 1)
-        if b then out[#out + 1] = B64:sub(c3 + 1, c3 + 1) end
-        if c then out[#out + 1] = B64:sub(c4 + 1, c4 + 1) end
+    local out, n, k = {}, #s, 0
+    local whole = n - n % 3
+    local byte = string.byte
+    for i = 1, whole, 3 do
+        local a, b, c = byte(s, i, i + 2)
+        local low = b % 16
+        out[k + 1] = PAIR[a * 16 + (b - low) / 16]
+        out[k + 2] = PAIR[low * 256 + c]
+        k = k + 2
+    end
+    if n - whole == 1 then
+        out[k + 1] = PAIR[byte(s, n) * 16]
+    elseif n - whole == 2 then
+        local a, b = byte(s, n - 1, n)
+        out[k + 1] = PAIR[a * 16 + math.floor(b / 16)]
+        out[k + 2] = PAIR[b % 16 * 256]:sub(1, 1)
     end
     return table.concat(out)
 end
@@ -75,9 +88,17 @@ end
 -- Adler-32 as 8 hex digits, written as two halves (the game's string.format
 -- can't print numbers past 2^31 in hex).
 function DC.Adler32(s)
-    local a, b = 1, 0
-    for i = 1, #s do
-        a = (a + s:byte(i)) % 65521
+    local a, b, n = 1, 0, #s
+    local byte = string.byte
+    local i = 1
+    while i + 7 <= n do
+        local c1, c2, c3, c4, c5, c6, c7, c8 = byte(s, i, i + 7)
+        b = (b + 8 * a + 8 * c1 + 7 * c2 + 6 * c3 + 5 * c4 + 4 * c5 + 3 * c6 + 2 * c7 + c8) % 65521
+        a = (a + c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8) % 65521
+        i = i + 8
+    end
+    for j = i, n do
+        a = (a + byte(s, j)) % 65521
         b = (b + a) % 65521
     end
     return ("%04x%04x"):format(b, a)
@@ -155,6 +176,66 @@ function DC:MakeUpdate(region, guild, ranks, update)
     end
     local payload = table.concat(lines, "\n")
     return "NGM2." .. DC.Base64Url(payload) .. "." .. DC.Adler32(payload)
+end
+
+-- An update of any size, as the codes to send in order (3.6.18). NGM Peon
+-- takes a code of limited size, and what a guild sends grows with it (every
+-- copy of the addon has its own bank donation record), so a big one goes in
+-- parts. What other records depend on goes first (settings, then events),
+-- the bulky donation records last. Only the last part says how far the
+-- update reaches (upto) and carries the lines that aren't records: until it
+-- arrives, NGM Peon doesn't count the update as complete.
+DC.PART_BYTES = 250000  -- of records, before base64 (NGM Peon takes 400,000 characters or more)
+DC.PART_RECORDS = 2500
+local FIRST = { GS = 1, AR = 1, BC = 2, EG = 2, BH = 4 }
+local function RecordOrder(r) return FIRST[r.key:match("^(%u+):") or ""] or 3 end
+local function RecordSize(r) return #r.key + #r.a + #r.v + 16 end
+
+function DC:MakeParts(region, guild, ranks, update)
+    local sorted, place = {}, {}
+    for i, r in ipairs(update.records) do sorted[i] = r; place[r] = i end
+    table.sort(sorted, function(x, y)
+        local ox, oy = RecordOrder(x), RecordOrder(y)
+        if ox ~= oy then return ox < oy end
+        return place[x] < place[y]
+    end)
+    local parts, cur, size = {}, {}, 0
+    for _, r in ipairs(sorted) do
+        local n = RecordSize(r)
+        if #cur > 0 and (size + n > self.PART_BYTES or #cur >= self.PART_RECORDS) then
+            parts[#parts + 1] = cur
+            cur, size = {}, 0
+        end
+        cur[#cur + 1] = r
+        size = size + n
+    end
+    if #parts == 0 then return { self:MakeUpdate(region, guild, ranks, update) } end
+    local codes = {}
+    for i, records in ipairs(parts) do
+        codes[i] = self:MakeUpdate(region, guild, ranks, { since = update.since, upto = update.since, records = records, version = update.version })
+    end
+    local last = {}
+    for k, v in pairs(update) do last[k] = v end
+    last.records = cur
+    codes[#codes + 1] = self:MakeUpdate(region, guild, ranks, last)
+    return codes
+end
+
+-- A code to copy and paste is one piece, so a huge one leaves out the oldest
+-- of the other copies' donation records: they largely repeat each other (a
+-- copy adds what the others share to its own), and NGM Desktop sends them all.
+DC.PASTE_BYTES = 600000
+function DC:FitPaste(records)
+    local size = 0
+    for _, r in ipairs(records) do size = size + RecordSize(r) end
+    if size <= self.PASTE_BYTES then return records end
+    local mine, out = "BH:" .. ((ns.PlayerFullName and ns.PlayerFullName()) or ""), {}
+    for _, r in ipairs(records) do -- oldest first
+        if size > self.PASTE_BYTES and r.key:find("^BH:") and r.key ~= mine then
+            size = size - RecordSize(r)
+        else out[#out + 1] = r end
+    end
+    return out
 end
 
 -- The guild's message of the day (3.5), for NGM Peon's {motd} tag: kept
@@ -327,7 +408,7 @@ function DC:ForMyGuild(mode)
         if g.peon.has then since = math.max(0, g.peon.has - self.ARRIVAL)
         elseif g.peon.made then since = math.max(0, g.peon.made - self.OVERLAP) end
     end
-    local records = self:Changes(since)
+    local records = self:FitPaste(self:Changes(since))
     -- the When we play grid only when NGM Peon's differs (or everything was asked for)
     local hours = self:Hours()
     if hours and since > 0 and g.peon.hoursHash and ns.Sync.Hash(self.HoursValue(hours)) == g.peon.hoursHash then hours = nil end
@@ -591,6 +672,7 @@ end
 --   anyone else's only main/alt and Tank/Healer/DPS records about their
 --   own characters (the player's mains and alts), written by them.
 -- NGM Peon decides what it takes by who the app belongs to, never by this.
+-- -> the codes to send, in order (one, unless the update is big), or nil
 ------------------------------------------------------------------------
 function DC:ForDesktop()
     if type(_G.NGMPeonDesktop) ~= "table" then return nil end -- no app on this computer
@@ -634,7 +716,7 @@ function DC:ForDesktop()
         end
         records = mine
     end
-    return self:MakeUpdate(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, motd = motd, addon = addon, version = ns.version })
+    return self:MakeParts(region, guild, ranks, { since = since, upto = ns.DB:Now(), hours = hours, records = records, tabard = tabard, calendar = calendar, motd = motd, addon = addon, version = ns.version })
 end
 
 -- NGM Desktop's news: the app keeps NGM Peon's code (the same one the
@@ -645,6 +727,7 @@ end
 -- isn't brought in again.
 -- -> the result (as ApplyPeon); false when it was already in; nil when the
 -- app has nothing for this guild.
+DC.MAX_PEON = 4000000 -- only against a broken file: a full guild's is far smaller
 function DC:FromDesktop()
     local d = _G.NGMPeonDesktop
     if type(d) ~= "table" or type(d.codes) ~= "table" then return nil end
@@ -652,7 +735,7 @@ function DC:FromDesktop()
     local guild = GetGuildInfo and GetGuildInfo("player")
     if not (g and guild) then return nil end
     for _, code in ipairs(d.codes) do
-        local c = type(code) == "string" and #code <= 200000 and self:ParsePeon(code)
+        local c = type(code) == "string" and #code <= self.MAX_PEON and self:ParsePeon(code)
         if c and c.guild:lower() == guild:lower() then
             local seen = ns.Sync.Hash(code)
             g.peon = g.peon or {}
@@ -790,11 +873,18 @@ end
 function DC:SaveForDesktop()
     local g = ns.DB:Guild()
     if not g then return end
-    if not self:UsesPeon(g) then g.desktopCode = nil return end
-    local ok, code = pcall(self.ForDesktop, self)
-    g.desktopCode = ok and code or nil
+    g.desktopCode, g.desktopParts = nil, nil
+    if not self:UsesPeon(g) then return end
+    local ok, codes = pcall(self.ForDesktop, self)
+    if not ok or not codes then return end
+    if #codes == 1 then g.desktopCode = codes[1]
+    else
+        -- NGM Desktop looks for desktopCode wherever it is, top to bottom
+        g.desktopParts = {}
+        for i, code in ipairs(codes) do g.desktopParts[i] = { desktopCode = code } end
+    end
     -- everything up to now goes with it (DC:Handed)
-    if g.desktopCode then g.desktopAt = ns.DB:Now() end
+    g.desktopAt = ns.DB:Now()
 end
 
 function DC:Init()
