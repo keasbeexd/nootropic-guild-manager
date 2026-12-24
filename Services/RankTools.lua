@@ -255,8 +255,21 @@ function RT:Evaluate(now)
         out.suggestions[#out.suggestions + 1] = { e = e, to = to, why = why }
     end
     for _, e in ipairs(ns.Roster.members or {}) do
-        if e.rankIndex ~= 0 and not self:Kept(e.full) then
-            if settings.enabled then
+        if e.rankIndex ~= 0 and not self:Kept(e.full) and settings.enabled then
+            -- 3.6.20: an alt follows the alt rules only. A member rule ("Initiate
+            -- up to Member") also matched alts, so they were sent up past Alt to
+            -- Member and the next run sent them back down.
+            local root = ns.DB:RootOf(e.full)
+            local main = root ~= e.full and ns.Roster.byName[root]
+            local altRule
+            if main then
+                for _, r in ipairs(rules) do
+                    if r.kind == "alts" and main.rankIndex >= r.hi and main.rankIndex <= r.lo then altRule = r break end
+                end
+            end
+            if altRule then
+                suggest(e, altRule.to, ("alt of %s"):format(main.short))
+            else
                 for _, r in ipairs(rules) do
                     if r.kind == "members" and r.from == e.rankIndex then
                         if r.hours or r.link then
@@ -267,16 +280,6 @@ function RT:Evaluate(now)
                             local days = r.days and JoinedDays(e.full, now)
                             local ok = (not r.days or (days and days >= r.days)) and (not r.level or e.level >= r.level)
                             if ok then suggest(e, r.to, "auto-rank rule") end
-                        end
-                    end
-                end
-                local root = ns.DB:RootOf(e.full)
-                local main = root ~= e.full and ns.Roster.byName[root]
-                if main then
-                    for _, r in ipairs(rules) do
-                        if r.kind == "alts" and main.rankIndex >= r.hi and main.rankIndex <= r.lo then
-                            suggest(e, r.to, ("alt of %s"):format(main.short))
-                            break
                         end
                     end
                 end

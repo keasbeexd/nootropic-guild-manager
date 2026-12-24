@@ -44,10 +44,11 @@ local function mem(full, rank, level, lastOnline)
   return { full = full, short = full, rankIndex = rank, rank = "R" .. rank, level = level or 60, online = false, lastOnline = lastOnline or 0 }
 end
 ns.Roster.members = { mem("Gm Boss", 0), mem("Mira Officer", 1), mem("Vic Raider", 3), mem("Ann Member", 5, 30), mem("Pip Alt", 4, 20),
-  mem("Olly Alt", 4, 20), mem("Newbie Trial", 6, 12), mem("Quiet Guy", 5, 60, 24 * 40) }
+  mem("Olly Alt", 4, 20), mem("Newbie Trial", 6, 12), mem("Quiet Guy", 5, 60, 24 * 40), mem("Twin Alt", 6, 60) }
 ns.Roster.byName = {}
 for _, e in ipairs(ns.Roster.members) do ns.Roster.byName[e.full] = e end
 mains["Pip Alt"] = "Vic Raider"   -- a raider's alt
+mains["Twin Alt"] = "Vic Raider"  -- an alt that the member rule 6 -> 4 also matches
 mains["Olly Alt"] = "Mira Officer" -- an officer's alt
 
 -- encode/decode both kinds, as NGM Peon writes them
@@ -78,6 +79,7 @@ assert(by["Newbie Trial"] and by["Newbie Trial"].to == 4, "level rule")
 assert(by["Pip Alt"] and by["Pip Alt"].to == 7, "raider's alt")
 assert(by["Olly Alt"] and by["Olly Alt"].to == 2, "officer's alt")
 assert(not by["Gm Boss"] and not by["Vic Raider"], "mains stay")
+assert(by["Twin Alt"] and by["Twin Alt"].to == 7, "an alt goes by the alt rule, not the member rule (3.6.20)")
 -- quiet without NGM Peon: the game's last online
 assert(#ev.notices == 1 and ev.notices[1].e.full == "Quiet Guy" and ev.notices[1].days == 40)
 assert(RT.NoticeLine(ev.notices[1]) == "Quiet Guy (R5) hasn't been active in game or on Discord for 40 days.")
