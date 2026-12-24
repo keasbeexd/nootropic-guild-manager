@@ -38,7 +38,8 @@ local function UnitFor(guid)
     for i = 1, 40 do units[#units + 1] = "raid" .. i end
     for _, u in ipairs(units) do
         local ok, g = pcall(UnitGUID, u)
-        if ok and g == guid then return u end
+        -- 3.6.20: in a raid group the game hands back secret GUIDs, which can't be compared
+        if ok and type(g) == "string" and not (issecretvalue and issecretvalue(g)) and g == guid then return u end
     end
 end
 
