@@ -297,7 +297,9 @@ function F:Init()
     local add = (util and util.AddMessageEventFilter) or rawget(_G, "ChatFrame_AddMessageEventFilter")
     if add then
         pcall(add, "CHAT_MSG_SYSTEM", function(_, _, msg)
-            return F:JoinsOn() and joined(msg) ~= nil
+            -- nothing at all unless it's hidden: any value we return, false
+            -- too, taints the game's chat handler (see VersionChannel)
+            if F:JoinsOn() and joined(msg) ~= nil then return true end
         end)
     end
     -- our sounds, for other addons' sound pickers too (PLAYER_LOGIN: every

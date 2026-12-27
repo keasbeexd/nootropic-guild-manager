@@ -2,6 +2,10 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.22
+
+- **Fixed a Lua error when reporting a player.** The addon's two chat filters (for the version channel and the join line) made the game treat its chat handling as coming from the addon, so removing the reported player's messages failed.
+
 ## 3.6.21
 
 - **/ngm bug shows what is slow.** Anything the NGM Addon runs that holds the game up for 50 ms or more (a game event, an internal message or a timed job) is listed in the report with its name, the slowest time and how often, plus the guild's size as counts. It tells us which job causes a "script ran too long" report. Nothing is kept unless it was slow, and nothing is sent anywhere.
