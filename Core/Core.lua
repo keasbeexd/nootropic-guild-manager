@@ -58,13 +58,25 @@ local function Doing(name)
     return prev
 end
 
+-- The frame-time watchdog (3.6.21): a handler, timer or message that holds up the game for
+-- SLOW_MS or more is noted for /ngm bug with its name and how long it took, so a "script ran too
+-- long" report says which one. Two clock reads per call; nothing is kept unless it was slow.
+local SLOW_MS = 50
+local clock = debugprofilestop or function() return (GetTime and GetTime() or 0) * 1000 end
+local function Watch(name, t0)
+    local ms = clock() - t0
+    if ms >= SLOW_MS and ns.BugReport then ns.BugReport:Slow(name, ms) end
+end
+
 function ns:Fire(message, ...)
     local list = listeners[message]
     if not list then return end
     local prev = Doing(message)
     for i = 1, #list do
+        local t0 = clock()
         local ok, err = pcall(list[i], ...)
         if not ok then geterrorhandler()(err) end
+        Watch(message, t0)
     end
     ns.doing = prev
 end
@@ -92,7 +104,13 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     -- (a blocked action is reported while it happens: keep what led to it)
     local mark = event ~= "ADDON_ACTION_BLOCKED" and event ~= "ADDON_ACTION_FORBIDDEN"
     local prev = mark and Doing(event)
-    for i = 1, #list do list[i](event, ...) end
+    -- one handler's error is reported and the others still run (as in ns:Fire)
+    for i = 1, #list do
+        local t0 = clock()
+        local ok, err = pcall(list[i], event, ...)
+        if not ok then geterrorhandler()(err) end
+        Watch(event, t0)
+    end
     if mark then ns.doing = prev end
 end)
 
@@ -105,7 +123,11 @@ function ns.Debounce(key, delay, fn)
     local token = (pending[key] or 0) + 1
     pending[key] = token
     C_Timer.After(delay, function()
-        if pending[key] == token then fn() end
+        if pending[key] == token then
+            local t0 = clock()
+            fn()
+            Watch("timer " .. key, t0)
+        end
     end)
 end
 

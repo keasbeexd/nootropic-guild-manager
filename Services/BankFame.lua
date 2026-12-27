@@ -415,27 +415,43 @@ function BF.DecodeLog(v)
     return out
 end
 
--- Takes in what the other copies share
-function BF:Receive()
+-- Takes in what the other copies share. A record already taken in (same text) is skipped, and
+-- `limit` caps how many new records one call decodes, so a big guild never stalls a frame
+-- ("script ran too long"). Returns the entries added and how many records are still waiting.
+BF.taken = {}
+function BF:Receive(limit)
     local state = State()
-    if not state then return 0 end
+    if not state then return 0, 0 end
     local now = ns.DB:Now()
     local me = "BL:" .. ns.PlayerFullName()
     local cutoff = Cutoff(now)
-    local added = 0
-    local idx = BF.Index(state.entries)
+    local added, done, waiting = 0, 0, 0
+    local idx
     for key, rec in pairs(ns.Sync:Store("guild") or {}) do
-        if key:find("^BL:") and key ~= me then
-            local list = BF.DecodeLog(rec.v)
-            if list then
-                local fresh = {}
-                for _, e in ipairs(list) do if e.t >= cutoff then fresh[#fresh + 1] = e end end
-                added = added + #BF.Merge(state.entries, fresh, idx)
+        if key:find("^BL:") and key ~= me and BF.taken[key] ~= rec.v then
+            if limit and done >= limit then
+                waiting = waiting + 1
+            else
+                done = done + 1
+                BF.taken[key] = rec.v
+                local list = BF.DecodeLog(rec.v)
+                if list then
+                    idx = idx or BF.Index(state.entries)
+                    local fresh = {}
+                    for _, e in ipairs(list) do if e.t >= cutoff then fresh[#fresh + 1] = e end end
+                    added = added + #BF.Merge(state.entries, fresh, idx)
+                end
             end
         end
     end
     if added > 0 then self.dirty = true ns:Fire("BANK_LOG_CHANGED") ns:Fire("HALL_OF_FAME_CHANGED") end
-    return added
+    return added, waiting
+end
+
+-- Receives a few records at a time, a moment apart
+function BF:ReceiveSpread()
+    local _, waiting = BF:Receive(3)
+    if waiting > 0 then C_Timer.After(0.25, function() BF:ReceiveSpread() end) end
 end
 
 -- A record holds at most MAX_BYTES (a record may be 4000 bytes). A big guild
@@ -752,6 +768,6 @@ function BF:Init()
         BF.session.updates = BF.session.updates + 1
         if BF.open then BF.dirty = true end
     end)
-    ns:On("HALL_OF_FAME_CHANGED", function() ns.Debounce("bankfamereceive", 2, function() BF:Receive() end) end)
+    ns:On("HALL_OF_FAME_CHANGED", function() ns.Debounce("bankfamereceive", 2, function() BF:ReceiveSpread() end) end)
     C_Timer.NewTicker(BF.PUBLISH_EVERY, function() if BF.dirty then BF:Publish() end end)
 end
