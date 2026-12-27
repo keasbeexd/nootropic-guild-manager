@@ -83,6 +83,9 @@ function VC:Hide()
 end
 
 -- Notices ("Joined Channel: ...") and anything typed in it never reach chat.
+-- A filter returns nothing for a line it keeps: the game reads what we
+-- return, and even false from us taints its chat handler, so reporting a
+-- player then failed on the hidden line numbers (3.6.22).
 function VC:Filter()
     if self.filtered then return end
     local util = rawget(_G, "ChatFrameUtil")
@@ -94,7 +97,6 @@ function VC:Filter()
         for i = 1, math.min(n, 12) do
             if Ours((select(i, ...))) then return true end
         end
-        return false
     end
     for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE" }) do
         pcall(add, event, hide)

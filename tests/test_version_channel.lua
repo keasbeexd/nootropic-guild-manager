@@ -82,7 +82,8 @@ RunTimers() -- the check after joining
 assert(#removed == 3, "taken out of every chat window")
 assert(filters.CHAT_MSG_CHANNEL_NOTICE and filters.CHAT_MSG_CHANNEL, "notices and text filtered")
 assert(filters.CHAT_MSG_CHANNEL_NOTICE(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "5. NGMAddon") == true, "our notice hidden")
-assert(filters.CHAT_MSG_CHANNEL_NOTICE(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "2. Trade") == false, "other channels untouched")
+assert(filters.CHAT_MSG_CHANNEL_NOTICE(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "2. Trade") == nil, "other channels untouched")
+assert(select("#", filters.CHAT_MSG_CHANNEL(nil, "CHAT_MSG_CHANNEL", "hi", "", "", "2. Trade")) == 0, "a kept line returns nothing")
 assert(#sent == 1 and sent[1][2] == "V\t3.5.0" and sent[1][3] == "CHANNEL" and sent[1][4] == "5", "said once")
 
 local function hear(sender, v, name)

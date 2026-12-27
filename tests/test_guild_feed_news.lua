@@ -50,7 +50,7 @@ check("level-up sound off by default", #files == f)
 -- a join: the game's line is hidden, ours waits for the event log
 local msg = "Cara Elf has joined the guild."
 check("the game's join line is hidden", filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", msg) == true)
-check("other system lines aren't", filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "Bo Orc has left the guild.") == false)
+check("other system lines aren't", filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", "Bo Orc has left the guild.") == nil)
 n = #printed
 handlers.CHAT_MSG_SYSTEM(nil, msg)
 check("asked the game for the event log", queried == 1 and #printed == n)
@@ -68,5 +68,5 @@ timers[#timers]()
 check("...then joined, without one", printed[#printed] == "|cffffffffDax Troll|r joined the guild.")
 -- joins off: the game's own line stays
 settings.joins = false
-check("joins off: the game's line shows", filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", msg) == false)
+check("joins off: the game's line shows", select("#", filters.CHAT_MSG_SYSTEM(nil, "CHAT_MSG_SYSTEM", msg)) == 0)
 print("OK")
