@@ -2,7 +2,7 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
-## Unreleased
+## 3.6.21
 
 - **/ngm bug shows what is slow.** Anything the NGM Addon runs that holds the game up for 50 ms or more (a game event, an internal message or a timed job) is listed in the report with its name, the slowest time and how often, plus the guild's size as counts. It tells us which job causes a "script ran too long" report. Nothing is kept unless it was slow, and nothing is sent anywhere.
 - **One broken handler no longer stops the others.** When a game event ran several of the addon's handlers and one failed, the rest of that event's handlers were skipped (for example a roster update could skip Sync's start-up). Each now runs on its own, and the error is still reported.
