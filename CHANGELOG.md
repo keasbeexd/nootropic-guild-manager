@@ -4,6 +4,7 @@ Every release is on the [releases page](https://github.com/keasbeexd/nootropic-g
 
 ## Unreleased
 
+- **/ngm bug shows what is slow.** Anything the NGM Addon runs that holds the game up for 50 ms or more (a game event, an internal message or a timed job) is listed in the report with its name, the slowest time and how often, plus the guild's size as counts. It tells us which job causes a "script ran too long" report. Nothing is kept unless it was slow, and nothing is sent anywhere.
 - **One broken handler no longer stops the others.** When a game event ran several of the addon's handlers and one failed, the rest of that event's handlers were skipped (for example a roster update could skip Sync's start-up). Each now runs on its own, and the error is still reported.
 - **Guild bank logs: less work on "script ran too long" in big guilds.** Every time a Hall of Fame number changed, the addon decoded the bank logs of every guild member again, all in one frame. It now skips logs it has already taken in and takes new ones a few at a time.
 

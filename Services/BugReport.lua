@@ -70,6 +70,31 @@ function B:Note(kind, what)
     while #log > MAX do table.remove(log) end
 end
 
+-- A handler, timer or message that took long (the watchdog in Core/Core.lua): kept as one line
+-- per name with the slowest time and how often, and at most 3 of them so errors stay listed.
+function B:Slow(name, ms)
+    local log = Log()
+    ms = math.floor(ms)
+    for _, e in ipairs(log) do
+        if e.kind == "slow" and e.name == name and e.version == ns.version then
+            e.n, e.t, e.ms = (e.n or 1) + 1, time(), math.max(e.ms or 0, ms)
+            e.what = ("%s, slowest %d ms"):format(name, e.ms)
+            return
+        end
+    end
+    table.insert(log, 1, { t = time(), kind = "slow", name = name, ms = ms, what = ("%s, slowest %d ms"):format(name, ms),
+        version = ns.version, combat = InCombatLockdown and InCombatLockdown() or false, windows = OpenWindows() })
+    local slow, i = 0, 1
+    while i <= #log do -- newest first: the 4th and older slow ones go
+        if log[i].kind == "slow" then
+            slow = slow + 1
+            if slow > 3 then table.remove(log, i) i = i - 1 end
+        end
+        i = i + 1
+    end
+    while #log > MAX do table.remove(log) end
+end
+
 -- Where it happened: the game reports a blocked action while the call is
 -- still running, so the call stack names the code (file and line only:
 -- "Blizzard_Communities/GuildInfo.lua:62 < NootropicGuildManager/UI/X.lua:10")
@@ -123,6 +148,10 @@ function B:Text(withBank)
         ("Options: guild roster extras %s, Guild & Communities shortcut %s, minimap button %s, recruit /who button %s."):format(
             YesNo(st.blizzRoster ~= false), YesNo(st.communitiesButton ~= false), YesNo(not (st.minimap and st.minimap.hide)), YesNo(st.whoWhisperButton ~= false)),
     }
+    -- how big the guild's data is (counts only), for the slow entries below
+    local records = 0
+    for _ in pairs(ns.Sync:Store("guild") or {}) do records = records + 1 end
+    lines[#lines + 1] = ("Guild size: %d members known, %d shared records."):format(ns.Roster and ns.Roster.members and #ns.Roster.members or 0, records)
     local cvar = C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("taintLog")
     if cvar and cvar ~= "0" then lines[#lines + 1] = "The game's taint log is on: Logs/taint.log in the game folder has more." end
     -- other addons running (their names only)

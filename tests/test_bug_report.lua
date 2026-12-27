@@ -8,7 +8,8 @@ local handlers, printed = {}, {}
 ns.DB = { Settings = function() return settings end }
 function ns:RegisterEvent(e, fn) handlers[e] = fn end
 function ns:Print(m) printed[#printed + 1] = m end
-ns.Sync = { PeonGuild = function() return true end }
+ns.Sync = { PeonGuild = function() return true end, Store = function() return { a = {}, b = {}, c = {} } end }
+ns.Roster = { members = { {}, {} } }
 ns.DiscordCode = { DesktopInstalled = function() return false end }
 ns.IsOfficer = function() return true end
 ns.PlayerFullName = function() return "Secret Name" end
@@ -64,4 +65,18 @@ assert(#settings.bugLog == 5, "the newest 5")
 clock = clock + 15 * 86400
 B:Note("error", "new")
 assert(#settings.bugLog == 1, "older than 14 days: gone")
+-- the frame-time watchdog: slow things are listed once each with the slowest time, at most 3 names
+B:Clear()
+B:Slow("HALL_OF_FAME_CHANGED", 120.7)
+B:Slow("HALL_OF_FAME_CHANGED", 80)
+assert(#settings.bugLog == 1 and settings.bugLog[1].n == 2 and settings.bugLog[1].ms == 120, "one line per name, slowest kept")
+assert(settings.bugLog[1].what == "HALL_OF_FAME_CHANGED, slowest 120 ms", settings.bugLog[1].what)
+B:Note("error", "real error")
+for i = 1, 5 do B:Slow("timer " .. i, 60 + i) end
+local slow, errors = 0, 0
+for _, e in ipairs(settings.bugLog) do if e.kind == "slow" then slow = slow + 1 else errors = errors + 1 end end
+assert(slow == 3 and errors == 1, "slow entries never push out errors: " .. slow .. "/" .. errors)
+local text2 = B:Text()
+assert(text2:find("Guild size: 2 members known, 3 shared records.", 1, true), "guild size, counts only")
+assert(text2:find("slowest 65 ms", 1, true), text2)
 print("OK")
