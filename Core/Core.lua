@@ -92,7 +92,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     -- (a blocked action is reported while it happens: keep what led to it)
     local mark = event ~= "ADDON_ACTION_BLOCKED" and event ~= "ADDON_ACTION_FORBIDDEN"
     local prev = mark and Doing(event)
-    for i = 1, #list do list[i](event, ...) end
+    -- one handler's error is reported and the others still run (as in ns:Fire)
+    for i = 1, #list do
+        local ok, err = pcall(list[i], event, ...)
+        if not ok then geterrorhandler()(err) end
+    end
     if mark then ns.doing = prev end
 end)
 

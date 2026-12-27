@@ -2,6 +2,11 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## Unreleased
+
+- **One broken handler no longer stops the others.** When a game event ran several of the addon's handlers and one failed, the rest of that event's handlers were skipped (for example a roster update could skip Sync's start-up). Each now runs on its own, and the error is still reported.
+- **Guild bank logs: less work on "script ran too long" in big guilds.** Every time a Hall of Fame number changed, the addon decoded the bank logs of every guild member again, all in one frame. It now skips logs it has already taken in and takes new ones a few at a time.
+
 ## 3.6.20
 
 - **Rank Tools: alts no longer go up to Member and back.** A rule like "Initiate up to Member" also matched alts, so an alt was promoted past Alt to Member, then demoted back on the next run. An alt now follows only the alt rules.
