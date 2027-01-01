@@ -158,8 +158,17 @@ function RV:Refresh()
     else
         self.who:Hide()
     end
-    local list = {}
-    if self.member or #text >= 2 then list = ns.Recipes:Search(text, self.member) end
+    self.asked = (self.asked or 0) + 1
+    if not (self.member or #text >= 2) then return self:ShowResults(text, {}) end
+    -- a big guild's search takes a few frames; a newer one drops this one
+    local asked, member = self.asked, self.member
+    ns.Spread(function(pause)
+        local list = ns.Recipes:Search(text, member, function() pause() return asked ~= RV.asked end)
+        if list and asked == RV.asked then RV:ShowResults(text, list) end
+    end, "Recipes")
+end
+
+function RV:ShowResults(text, list)
     local shown = list
     if #list > MAX_RESULTS then
         shown = {}

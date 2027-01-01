@@ -199,6 +199,9 @@ function BK:Remember(source, entry)
     if source:match("^g%d$") then mine.tabs[source] = entry else mine.parts[source] = entry end
 end
 
+-- The guild this character is in now (a tab scan remembers which guild's bank it was)
+local function GuildName() return GetGuildInfo and GetGuildInfo("player") or nil end
+
 -- One bank character's stock as the reads allow: m (bags, bank, mail) and n (own guild's bank)
 local function Snapshot(mule, reads)
     local saved = Saved()
@@ -212,10 +215,18 @@ local function Snapshot(mule, reads)
         if e then Sum(m, e.items) haveM = true t = math.max(t, e.t) end
     end
     if reads:find("g", 1, true) then
+        -- one guild's tabs only: a character that changed guilds still has the
+        -- old one's saved until each is seen again
+        local newest, of = 0, ""
         for _, e in pairs(mine.tabs) do
-            Sum(n, e.items) haveN = true gold = (gold or 0) + (e.gold or 0) t = math.max(t, e.t)
-            if e.guild and e.guild ~= "" then guild = e.guild end
+            if e.t > newest then newest, of = e.t, e.guild or "" end
         end
+        for _, e in pairs(mine.tabs) do
+            if (e.guild or "") == of then
+                Sum(n, e.items) haveN = true gold = (gold or 0) + (e.gold or 0) t = math.max(t, e.t)
+            end
+        end
+        if of ~= "" then guild = of end
     end
     return { m = haveM and m or nil, n = haveN and n or nil, t = t, guild = guild }
 end
@@ -228,10 +239,14 @@ function BK:PublishMine()
     if self:On() then
         local saved = Saved()
         local mine = saved and saved[me]
-        -- (guild bank tabs are this guild's only for a member of it; a bank character's own guild's
-        -- bank goes out below as its own source)
-        if mine and ns.Roster and ns.Roster.byName and ns.Roster.byName[me] and not self:IsMule(me) then
-            for tab, e in pairs(mine.tabs) do self:WriteSource(tab, e.items, e.gold, e.t) end
+        -- (only tabs seen in the guild you're in now, as a member of it: they are saved for the
+        -- whole account and stay after a guild change. A bank character in another guild has that
+        -- guild's bank go out below as its own source.)
+        local guild = GuildName()
+        if mine and ns.Roster and ns.Roster.byName and ns.Roster.byName[me] then
+            for tab, e in pairs(mine.tabs) do
+                if e.guild == guild then self:WriteSource(tab, e.items, e.gold, e.t) end
+            end
         end
     end
     for _, m in ipairs(self:Mules()) do
@@ -248,6 +263,10 @@ end
 -- newer scan's items win, so two characters in it never double the stock.
 function BK:PublishOtherGuild(mule, snap)
     local guild = KeyName(snap.guild ~= nil and snap.guild or (ns.ShortName(mule) .. "'s guild"))
+    local own = GuildName() and KeyName(GuildName())
+    self:LeaveOtherGuilds(mule, guild ~= own and guild or nil)
+    -- a bank character in this guild: its guild's bank is this one, already in the guild tabs
+    if guild == own then return true end
     local source = "o" .. guild
     local old = self:ReadSource(source)
     local chars, seen = {}, {}
@@ -260,6 +279,35 @@ function BK:PublishOtherGuild(mule, snap)
     local items, t = snap.n, snap.t
     if old and old.t > snap.t then items, t = old.items, old.t end
     return self:WriteSource(source, items, nil, t, table.concat(chars, ","))
+end
+
+-- A bank character that changed guilds comes off the other banks it was named
+-- on (`keep` is the one it's in now); a bank left with nobody is emptied.
+function BK:LeaveOtherGuilds(mule, keep)
+    local gone = {}
+    for key, rec in pairs(Store()) do
+        local guild = key:match("^BK:o([^:]+):1$")
+        if guild and guild ~= keep and (rec.v or "") ~= "" then
+            local first = ParsePage(rec.v)
+            for _, name in ipairs(CharList(first and first.chars)) do
+                if name == mule then gone[#gone + 1] = guild break end
+            end
+        end
+    end
+    for _, guild in ipairs(gone) do
+        local old = self:ReadSource("o" .. guild)
+        if old then
+            local chars = {}
+            for _, name in ipairs(CharList(old.chars)) do
+                if name ~= mule then chars[#chars + 1] = name end
+            end
+            if #chars > 0 then
+                self:WriteSource("o" .. guild, old.items, nil, old.t, table.concat(chars, ","))
+            else
+                for i = 1, ParsePage(Val("BK:o" .. guild .. ":1")).pages do S():Set(("BK:o%s:%d"):format(guild, i), "") end
+            end
+        end
+    end
 end
 
 function BK:IsMule(name) return S():BankMules()[name] ~= nil end
@@ -290,7 +338,17 @@ local function Passes(s, filter)
     return true
 end
 
+-- every source is read from its pages, and the Bank tab asks several times per
+-- redraw: the full list is kept until a record changes
+local cached, cachedStore, cachedVersion
 function BK:Sources(filter)
+    local store, version = Store(), S().storeVersion
+    if cached and version and store == cachedStore and version == cachedVersion then
+        if not filter then return cached end
+        local kept = {}
+        for _, s2 in ipairs(cached) do if Passes(s2, filter) then kept[#kept + 1] = s2 end end
+        return kept
+    end
     local out = {}
     for i = 1, 8 do
         local r = self:ReadSource("g" .. i)
@@ -330,6 +388,7 @@ function BK:Sources(filter)
             if n then out[#out + 1] = { id = "n" .. m.name, fkey = m.name, kind = "mule-guild", label = m.name .. " (its guild's bank, withdraw first)", items = n.items, t = n.t, owner = m.owner } end
         end
     end
+    cached, cachedStore, cachedVersion = out, store, version
     if filter then
         local kept = {}
         for _, s2 in ipairs(out) do if Passes(s2, filter) then kept[#kept + 1] = s2 end end
@@ -409,6 +468,7 @@ function BK:Purge()
         end
     end
     for _, key in ipairs(dead) do store[key] = nil end
+    if #dead > 0 then S().storeVersion = (S().storeVersion or 0) + 1 end
     -- What its owner's characters saw (account-wide) goes too, but only for a character this
     -- guild's list used to name and now doesn't (or whose owner said no here): another guild
     -- using NGM may not list it, and that says nothing about this guild's list.

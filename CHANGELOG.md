@@ -2,6 +2,19 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.24
+
+Less stuttering again, after a full performance pass against a made-up guild of 1,500 with a maxed-out bank and 20 bank characters, and a bank fix. NGM Peon and NGM Desktop don't need an update.
+
+- **Syncing takes far less work in big guilds.** Records are fingerprinted once, not after every change, and answering a guildmate who asks for many records is spread over several frames.
+- **The roster is rebuilt a few members at a time**, also when main and alt links arrive.
+- **Who Can Craft search is about nine times faster**, and opening a member's profile no longer reads every recipe list in the guild.
+- **Opening a Recruit list no longer searches every synced record once per player** for bans.
+- **The guild bank's stock is worked out once** until something in it changes, not several times on each redraw of the Bank tab.
+- **Big jobs are spread over several frames** instead of holding up one: getting the guild's data ready after login, sharing the Hall of Fame boards and crowning champions, and Who Can Craft searches. Small guilds won't notice a difference.
+- **Less work** on the roster's version column, on schedules in profiles and in the roster log.
+- **A bank character that changes guilds no longer mixes up the banks.** The old guild's tabs it had looked at could be shared as the new guild's, its old bank stayed listed, and one that joined your guild could appear as another guild's bank too. If wrong stock is showing, opening the guild bank again replaces it for every tab your guild has.
+
 ## 3.6.23
 
 Less stuttering, mostly for officers in big guilds with a big guild bank. NGM Peon and NGM Desktop don't need an update.

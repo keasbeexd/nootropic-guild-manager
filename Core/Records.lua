@@ -164,8 +164,15 @@ local function Me() return ns.PlayerFullName() end
 
 -- Simple string hash, kept below 2^32 (exact in Lua numbers).
 local function Hash(str)
-    local h = 5381
-    for i = 1, #str do h = (h * 33 + str:byte(i)) % 4294967291 end
+    local h, n, i = 5381, #str, 1
+    -- four bytes a step (h * 33^4 + ... stays below 2^53, so it's exact and the
+    -- same number as one byte at a time): every record is hashed for sync checks
+    while i + 3 <= n do
+        local a, b, c, d = str:byte(i, i + 3)
+        h = (h * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 4294967291
+        i = i + 4
+    end
+    for j = i, n do h = (h * 33 + str:byte(j)) % 4294967291 end
     return h
 end
 S.Hash = Hash
@@ -285,6 +292,7 @@ function S:CanonicalizeSaved()
         end
         for k in pairs(store) do store[k] = nil end
         for k, r in pairs(out) do store[k] = r end
+        self.storeVersion = self.storeVersion + 1
     end
     local function rekey(t, merge)
         if type(t) ~= "table" then return end
@@ -406,6 +414,8 @@ local function RosterEntry(name)
     local e = ns.Roster.byName[name]
     if e then return e end
     local lower = name:lower()
+    -- (a name that left the guild is looked up often: don't walk 800 members for it)
+    if ns.Roster.byLower then return ns.Roster.byLower[lower] end
     for full, entry in pairs(ns.Roster.byName) do
         if full:lower() == lower then return entry end
     end
@@ -1058,6 +1068,23 @@ function S.ValidValue(typ, v)
     return true
 end
 
+-- Recipe lists per member, counted in one pass and kept for a little while:
+-- a new install receives hundreds of them, and walking thousands of records
+-- for each one froze the game.
+S.RECIPE_COUNT_AGE = 30
+function S:RecipeCounts(store)
+    local c = self.recipeCounts
+    local now = GetTime()
+    if c and c.store == store and now - c.at < self.RECIPE_COUNT_AGE then return c.n end
+    local n = {}
+    for key in pairs(store) do
+        local member = key:match("^RP:([^:]+):")
+        if member then n[member] = (n[member] or 0) + 1 end
+    end
+    self.recipeCounts = { store = store, at = now, n = n }
+    return n
+end
+
 function S:WithinLimits(typ, member, rest, rec, ctx, store)
     if #(rec.v or "") > self.MAX_VALUE then return false end
     if not S.ValidValue(typ, rec.v) then return false end
@@ -1093,14 +1120,12 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
         local v = rec.v or ""
         if v ~= "" and not (v:match("^%d+$") and math.abs(tonumber(v) - rec.t) < 86400) then return false end
     end
+    local recipes -- set when this is a new recipe list
     if typ == "RP" then
         if not rest:match("^[^:]+:%d+$") then return false end
         if not store[ctx.key] then
-            local prefix, n = "RP:" .. member .. ":", 0
-            for key in pairs(store) do
-                if key:sub(1, #prefix) == prefix then n = n + 1 end
-            end
-            if n >= self.MAX_PROFESSIONS then return false end
+            recipes = self:RecipeCounts(store)
+            if (recipes[member] or 0) >= self.MAX_PROFESSIONS then return false end
         end
     end
     if not store[ctx.key] and not self:KnownOfficer(ctx.sender) then
@@ -1113,6 +1138,7 @@ function S:WithinLimits(typ, member, rest, rec, ctx, store)
         if c.count >= self.NEW_KEYS_PER_WINDOW then return false end
         c.count = c.count + 1
     end
+    if recipes then recipes[member] = (recipes[member] or 0) + 1 end
     return true
 end
 
@@ -1339,16 +1365,46 @@ function S:Notify(kind, member)
     end
 end
 
+-- A long job, a few milliseconds a frame: `job(pause)` calls pause() between
+-- its steps, which gives the frame back once BUDGET_MS is used (a job that
+-- fits runs at once, as does every job where there is no frame clock).
+-- `after` runs when it ends, also after an error. Call pause() only from the
+-- job's own loops: never under a pcall or an ns:Fire (the game's Lua can't
+-- pause across them).
+ns.BUDGET_MS = 8
+local function NoPause() end
+function ns.Spread(job, where, after)
+    local from
+    local function pause()
+        if debugprofilestop() - from >= ns.BUDGET_MS then coroutine.yield() end
+    end
+    local co = coroutine.create(function() job(debugprofilestop and pause or NoPause) end)
+    local function step()
+        from = debugprofilestop and debugprofilestop() or 0
+        local ok, err = coroutine.resume(co)
+        if ok and coroutine.status(co) ~= "dead" then C_Timer.After(0, step) return end
+        if not ok then ns.Safe(function() error(err, 0) end, where)() end
+        if after then after() end
+    end
+    step()
+end
+
 function S:FlushNotify()
     self.notifyQueued = false
     local p = { members = pending.members, links = pending.links, audit = pending.audit }
     pending.members, pending.links, pending.audit = {}, false, false
-    if p.links then ns:Fire("LINKS_CHANGED") end
-    for member in pairs(p.members) do ns:Fire("MEMBER_CHANGED", member) end
-    if p.audit then
-        self.auditCache = nil
-        ns:Fire("AUDIT_CHANGED")
-    end
+    -- (at login this can be every member of a big guild: a few a frame)
+    ns.Spread(function(pause)
+        if p.links then ns:Fire("LINKS_CHANGED") pause() end
+        for member in pairs(p.members) do
+            ns:Fire("MEMBER_CHANGED", member)
+            pause()
+        end
+        if p.audit then
+            S.auditCache = nil
+            ns:Fire("AUDIT_CHANGED")
+        end
+    end, "Records")
 end
 
 function S:Materialize(typ, key, member, rec)
@@ -1440,7 +1496,7 @@ function S:Materialize(typ, key, member, rec)
 end
 
 -- Rebuilds the working data from records (after loading or migrating).
-function S:RebuildAll()
+function S:RebuildAll(pause)
     local g = ns.DB:Guild()
     if not g then return end
     for _, m in pairs(g.members) do
@@ -1451,9 +1507,14 @@ function S:RebuildAll()
         m.about, m.status, m.statusAt, m.pronouns = nil, nil, nil, nil
     end
     for _, scope in ipairs({ "guild", "officer" }) do
-        for key, rec in pairs(self:Store(scope)) do
+        -- (the keys first: records may arrive while it pauses)
+        local store, keys = self:Store(scope), {}
+        for key in pairs(store) do keys[#keys + 1] = key end
+        for i, key in ipairs(keys) do
+            local rec = store[key]
             local typ, member = S.ParseKey(key)
-            if typ then self:Materialize(typ, key, member, rec) end
+            if typ and rec then self:Materialize(typ, key, member, rec) end
+            if pause and i % 100 == 0 then pause() end
         end
     end
     self:FlushNotify()
@@ -1515,6 +1576,19 @@ function S:AddAuditEntry(id, t, author, member, typ, old, new, ref, batch)
     return true
 end
 
+-- each record's fields, split once (a new entry re-reads the whole log, which
+-- can be thousands of lines); forgotten with the record
+local split = setmetatable({}, { __mode = "k" })
+local function Fields(rec)
+    local f = split[rec]
+    if not f or f.of ~= rec.v then
+        f = ns.Split(rec.v, US)
+        f.of = rec.v
+        split[rec] = f
+    end
+    return f
+end
+
 -- Decoded audit entries, newest first: { id, t, author, member, typ, old, new, ref }
 function S:AuditEntries()
     if self.auditCache then return self.auditCache end
@@ -1523,7 +1597,7 @@ function S:AuditEntries()
     if store then
         for key, rec in pairs(store) do
             if key:sub(1, 2) == "A:" then
-                local f = ns.Split(rec.v, US)
+                local f = Fields(rec)
                 local member, typ, old, new, ref, batch = f[1], f[2], f[3], f[4], f[5], f[6]
                 if typ and typ ~= "" then
                     out[#out + 1] = {
