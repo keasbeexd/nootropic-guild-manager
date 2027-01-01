@@ -139,6 +139,20 @@ function BF.Month(now, ageHours)
     return ns.HallOfFame.Month(now - ageHours * BF.HOUR)
 end
 
+-- BF.Merge into the kept entries. The lookup is built once for several logs in a
+-- row (a long history makes it costly) and rebuilt if the list changed otherwise;
+-- whoever finishes the run drops it (BF.kept).
+function BF:MergeKept(state, incoming)
+    local c = self.kept
+    if not (c and c.list == state.entries and c.n == #state.entries) then
+        c = { list = state.entries, idx = BF.Index(state.entries) }
+        self.kept = c
+    end
+    local added = BF.Merge(c.list, incoming, c.idx)
+    c.n = #c.list
+    return added
+end
+
 local function Cutoff(now)
     local keep = ns.Sync and ns.Sync.RetentionSeconds and ns.Sync:RetentionSeconds() or 30 * 86400
     return now - keep
@@ -169,7 +183,7 @@ function BF:Prune(now)
             keep[#keep + 1] = e
         end
     end
-    state.entries = keep
+    if n > 0 then state.entries = keep end
     return n
 end
 
@@ -185,7 +199,7 @@ function BF:Ingest(logName, list, now, old)
             fresh[#fresh + 1] = { t = now - r.age * BF.HOUR, kind = r.kind, tab = r.tab, who = r.who, what = r.what or 0, n = r.n or 0, old = old or nil }
         end
     end
-    local added = BF.Merge(state.entries, fresh)
+    local added = self:MergeKept(state, fresh)
     if #added > 0 then self.dirty = true ns:Fire("BANK_LOG_CHANGED") end
     return #added
 end
@@ -267,6 +281,7 @@ function BF:ReadAll()
     end
     if first then state.floor = now end
     self:Prune(now)
+    self.kept = nil
     diag.added = added
     state.diag = diag
     self.session.reads = self.session.reads + 1
@@ -426,7 +441,6 @@ function BF:Receive(limit)
     local me = "BL:" .. ns.PlayerFullName()
     local cutoff = Cutoff(now)
     local added, done, waiting = 0, 0, 0
-    local idx
     for key, rec in pairs(ns.Sync:Store("guild") or {}) do
         if key:find("^BL:") and key ~= me and BF.taken[key] ~= rec.v then
             if limit and done >= limit then
@@ -436,22 +450,32 @@ function BF:Receive(limit)
                 BF.taken[key] = rec.v
                 local list = BF.DecodeLog(rec.v)
                 if list then
-                    idx = idx or BF.Index(state.entries)
                     local fresh = {}
                     for _, e in ipairs(list) do if e.t >= cutoff then fresh[#fresh + 1] = e end end
-                    added = added + #BF.Merge(state.entries, fresh, idx)
+                    added = added + #self:MergeKept(state, fresh)
                 end
             end
         end
     end
-    if added > 0 then self.dirty = true ns:Fire("BANK_LOG_CHANGED") ns:Fire("HALL_OF_FAME_CHANGED") end
+    if added > 0 then
+        -- Only a copy that has read the bank itself passes this on (3.6.23). Every copy
+        -- used to, so one officer opening the bank made every guildmate online send
+        -- nearly the same log and totals back.
+        if self.session.reads > 0 then self.dirty = true end
+        ns:Fire("BANK_LOG_CHANGED")
+        ns:Fire("HALL_OF_FAME_CHANGED")
+    end
     return added, waiting
 end
 
 -- Receives a few records at a time, a moment apart
 function BF:ReceiveSpread()
     local _, waiting = BF:Receive(3)
-    if waiting > 0 then C_Timer.After(0.25, function() BF:ReceiveSpread() end) end
+    if waiting > 0 then
+        C_Timer.After(0.25, function() BF:ReceiveSpread() end)
+    else
+        self.kept = nil
+    end
 end
 
 -- A record holds at most MAX_BYTES (a record may be 4000 bytes). A big guild
@@ -488,7 +512,12 @@ function BF.Encode(month, totals)
     return head .. table.concat(parts, "/")
 end
 
+-- (decoded once per value: the boards read every record each time. Don't
+-- change what this returns.)
+local decoded, decodedN = {}, 0
 function BF.Decode(v)
+    local hit = v and decoded[v]
+    if hit then return hit end
     local ver, month, rest = (v or ""):match("^(%w+);(%d+);(.*)$")
     if ver ~= BF.VERSION then return nil end
     local out = { month = tonumber(month), donors = {} }
@@ -501,6 +530,8 @@ function BF.Decode(v)
             out.donors[name] = r
         end
     end
+    if decodedN >= 1000 then decoded, decodedN = {}, 0 end
+    decoded[v], decodedN = out, decodedN + 1
     return out
 end
 

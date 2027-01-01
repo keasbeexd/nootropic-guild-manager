@@ -79,6 +79,13 @@ B:PublishMine()
 check("a smaller tab removes the surplus pages", B:ReadSource("g1").items[5] == 5 and next(B:ReadSource("g1").items, 5) == nil, true)
 check("surplus pages are gone from the guild's store", (guild.sync.guild["BK:g1:2"] or { v = "" }).v, "")
 
+-- another guildmate's older look at the same tab must not replace the newer one
+local newest = guild.sync.guild["BK:g1:1"].v
+B:Remember("g1", { t = NOW - 3600, items = { [7] = 7 }, gold = 2 })
+B:PublishMine()
+check("an older scan never replaces a newer one", guild.sync.guild["BK:g1:1"].v, newest)
+B:Remember("g1", { t = NOW, items = { [5] = 5 }, gold = 1 })
+
 -- a bank character, scanned on another guild's character, published by the owner
 local savedBefore = ns.DB.sv.bank
 me = "Mule-R" -- the mule logs in (maybe in another guild): its scans are remembered

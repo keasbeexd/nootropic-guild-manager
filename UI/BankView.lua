@@ -136,10 +136,15 @@ function BV:Build(frame)
     ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     ev:SetScript("OnEvent", again)
     -- names that arrive late also fix the Audit's lines
+    -- (this event is frequent: only lines already worded need another go)
     ev:HookScript("OnEvent", function()
+        if not ns.Sync.auditCache then return end
         ns.Debounce("bankauditnames", 1, function()
-            for _, e in ipairs(ns.Sync:AuditEntries() or {}) do if e.typ == "BR" then e.desc = nil end end
-            ns:Fire("AUDIT_CHANGED")
+            local stale
+            for _, e in ipairs(ns.Sync.auditCache or {}) do
+                if e.typ == "BR" and e.desc then e.desc, stale = nil, true end
+            end
+            if stale then ns:Fire("AUDIT_CHANGED") end
         end)
     end)
 end
@@ -462,7 +467,10 @@ end
 function BV:RequestRows()
     local out = {}
     local officer = ns.DB:HasPerm("bankapprove")
-    for _, r in ipairs(ns.Bank:Open()) do
+    -- read once for all the requests, not again for each one
+    local open, counts, sources = ns.Bank:Open(), {}, officer and ns.Bank:Sources() or nil
+    for _, r in ipairs(open) do counts[r.requester] = (counts[r.requester] or 0) + 1 end
+    for _, r in ipairs(open) do
         local id = r.id
         local name = ItemName(r.item)
         -- the whole guild's requests only for who can act on them; everyone else sees their own
@@ -471,10 +479,10 @@ function BV:RequestRows()
             local st = STAGE[r.stage]
             local meta = ("%s, %s"):format(Short(r.requester), Ago(r.t))
             if r.approver ~= "" and r.stage == "a" then meta = meta .. ", approved by " .. Short(r.approver) end
-            if ns.IsOfficer() and ns.Bank:OverLimit(r) then meta = meta .. "  " .. RED .. "over limit|r" end
+            if ns.IsOfficer() and ns.Bank:OverLimit(r, counts) then meta = meta .. "  " .. RED .. "over limit|r" end
             if officer then
                 local held = {}
-                for _, h in ipairs(ns.Bank:Holders(r.item)) do
+                for _, h in ipairs(ns.Bank:Holders(r.item, nil, sources)) do
                     if #held < 3 then held[#held + 1] = ("%s %d"):format(BV:HolderName(h), h.n) end
                 end
                 if #held > 0 then meta = meta .. "  " .. GRAY .. "Held by: " .. table.concat(held, ", ") .. "|r" end

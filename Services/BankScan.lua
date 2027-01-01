@@ -270,7 +270,11 @@ function SC:Report()
 end
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function() C_Timer.After(5, function() SC:ScanBags() end) end)
-ns:RegisterEvent("BAG_UPDATE_DELAYED", function() if SC.found.bags then SC:ScanBags() end BankChanged() end)
+-- (a moment later and once: bags change with every shot of ammo and every loot)
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+    if SC.found.bags then ns.Debounce("bagscan", 1, function() SC:ScanBags() end) end
+    BankChanged()
+end)
 ns:RegisterEvent("BANKFRAME_OPENED", function() SC:BankOpened() end)
 ns:RegisterEvent("BANKFRAME_CLOSED", function() SC:BankClosed() end)
 ns:RegisterEvent("PLAYERBANKSLOTS_CHANGED", BankChanged)

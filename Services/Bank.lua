@@ -144,6 +144,9 @@ function BK:WriteSource(source, items, gold, t, chars)
     local bodies = Body(items)
     local first = ParsePage(Val("BK:" .. source .. ":1"))
     local old = first and first.pages or 0
+    -- a guild bank tab is published by everyone who has had the bank open, each from
+    -- their own last look (3.6.23): an older look never replaces a newer one
+    if first and source:match("^g%d$") and first.t > (t or ns.DB:Now()) then return true end
     local same = first and old == #bodies and (first.gold or 0) == (gold or 0) and (first.chars or "") == (chars or "")
     if same then
         for i = 1, #bodies do
@@ -349,9 +352,10 @@ end
 
 -- Where an item is held: { source, label, kind, n, t, owner, mine } per source, guild bank first
 -- (fastest to reach), then the newest scan. `mine`: I own that bank character.
-function BK:Holders(id, filter)
+-- `sources`: Sources(filter) from the caller, when it asks about several items.
+function BK:Holders(id, filter, sources)
     local out = {}
-    for _, s2 in ipairs(self:Sources(filter)) do
+    for _, s2 in ipairs(sources or self:Sources(filter)) do
         local n = s2.items[id]
         if n and n > 0 then
             out[#out + 1] = { source = s2.id, fkey = s2.fkey, label = s2.label, kind = s2.kind, n = n, t = s2.t, owner = s2.owner, owners = s2.owners, mine = self:IsMine(s2) }
@@ -545,11 +549,12 @@ function BK:Decline(id) return Move(self, id, "d", "approver") end
 function BK:Send(id) return Move(self, id, "s", "sender") end
 function BK:Cancel(id) return Move(self, id, "c") end
 
--- Open requests above a rank's limit, for officers to see
-function BK:OverLimit(r)
+-- Open requests above a rank's limit, for officers to see. `counts`: open
+-- requests by requester, when the caller has them already.
+function BK:OverLimit(r, counts)
     local e = ns.Roster and ns.Roster.byName and ns.Roster.byName[r.requester]
     local limit = e and self:Limit(e.rankIndex)
-    return limit ~= nil and self:OpenCount(r.requester) > limit
+    return limit ~= nil and (counts and counts[r.requester] or self:OpenCount(r.requester)) > limit
 end
 
 ------------------------------------------------------------------------
