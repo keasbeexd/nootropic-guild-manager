@@ -2,6 +2,21 @@
 
 Every release is on the [releases page](https://github.com/keasbeexd/nootropic-guild-manager/releases) with a `-forever.zip` that WowUp installs. Versions 2.12 and newer sync with each other; older versions use older sync protocols and don't exchange data with them (2.12 still shows their version, so they're told to update).
 
+## 3.6.23
+
+Less stuttering, mostly for officers in big guilds with a big guild bank. NGM Peon and NGM Desktop don't need an update.
+
+- **Old guild bank scans no longer overwrite newer ones.** Every bag change (loot, ammo) made your copy share the guild bank as you last saw it, even days ago, over a newer look from someone else. Their copy then put it back, and everyone received each round. An older look now never replaces a newer one.
+- **Opening the guild bank no longer makes every guildmate send the log back.** Each copy that received new bank log entries then shared them again, with its own totals. Now only copies that have read the bank themselves do.
+- **Less work taking in shared bank logs** when the bank's history is long.
+- **Requests view: much faster with many open requests.** It read the whole bank's stock again for every request.
+- **Synced records no longer redo the whole roster once per member.** When news about many members arrived together, everything that follows the roster ran again for each of them. It now runs once for the lot.
+- **Hall of Fame: much less work.** Each member's numbers and each bank donation record are now read once, not again for every board. Officers' copies share the boards one period at a time instead of all three in one frame.
+- **Bags are read once, a moment after they change**, not on every shot of ammo or piece of loot.
+- **The Audit and Guild Bank tabs do less in the background**: names of bank items that load late no longer redo the Audit again and again, and the guild bank log's lines are only worded when shown or searched.
+
+The guild bank fixes work copy by copy: they help most once most of the guild has updated.
+
 ## 3.6.22
 
 - **Fixed a Lua error when reporting a player.** The addon's two chat filters (for the version channel and the join line) made the game treat its chat handling as coming from the addon, so removing the reported player's messages failed.

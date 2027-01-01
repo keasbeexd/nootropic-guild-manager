@@ -97,9 +97,17 @@ check("the log record passes the record check", ns.Sync.ValidValue("BL", mineLog
 check("and round-trips", #BF.DecodeLog(mineLog), #guild.bankFame.entries)
 local theirs = { { t = NOW - 3 * 3600, kind = "d", tab = 0, who = "No Addon-R", what = 0, n = 7000 }, { t = NOW - 2 * 3600, kind = "w", tab = 1, who = "No Addon-R", what = 2589, n = 4 } }
 ns.Sync:Set("BL:Big Main-R", BF.EncodeLog(theirs), { force = true, author = "Big Main-R" })
+BF.dirty = false
 check("receiving adds only what is new", BF:Receive(), 2)
+check("a copy that hasn't read the bank passes nothing on", BF.dirty, false)
+BF.session.reads = 1
+BF.taken = {}
+ns.Sync:Set("BL:Big Main-R", BF.EncodeLog({ theirs[1], theirs[2], { t = NOW - 3600, kind = "d", tab = 0, who = "No Addon-R", what = 0, n = 1 } }), { force = true, author = "Big Main-R" })
+check("a copy that has read it takes in the next one", BF:Receive(), 1)
+check("and passes it on", BF.dirty, true)
+BF.session.reads = 0
 check("receiving again adds nothing", BF:Receive(), 0)
-check("their deposit counts toward the totals", BF:Totals(202701)["No Addon-R"][1], 7000)
+check("their deposit counts toward the totals", BF:Totals(202701)["No Addon-R"][1], 7001)
 check("a withdrawal does not", BF:Totals(202701)["No Addon-R"][4], 0)
 check("the Audit lists every kept entry", #BF:Entries(), #guild.bankFame.entries)
 check("a line says what happened", BF.Describe(theirs[2]):find("withdrew 4x", 1, true) ~= nil, true)

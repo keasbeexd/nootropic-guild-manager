@@ -42,7 +42,9 @@ function R:Init()
             local e = R.byName[c]
             if e then R:Decorate(e) end
         end
-        ns:Fire("ROSTER_UPDATED")
+        -- once for the whole batch: synced records arrive many members at a
+        -- time, and everything that follows the roster walks all of it
+        ns.Debounce("rosterchanged", 0, function() ns:Fire("ROSTER_UPDATED") end)
     end)
     local function redecorate()
         R:BuildAltIndex()

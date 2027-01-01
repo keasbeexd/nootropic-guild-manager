@@ -63,6 +63,7 @@ end
 -- Readable description of one entry.
 function AU:Describe(e)
     local t, old, new = e.typ, e.old or "", e.new or ""
+    if t == "BL" then return ns.BankFame.Describe(e.bank) end
     if t == "GM" then
         if new == "join" or new == "rejoin" then
             local how = new == "rejoin" and "Rejoined the guild" or "Joined the guild"
@@ -234,7 +235,9 @@ function AU:Entries(filter)
         if not ns.BankFame then return out end
         for i, b in ipairs(ns.BankFame:Entries()) do
             if not filter.member or filter.member == b.who then
-                local e = { id = ("BL%06d"):format(i), t = b.t, author = b.who, member = b.who, typ = "BL", old = "", new = "", ref = "", desc = ns.BankFame.Describe(b) }
+                -- (worded when shown or searched: a long history is thousands of lines)
+                local e = { id = ("BL%06d"):format(i), t = b.t, author = b.who, member = b.who, typ = "BL", old = "", new = "", ref = "", bank = b }
+                if text ~= "" then e.desc = self:Describe(e) end
                 if text == "" or (e.desc:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. " Guild bank log"):lower():find(text, 1, true) then out[#out + 1] = e end
             end
         end

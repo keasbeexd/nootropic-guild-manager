@@ -319,12 +319,20 @@ function HF.Encode(month, all, this, lastMonth, last)
 end
 
 -- A shared value -> { month, all, this, lastMonth, last }, or nil.
+-- The boards read every member's value several times over, so each one is
+-- decoded once (don't change what this returns).
+local decoded, decodedN = {}, 0
 function HF.Decode(v)
     if not v or v == "" then return nil end
+    local hit = decoded[v]
+    if hit then return hit end
     local parts = ns.Split(v, ";")
     if parts[1] ~= HF.VERSION then return nil end
-    return { month = tonumber(parts[2]) or 0, all = DecodeList(parts[3]), this = DecodeList(parts[4]),
-             lastMonth = tonumber(parts[5]) or 0, last = DecodeList(parts[6]) }
+    hit = { month = tonumber(parts[2]) or 0, all = DecodeList(parts[3]), this = DecodeList(parts[4]),
+            lastMonth = tonumber(parts[5]) or 0, last = DecodeList(parts[6]) }
+    if decodedN >= 4000 then decoded, decodedN = {}, 0 end -- old values of changed records
+    decoded[v], decodedN = hit, decodedN + 1
+    return hit
 end
 
 ------------------------------------------------------------------------
@@ -350,10 +358,10 @@ function HF.Plausible(r, now)
             local days = math.max(1, (now - (s.since or HF.LAUNCH)) / 86400 + 1)
             local all, this, last = r.all[s.key], r.this[s.key], r.last[s.key]
             if all and all > s.rate * days then return false end
-            for _, v in ipairs({ this or 0, last or 0 }) do
-                if v > s.rate * HF.MONTH_DAYS then return false end
-                if v > 0 and v > (all or 0) then return false end
-            end
+            -- (no list built here: this runs for every member and card)
+            local cap, total = s.rate * HF.MONTH_DAYS, all or 0
+            if this and (this > cap or (this > 0 and this > total)) then return false end
+            if last and (last > cap or (last > 0 and last > total)) then return false end
         end
     end
     return true
@@ -686,11 +694,11 @@ end
 
 -- Officers' copies, in a guild without NGM Peon: shares each period's board
 -- when it changed. Returns how many were written.
-function HF:ShareBoards(month)
+function HF:ShareBoards(month, only)
     if not (ns.IsOfficer() and ns.Sync.readyFor and IsInGuild()) or self:PeonCrowns() then return 0 end
     month = month or HF.Month()
     local wrote = 0
-    for _, period in ipairs(self.SHARE_PERIODS) do
+    for _, period in ipairs(only and { only } or self.SHARE_PERIODS) do
         local key = "HB:" .. period
         local rec = ns.Sync:Get(key)
         local old = rec and HF.DecodePeon(rec.v)
@@ -1281,7 +1289,13 @@ function HF:Init()
     C_Timer.After(60, months)
     C_Timer.NewTicker(3600, months)
     -- officers, without NGM Peon: the one board everyone sees
-    local share = ns.Safe(function() HF:ShareBoards() end, "HallOfFame")
+    -- one period at a time, half a second apart: all three in one frame is a
+    -- visible hitch in a big guild
+    local function share()
+        for i, period in ipairs(HF.SHARE_PERIODS) do
+            C_Timer.After((i - 1) * 0.5, ns.Safe(function() HF:ShareBoards(nil, period) end, "HallOfFame"))
+        end
+    end
     C_Timer.After(90 + math.random() * 20, share)
     C_Timer.NewTicker(self.SHARE_EVERY, share)
     -- recount day: re-check soon after guildmates' late numbers arrive
