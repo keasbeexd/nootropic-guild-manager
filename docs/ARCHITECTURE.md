@@ -164,6 +164,7 @@ Your private notes never leave your computer. Officer data goes only over the of
 - The window templates' close button calls `HideUIPanel`, which does nothing in combat. Every window calls `W.CombatSafeClose(f)` right after it's created so its X hides it directly.
 - The main window and Rank Tools hold secure buttons, so they are protected: they close at `PLAYER_REGEN_DISABLED`, and nothing moves, sizes, shows or hides them in combat. Code run by events while they are shut (`UI:LayoutTabs` on a guild setting or rank change, 3.5.6) waits for `PLAYER_REGEN_ENABLED` instead.
 - Addons can't read other players' quests, bags or recipes: each member's own addon reports theirs (`P`, `RP`, `RR`).
+- There are no threads: work that grows with the guild (getting data ready at login, the Hall of Fame boards, recipe search) runs through `ns.Spread` (`Core/Records.lua`), a few milliseconds a frame. The game's Lua 5.1 can't pause across `pcall` or `ns:Fire`, and LuaJIT can, so the tests won't catch a `pause()` called in the wrong place: call it only from the job's own loops.
 
 ## Adding a shared record type
 

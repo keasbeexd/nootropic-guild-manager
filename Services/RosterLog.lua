@@ -111,6 +111,15 @@ function RL:ReadEventLog()
         end
     end
     if #events == 0 then return end
+    -- the same log as last time (it's asked every ten minutes): nothing to do,
+    -- and no need to read the whole audit to find that out
+    local seen = {}
+    for i, ev in ipairs(events) do seen[i] = table.concat({ ev.typ, ev.p1, ev.p2 or "", ev.rank or "" }, ";") end
+    table.sort(seen)
+    seen = table.concat(seen, "\n")
+    local guild = ns.DB:Guild()
+    if self.lastLog == seen and self.lastLogGuild == guild then return end
+    self.lastLog, self.lastLogGuild = seen, guild
     -- oldest first (ties keep the log's order), so later events win
     table.sort(events, function(a, b)
         if a.t ~= b.t then return a.t < b.t end

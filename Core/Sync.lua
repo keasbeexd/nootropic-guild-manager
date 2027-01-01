@@ -67,6 +67,8 @@ S.MAX_ASKS = 20          -- requests answered per requester per minute
 S.MAX_BACKLOG = 3000     -- answers wait while this many messages are queued
 S.MAX_WHISPERS = 120     -- whispers read per guildmate per minute (relays)
 S.RECHECK = 35           -- after catching up, check again once this much later
+S.SLICE_RECORDS = 200    -- records of a long answer packed per frame, at most
+S.SLICE_BYTES = 24000    -- and about this much of their text
 S.MAX_BUNDLE = 65536     -- characters of one unpacked bundle
 S.ECHO_WAIT = 8          -- seconds for our first guild message to come back
 
@@ -75,30 +77,102 @@ S.ECHO_WAIT = 8          -- seconds for our first guild message to come back
 ------------------------------------------------------------------------
 S.sumCache = {}
 
+-- What a check needs from a record (its fingerprint, lane and the time it
+-- stops being compared), remembered until the record changes: in a big guild
+-- working these out again after every change held up the game.
+local printed = setmetatable({}, { __mode = "k" }) -- record -> { key, t, v, h, lane, until_ }
+local function Info(key, rec)
+    local p = printed[rec]
+    if not (p and p.v == rec.v and p.t == rec.t and p.key == key) then
+        -- (the same rules as S:Excluded)
+        local until_
+        if key:sub(1, 2) == "A:" then
+            until_ = rec.t + S.AUDIT_SYNC_WINDOW
+        else
+            until_ = S:ExpiresAt(key, rec)
+            if key:sub(1, 3) == "BR:" and S.BankFinished(rec.v) then
+                until_ = math.min(until_ or math.huge, rec.t + S.AUDIT_SYNC_WINDOW)
+            end
+        end
+        p = { key = key, t = rec.t, v = rec.v, h = Hash(key .. FS .. rec.t .. FS .. (rec.v or "")),
+              lane = LaneOf(key), until_ = until_ }
+        printed[rec] = p
+    end
+    return p
+end
+local function RecordPrint(key, rec) return Info(key, rec).h end
+
+-- The first time, a bit per frame after login, so the first check finds most of
+-- them done.
+S.WARM_BYTES = 20000
+function S:Warm()
+    self.warming = true
+    local list, i = {}, 1
+    for _, scope in ipairs({ "guild", "officer" }) do
+        for key, rec in pairs(self:Store(scope) or {}) do list[#list + 1] = { key, rec } end
+    end
+    local function step()
+        local bytes = 0
+        while i <= #list and bytes < S.WARM_BYTES do
+            local key, rec = list[i][1], list[i][2]
+            i = i + 1
+            if rec.t then RecordPrint(key, rec) end
+            bytes = bytes + #(rec.v or "") + 100
+        end
+        if i <= #list then C_Timer.After(0.02, step) else S.warming = nil end
+    end
+    C_Timer.After(0.02, step)
+end
+
 -- { [author] = { t = newest, h = sum, n = count } } for a lane
 function S:AuthorSums(lane)
     local c = self.sumCache[lane]
     if c and c.version == self.storeVersion and GetTime() - c.at < 30 then return c.sums end
-    local out = {}
-    local store = self:Store(LANE_STORE[lane])
+    -- one pass over a store sums every lane kept in it: a check at login asks
+    -- for all of them, and reading every record once per lane was a hitch
+    local which = LANE_STORE[lane]
+    local lanes = { [lane] = {} }
+    for _, l in ipairs(self.LANES) do
+        if LANE_STORE[l] == which then lanes[l] = lanes[l] or {} end
+    end
+    local store = self:Store(which)
     if store then
         local now = Now()
         for key, rec in pairs(store) do
-            if rec.a and LaneOf(key) == lane and not self:Excluded(key, rec, now) then
-                local s = out[rec.a]
-                if not s then s = { t = 0, h = 0, n = 0 }; out[rec.a] = s end
-                if rec.t > s.t then s.t = rec.t end
-                s.h = (s.h + Hash(key .. FS .. rec.t .. FS .. (rec.v or ""))) % P32
-                s.n = s.n + 1
+            if rec.a then
+                local p = Info(key, rec)
+                local out = lanes[p.lane]
+                if out and not (p.until_ and p.until_ < now) then
+                    local s = out[rec.a]
+                    if not s then s = { t = 0, h = 0, n = 0 }; out[rec.a] = s end
+                    if rec.t > s.t then s.t = rec.t end
+                    s.h = (s.h + p.h) % P32
+                    s.n = s.n + 1
+                end
             end
         end
     end
-    self.sumCache[lane] = { version = self.storeVersion, at = GetTime(), sums = out }
-    return out
+    for l, out in pairs(lanes) do
+        self.sumCache[l] = { version = self.storeVersion, at = GetTime(), sums = out }
+    end
+    return lanes[lane]
 end
 
-local function GroupOf(author) return Hash(author:lower()) % S.GROUPS + 1 end
-local function AuthorPrint(author, s) return Hash(author .. ":" .. s.t .. ":" .. s.h) end
+local groupOf = {} -- author -> their group
+local function GroupOf(author)
+    local g = groupOf[author]
+    if not g then g = Hash(author:lower()) % S.GROUPS + 1; groupOf[author] = g end
+    return g
+end
+local authorPrints = {} -- author -> { t, h, print }
+local function AuthorPrint(author, s)
+    local p = authorPrints[author]
+    if not (p and p.t == s.t and p.h == s.h) then
+        p = { t = s.t, h = s.h, print = Hash(author .. ":" .. s.t .. ":" .. s.h) }
+        authorPrints[author] = p
+    end
+    return p.print
+end
 
 -- 32 group fingerprints and the root over them
 function S:Groups(lane)
@@ -142,9 +216,13 @@ end
 ------------------------------------------------------------------------
 -- (No version known yet, as on a new install: assume so; a request they
 -- don't answer is asked of someone else next time.)
+local speaks = {} -- version -> does it speak this protocol
 function S:Speaks(name)
     local av = self:Get("AV:" .. name)
-    return av == nil or ns.CompareVersions(av.v or "", self.MIN_VERSION) >= 0
+    if av == nil then return true end
+    local v = av.v or ""
+    if speaks[v] == nil then speaks[v] = ns.CompareVersions(v, self.MIN_VERSION) >= 0 end
+    return speaks[v]
 end
 
 function S:OnlinePeers()
@@ -177,8 +255,7 @@ end
 -- A well-spread number for a string. (The plain hash is linear: two names
 -- differing in one letter always come out in the same order.) Integer math
 -- below 2^53 only, so every copy gets the same result.
-local function Spread(str)
-    local h = Hash(str)
+local function Mix(h)
     for _ = 1, 3 do
         local lo, hi = h % 65536, math.floor(h / 65536)
         h = (lo * 40503 + hi * hi % 65521 * 2654 + lo * hi % 65537 + 1013904223) % P32
@@ -186,20 +263,46 @@ local function Spread(str)
     return h
 end
 
--- Online guildmates in a lane (and us), ordered for `seed` the same way on
--- every copy; in the guild lane officers first (they hold everyone's records).
-function S:Candidates(lane, seed, filter)
-    local list = {}
+-- (a * b) % P32, exact: the plain product can pass 2^53
+local function MulMod(a, b)
+    return ((math.floor(a / 65536) * b % P32) * 65536 + (a % 65536) * b) % P32
+end
+
+-- Online guildmates in a lane (and us), each with what ordering them needs:
+-- their officer place and their name's part of the hash, so one score costs
+-- the same however long the name is.
+function S:Pool(lane, filter)
+    local names = {}
     for _, name in ipairs(self:OnlinePeers()) do
-        if self:PeerInLane(name, lane) and (not filter or filter(name)) then list[#list + 1] = name end
+        if self:PeerInLane(name, lane) and (not filter or filter(name)) then names[#names + 1] = name end
     end
     local me = Me()
-    if self:InLane(lane) and (not filter or filter(me)) then list[#list + 1] = me end
-    local function score(name)
+    if self:InLane(lane) and (not filter or filter(me)) then names[#names + 1] = me end
+    local pool = {}
+    for i, name in ipairs(names) do
+        local low, h, pw = name:lower(), 0, 1
+        for j = 1, #low do
+            h = (h * 33 + low:byte(j)) % P32
+            pw = (pw * 33) % P32
+        end
         local officer = ((lane == "guild" or lane == "events") and self:KnownOfficer(name)) and 0 or 1
-        return officer * P32 + Spread(seed:lower() .. "|" .. name:lower())
+        pool[i] = { name = name, officer = officer, h = h, pw = pw }
     end
-    table.sort(list, function(a, b) return score(a) < score(b) end)
+    return pool
+end
+
+-- officer place first, then Mix(Hash(seed .. "|" .. name))
+local function Score(p, seedHash) return p.officer * P32 + Mix((MulMod(seedHash, p.pw) + p.h) % P32) end
+local function SeedHash(seed) return Hash(seed:lower() .. "|") end
+
+-- Ordered for `seed` the same way on every copy; in the guild lane officers
+-- first (they hold everyone's records).
+function S:Candidates(lane, seed, filter)
+    local pool, seedHash = self:Pool(lane, filter), SeedHash(seed)
+    for _, p in ipairs(pool) do p.score = Score(p, seedHash) end
+    table.sort(pool, function(a, b) return a.score < b.score end)
+    local list = {}
+    for i, p in ipairs(pool) do list[i] = p.name end
     return list
 end
 
@@ -335,16 +438,21 @@ end
 -- otherwise one of the online guildmates whose copies we'd accept (officers;
 -- anyone in the recruit and officer lanes), chosen per author so the work is
 -- spread out. The peer we compared with, when nobody else fits.
-function S:SourceFor(lane, author, peer, skip)
+-- memo: kept by a caller asking about many authors (who's online is read once).
+function S:SourceFor(lane, author, peer, skip, memo)
     local me = Me()
     local e = RosterEntry(author)
     if e and e.online and not Same(author, me) and not Same(author, skip) and self:Speaks(author) then return author end
     -- (officers come first in the guild lane; a guildmate who passes on only part of it,
     -- S.AnyoneRelays, when no officer is around)
-    local list = self:Candidates(lane, author, function(n)
-        return not Same(n, me) and not Same(n, skip) and self:MayRelayPart(n, lane)
-    end)
-    if list[1] then return list[1] end
+    memo = memo or {}
+    memo.pool = memo.pool or self:Pool(lane, function(n) return not Same(n, me) and self:MayRelayPart(n, lane) end)
+    local seedHash, best, bestScore = SeedHash(author)
+    for _, p in ipairs(memo.pool) do
+        local score = Score(p, seedHash)
+        if (not best or score < bestScore) and not Same(p.name, skip) then best, bestScore = p.name, score end
+    end
+    if best then return best end
     if not Same(peer, skip) and (Same(peer, author) or self:MayRelayPart(peer, lane)) then return peer end
 end
 
@@ -353,6 +461,7 @@ function S:Pull(lane, peer, theirs)
     local mine = self:AuthorSums(lane)
     local me = Me()
     local bySource, behind, waitFor = {}, 0, 0
+    local memo = {}
     for author, t in pairs(theirs) do
         local m = mine[author]
         local since
@@ -366,8 +475,8 @@ function S:Pull(lane, peer, theirs)
             local k = lane .. "|" .. author
             local last = self.asked[k]
             -- asked before and still missing: try someone else this time
-            local source = self:SourceFor(lane, author, peer, last and last.source)
-                or self:SourceFor(lane, author, peer)
+            local source = self:SourceFor(lane, author, peer, last and last.source, memo)
+                or self:SourceFor(lane, author, peer, nil, memo)
             if source then
                 behind = behind + 1
                 local cool = last and (last.full and self.FULL_COOLDOWN or self.ASK_COOLDOWN) or 0
@@ -554,7 +663,20 @@ function S:SendRecords(lane, list)
     end
     if #other > 0 then
         table.sort(other, Order)
-        for i = 1, #other, 200 do bundle({ unpack(other, i, math.min(i + 199, #other)) }, "bulk") end
+        -- one slice a frame: compressing a whole answer (a new install asks for
+        -- everything, megabytes) at once froze the game
+        local i = 1
+        local function slice()
+            local part, size = {}, 0
+            while i <= #other and #part < S.SLICE_RECORDS and size < S.SLICE_BYTES do
+                part[#part + 1] = other[i]
+                size = size + #(other[i][2].v or "")
+                i = i + 1
+            end
+            bundle(part, "bulk")
+            if i <= #other then C_Timer.After(0, slice) end
+        end
+        slice()
     end
 end
 
@@ -970,23 +1092,35 @@ function S:Init()
         if rec and S:OlderCopyOnline() then
             S:Send(table.concat({ LEGACY, "R", "AV:" .. me, tostring(rec.t), me, "", rec.v }, FS), "GUILD", nil, "bulk")
         end
-        C_Timer.After(3 + math.random() * 4, function() S:CheckAll(true) end)
+        -- (once the fingerprints are ready: checking sooner works them all out at once)
+        local function check()
+            if S.warming then C_Timer.After(1, check) return end
+            S:CheckAll(true)
+        end
+        C_Timer.After(3 + math.random() * 4, check)
     end
     S.AnnounceVersion = announceVersion
 
     -- Guild data arrives a little after login; prepare once it's there.
     local function ready()
         local key = ns.DB:GuildKey()
-        if not key or S.readyFor == key or not ns.DB:Guild() then return end
-        S.readyFor = key
-        S:CanonicalizeSaved()
-        S:PurgeUnknown()
-        if ns.Bank and ns.Bank.Purge then ns.Bank:Purge() end
-        S:PruneAudit()
-        S:PruneExpired()
-        S:RebuildAll()
-        S:PublishRanks()
-        announceVersion()
+        if not key or S.readyFor == key or S.preparing == key or not ns.DB:Guild() then return end
+        S.preparing, S.readyFor = key, nil
+        -- (a big guild's saved records take a while: a few steps a frame)
+        ns.Spread(function(pause)
+            S:CanonicalizeSaved() pause()
+            S:PurgeUnknown() pause()
+            if ns.Bank and ns.Bank.Purge then ns.Bank:Purge() end
+            pause()
+            S:PruneAudit() pause()
+            S:PruneExpired() pause()
+            S:RebuildAll(pause)
+        end, "Sync", function()
+            S.preparing, S.readyFor = nil, key
+            S:PublishRanks()
+            S:Warm()
+            announceVersion()
+        end)
     end
     ns:RegisterEvent("GUILD_ROSTER_UPDATE", ready)
     -- rank settings changed (Guild Control): read them again

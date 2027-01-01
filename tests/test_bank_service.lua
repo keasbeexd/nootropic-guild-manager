@@ -151,4 +151,40 @@ local n = B:Needs()[1]
 check("a need shows what the guild has of it", n.have .. "/" .. n.wanted, "10/40") -- bags only since the list changed
 check("an officer takes it down", B:RemoveNeed(nid), true)
 check("and it's gone", #B:Needs(), 0)
+
+-- saved guild bank tabs stay with their guild after a guild change
+local mine = "New Comer-R"
+ns.Roster.byName[mine] = { rankIndex = 4 }
+local now_in = "Old Guild"
+GetGuildInfo = function() return now_in end
+as(mine, 4)
+gm("GS:bank_on", "1")
+guild.sync.guild["BK:g7:1"], guild.sync.guild["BK:g8:1"] = nil, nil
+B:Remember("g7", { t = NOW - 100, items = { [7001] = 7 }, gold = 1, guild = "Old Guild" })
+now_in = "New Guild"
+B:Remember("g8", { t = NOW, items = { [8001] = 8 }, gold = 1, guild = "New Guild" })
+B:PublishMine()
+check("the old guild's tabs stay out of the new guild", guild.sync.guild["BK:g7:1"], nil)
+check("this guild's tabs go out", B:ReadSource("g8").items[8001], 8)
+
+-- a bank character that moved comes off the old guild's bank
+gm("GS:bank_mules", "Mover-R," .. mine .. ",g")
+as("Mover-R", 4)
+B:Remember("g1", { t = NOW - 50, items = { [9001] = 1 }, guild = "Guild A" })
+as(mine, 4)
+B:SetConsent("Mover-R", true)
+check("another guild's bank is shared", B:ReadSource("oGuild A").items[9001], 1)
+as("Mover-R", 4)
+B:Remember("g2", { t = NOW - 10, items = { [9002] = 2 }, guild = "Guild B" })
+as(mine, 4)
+B:PublishMine()
+local b = B:ReadSource("oGuild B")
+check("the new guild's bank, without the old one's tabs", b.items[9002] == 2 and b.items[9001] == nil, true)
+check("the old guild's bank is gone", B:ReadSource("oGuild A"), nil)
+as("Mover-R", 4)
+B:Remember("g3", { t = NOW, items = { [9003] = 3 }, guild = "New Guild" })
+as(mine, 4)
+B:PublishMine()
+check("a bank character in this guild makes no other-guild bank", B:ReadSource("oNew Guild"), nil)
+check("and comes off the one it left", B:ReadSource("oGuild B"), nil)
 print("OK")

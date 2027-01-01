@@ -25,13 +25,14 @@ ns.Roster = R
 
 R.members = {}  -- array of entries
 R.byName = {}   -- fullName -> entry
+R.byLower = {}  -- the same, by lower-cased name
 R.altIndex = {} -- main fullName -> sorted list of alt fullNames
 
 local EMPTY = {}
 
 function R:Init()
     R:StartVersionCheck()
-    local function queue() ns.Debounce("roster", 0.25, function() R:Rebuild() end) end
+    local function queue() ns.Debounce("roster", 0.25, function() R:RebuildSoon() end) end
     ns:RegisterEvent("GUILD_ROSTER_UPDATE", queue)
     ns:RegisterEvent("PLAYER_GUILD_UPDATE", queue)
 
@@ -42,6 +43,8 @@ function R:Init()
             local e = R.byName[c]
             if e then R:Decorate(e) end
         end
+        -- a rebuild in progress may have decorated this member already
+        if R.building and full then R.building.dirty[full] = true end
         -- once for the whole batch: synced records arrive many members at a
         -- time, and everything that follows the roster walks all of it
         ns.Debounce("rosterchanged", 0, function() ns:Fire("ROSTER_UPDATED") end)
@@ -49,9 +52,12 @@ function R:Init()
     local function redecorate()
         R:BuildAltIndex()
         for _, e in ipairs(R.members) do R:Decorate(e) end
+        if R.building then R.building.all = true end
         ns:Fire("ROSTER_UPDATED")
     end
-    ns:On("LINKS_CHANGED", redecorate)
+    -- at once, then at most ten times a second: links arrive one after
+    -- another while syncing
+    ns:On("LINKS_CHANGED", function() R:RedecorateSoon() end)
     ns:On("OFFICER_CHANGED", redecorate) -- officer-only fields appear or disappear
 
     self:Request()
@@ -101,57 +107,142 @@ function R:BuildAltIndex()
     for _, list in pairs(self.altIndex) do table.sort(list) end
 end
 
-function R:Rebuild()
+-- One row of the game's roster as an entry (not yet decorated).
+local function ReadRow(i)
+    local name, rankName, rankIndex, level, classDisplay, zone, publicNote,
+          officerNote, online, status, classFile = GetGuildRosterInfo(i)
+    if not name then return nil end
+    local full = ns.NormalizeName(name)
+    local e = {
+        full = full,
+        short = ns.ShortName(full),
+        first = nil, second = nil, -- set by Decorate
+        rank = rankName or "",
+        rankIndex = rankIndex or 99,
+        level = level or 0,
+        className = classDisplay or "",
+        classFile = classFile or "",
+        zone = zone or "",
+        publicNote = publicNote or "",
+        officerNote = officerNote or "",
+        online = online and true or false,
+        status = status or 0,
+        lastOnline = 0,
+    }
+    -- race isn't in the guild roster; the game knows it from their character id
+    local guid = select(17, GetGuildRosterInfo(i))
+    if guid then e.guid = guid end
+    if guid and GetPlayerInfoByGUID then
+        local ok, _, _, race, raceFile, sex = pcall(GetPlayerInfoByGUID, guid)
+        if ok and race and race ~= "" then e.race, e.raceFile, e.sex = race, raceFile, sex end
+    end
+    if not e.online and GetGuildRosterLastOnline then
+        local y, mo, d, h = GetGuildRosterLastOnline(i)
+        e.lastOnline = (((y or 0) * 365 + (mo or 0) * 30 + (d or 0)) * 24) + (h or 0)
+    end
+    return e
+end
+
+-- Makes the decorated entries the roster.
+function R:Publish(list, total)
     wipe(self.members)
     wipe(self.byName)
+    wipe(self.byLower)
     self.byGuid = self.byGuid or {}
     wipe(self.byGuid)
-    self:BuildAltIndex()
-
+    for _, e in ipairs(list) do
+        self.members[#self.members + 1] = e
+        self.byName[e.full] = e
+        self.byLower[e.full:lower()] = e
+        if e.guid then self.byGuid[e.guid] = e end
+    end
     if IsInGuild() then
-        local total = GetNumGuildMembers() or 0
-        for i = 1, total do
-            local name, rankName, rankIndex, level, classDisplay, zone, publicNote,
-                  officerNote, online, status, classFile = GetGuildRosterInfo(i)
-            if name then
-                local full = ns.NormalizeName(name)
-                local e = {
-                    full = full,
-                    short = ns.ShortName(full),
-                    first = nil, second = nil, -- set below
-                    rank = rankName or "",
-                    rankIndex = rankIndex or 99,
-                    level = level or 0,
-                    className = classDisplay or "",
-                    classFile = classFile or "",
-                    zone = zone or "",
-                    publicNote = publicNote or "",
-                    officerNote = officerNote or "",
-                    online = online and true or false,
-                    status = status or 0,
-                    lastOnline = 0,
-                }
-                -- race isn't in the guild roster; the game knows it from their character id
-                local guid = select(17, GetGuildRosterInfo(i))
-                if guid then e.guid = guid; self.byGuid[guid] = e end
-                if guid and GetPlayerInfoByGUID then
-                    local ok, _, _, race, raceFile, sex = pcall(GetPlayerInfoByGUID, guid)
-                    if ok and race and race ~= "" then e.race, e.raceFile, e.sex = race, raceFile, sex end
-                end
-                if not e.online and GetGuildRosterLastOnline then
-                    local y, mo, d, h = GetGuildRosterLastOnline(i)
-                    e.lastOnline = (((y or 0) * 365 + (mo or 0) * 30 + (d or 0)) * 24) + (h or 0)
-                end
-                self:Decorate(e)
-                self.members[#self.members + 1] = e
-                self.byName[full] = e
-            end
-        end
         self:FindSelf(total)
         ns.Safe(function() ns.RosterLog:OnRoster(self.members) end, "RosterLog")()
     end
-
     ns:Fire("ROSTER_UPDATED")
+end
+
+-- The whole roster, at once.
+function R:Rebuild()
+    self.building = nil -- one in progress would be older than this
+    self:BuildAltIndex()
+    local list, total = {}, IsInGuild() and GetNumGuildMembers() or 0
+    for i = 1, total do
+        local e = ReadRow(i)
+        if e then
+            self:Decorate(e)
+            list[#list + 1] = e
+        end
+    end
+    self:Publish(list, total)
+end
+
+-- The same for the game's roster updates, without the hitch: in a big guild
+-- the whole roster at once took over 50 ms, every minute. The rows are read
+-- in one frame (so they agree with each other), decorated a slice a frame,
+-- and swapped in together; the old roster stays until then.
+R.SLICE = 100
+function R:RebuildSoon()
+    if self.building then self.building.again = true return end
+    local total = IsInGuild() and GetNumGuildMembers() or 0
+    -- the first one (nothing to show yet) and small guilds: at once
+    if #self.members == 0 or total <= self.SLICE or not (C_Timer and C_Timer.After) then return self:Rebuild() end
+    local build = { dirty = {} }
+    self.building = build
+    local list = {}
+    for i = 1, total do
+        local e = ReadRow(i)
+        if e then list[#list + 1] = e end
+    end
+    self:BuildAltIndex()
+    local i = 1
+    local function step()
+        if R.building ~= build then return end
+        local stop = math.min(i + R.SLICE - 1, #list)
+        for j = i, stop do R:Decorate(list[j]) end
+        i = stop + 1
+        if i <= #list then C_Timer.After(0, step) return end
+        R.building = nil
+        -- what changed while we were at it
+        if build.all then
+            for _, e in ipairs(list) do R:Decorate(e) end
+        elseif next(build.dirty) then
+            local byName = {}
+            for _, e in ipairs(list) do byName[e.full] = e end
+            for full in pairs(build.dirty) do
+                for _, c in ipairs(ns.Profile:Family(full)) do
+                    if byName[c] then R:Decorate(byName[c]) end
+                end
+            end
+        end
+        R:Publish(list, total)
+        if build.again then R:RebuildSoon() end
+    end
+    C_Timer.After(0, step)
+end
+
+-- The roster's entries worked out again after links changed, a few a frame.
+-- Links arrive one after another while syncing: asked again during a pass,
+-- one more follows it. Small guilds: at once.
+function R:RedecorateSoon()
+    if self.redecorating then self.redecorating = "again" return end
+    self:BuildAltIndex()
+    if self.building then self.building.all = true end
+    local list, i = self.members, 1
+    local function step()
+        local stop = math.min(i + R.SLICE - 1, #list)
+        for j = i, stop do R:Decorate(list[j]) end
+        i = stop + 1
+        if i <= #list then C_Timer.After(0, step) return end
+        local again = R.redecorating == "again"
+        R.redecorating = nil
+        ns:Fire("ROSTER_UPDATED")
+        -- (after a pause, so a stream of links doesn't keep the roster busy)
+        if again then ns.Debounce("redecorate", 0.5, function() R:RedecorateSoon() end) end
+    end
+    self.redecorating = true
+    step()
 end
 
 -- Finds your own row (by character GUID, else by name) and makes sure the
@@ -583,7 +674,12 @@ end
 R.heard = {}
 function R:NewestVersion()
     local newest = ns.version
+    -- most of the guild runs the same few versions: each one is compared once
+    -- (this is asked for every roster row, every time the list redraws)
+    local seen = {}
     local function consider(v)
+        if not v or seen[v] then return end
+        seen[v] = true
         if R.IsRelease(v) and #v <= 20 and ns.CompareVersions(v, newest) > 0 then newest = v end
     end
     local g = ns.DB:Guild()

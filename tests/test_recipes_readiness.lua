@@ -56,6 +56,7 @@ _, ids = RCP.Decode(guild.sync.guild[key].v); assert(not ids[17635], "NPC crafti
 guild.sync.guild["RP:Ann Smith-R:171"] = { v = RCP.Encode("Alchemy", { [2330] = true, [17635] = true }), t = 1, a = "Ann Smith-R" }
 guild.sync.guild["RP:Bo Online-R:171"] = { v = RCP.Encode("Alchemy", { [2330] = true }), t = 1, a = "Bo Online-R" }
 guild.sync.guild["RP:Gone Left-R:171"] = { v = RCP.Encode("Alchemy", { [2330] = true }), t = 1, a = "Gone Left-R" }
+assert(RCP:Search("healing", nil, function() return true end) == nil, "a newer search stops this one")
 local res = RCP:Search("healing")
 print("search healing:", res[1].name, table.concat(res[1].crafters, ", "))
 assert(#res == 1 and res[1].crafters[1] ~= "Ann Smith-R" and #res[1].crafters == 3, "online first / ex-member excluded")

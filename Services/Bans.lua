@@ -25,14 +25,21 @@ local function Parse(v)
 end
 
 -- Every banned character: { full, t, by, guid, main, reason }
+-- The list is read from every synced record, and asked for once per player
+-- (the recruit list, the roster): kept until a record changes
+local all, allStore, allVersion
+local indexed = setmetatable({}, { __mode = "k" }) -- list -> { guid = ban, full = ban }
 function BN:All()
+    local store, version = (ns.Sync.Store and ns.Sync:Store("guild")) or nil, ns.Sync.storeVersion
+    if all and store and version and store == allStore and version == allVersion then return all end
     local out = {}
-    for key, rec in pairs((ns.Sync.Store and ns.Sync:Store("guild")) or {}) do
+    for key, rec in pairs(store or {}) do
         local full = key:match("^BN:(.+)$")
         local b = full and Parse(rec.v)
         if b then b.full = full out[#out + 1] = b end
     end
     table.sort(out, function(a, b) return a.t > b.t end)
+    all, allStore, allVersion = out, store, version
     return out
 end
 
@@ -41,12 +48,18 @@ end
 function BN:Find(full, guid, list)
     if not full and not guid then return nil end
     guid = guid or (full and ns.Roster.byName[full] and ns.Roster.byName[full].guid)
-    local byName
-    for _, b in ipairs(list or self:All()) do
-        if guid and b.guid == guid then return b end
-        if full and b.full == full then byName = b end
+    list = list or self:All()
+    local index = indexed[list]
+    if not index then
+        index = { guid = {}, full = {} }
+        -- (newest first: the first of each is kept)
+        for _, b in ipairs(list) do
+            if b.guid then index.guid[b.guid] = index.guid[b.guid] or b end
+            index.full[b.full] = index.full[b.full] or b
+        end
+        indexed[list] = index
     end
-    return byName
+    return (guid and guid ~= "" and index.guid[guid]) or (full and index.full[full]) or nil
 end
 
 function BN:IsBanned(full, guid) return self:Find(full, guid) ~= nil end

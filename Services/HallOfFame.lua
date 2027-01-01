@@ -456,7 +456,7 @@ end
 
 -- The boards worked out from this copy's own records (what each member's
 -- addon shared), plus left = { [person] = true } for those left out.
-function HF:OwnBoards(period, month)
+function HF:OwnBoards(period, month, pause)
     month = month or HF.Month()
     local groups, order = {}, {}
     for _, e in ipairs(ns.Roster.members) do
@@ -480,6 +480,7 @@ function HF:OwnBoards(period, month)
     if ns.DB.FameRequirement then req, fixed = ns.DB:FameRequirement() end
     if fixed then req = "none" end
     for _, key in ipairs(order) do
+        if pause then pause() end
         local g = groups[key]
         g.e = g.e or g.chars[1] -- main not in the guild: their first alt
         local sum, any, hasAddon, isHidden, isFlagged, isLinked = {}, false, false, false, false, false
@@ -643,8 +644,8 @@ end
 
 -- This copy's boards for a period in DecodePeon's shape, merged with
 -- `old` (the shared one, same month): the higher number per person.
-function HF:MergedBoards(period, month, old)
-    local own = self:OwnBoards(period, month)
+function HF:MergedBoards(period, month, old, pause)
+    local own = self:OwnBoards(period, month, pause)
     local d = { month = month, boards = {}, totals = {}, source = { addon = 1, sharing = own.sharing } }
     for _, s in ipairs(self.STATS) do
         local best, mine = {}, {}
@@ -694,7 +695,7 @@ end
 
 -- Officers' copies, in a guild without NGM Peon: shares each period's board
 -- when it changed. Returns how many were written.
-function HF:ShareBoards(month, only)
+function HF:ShareBoards(month, only, pause)
     if not (ns.IsOfficer() and ns.Sync.readyFor and IsInGuild()) or self:PeonCrowns() then return 0 end
     month = month or HF.Month()
     local wrote = 0
@@ -703,11 +704,11 @@ function HF:ShareBoards(month, only)
         local rec = ns.Sync:Get(key)
         local old = rec and HF.DecodePeon(rec.v)
         if not (old and old.source and old.source.addon and old.month == month) then old = nil end
-        local d = self:MergedBoards(period, month, old)
+        local d = self:MergedBoards(period, month, old, pause)
         local any = false
         for _, list in pairs(d.boards) do if #list > 0 then any = true break end end
         local v = HF.EncodeShared(d)
-        if (any or old) and v ~= (rec and rec.v) and ns.Sync:CanWrite(key) and ns.Sync:Set(key, v) then
+        if (any or old) and ns.Sync:Get(key) == rec and v ~= (rec and rec.v) and ns.Sync:CanWrite(key) and ns.Sync:Set(key, v) then
             wrote = wrote + 1
         end
     end
@@ -778,12 +779,13 @@ function HF.DecodeChampions(v)
     return out
 end
 
-function HF:RecordChampions(now)
+function HF:RecordChampions(now, pause)
     now = now or ns.DB:Now()
     if not (ns.IsOfficer() and ns.Sync.readyFor) or self:PeonCrowns() then return false end
     if now < HF.CrownTime(HF.Month(now)) then return false end
-    -- crown from the board everyone sees, brought up to date first
-    self:ShareBoards(HF.Month(now))
+    -- crown from the board everyone sees, brought up to date first (only the
+    -- one crowned from: all three in one frame is a hitch in a big guild)
+    self:ShareBoards(HF.Month(now), "last", pause)
     local last = HF.PrevMonth(HF.Month(now))
     local key = "HW:" .. last
     if ns.Sync:Get(key) then return self:Recount(now) end -- already crowned: maybe a recount
@@ -1279,7 +1281,7 @@ function HF:Init()
     local publish = ns.Safe(function() HF:Publish() end, "HallOfFame")
     C_Timer.After(30, publish)
     -- officers: last month's champions, once guildmates' numbers have synced
-    local record = ns.Safe(function() HF:RecordChampions() end, "HallOfFame")
+    local function record() ns.Spread(function(pause) HF:RecordChampions(nil, pause) end, "HallOfFame") end
     -- 2 to 3 minutes after login (staggered, so two officers logging in
     -- together don't both crown: the first one's record reaches the other)
     C_Timer.After(120 + math.random() * 60, record)
@@ -1293,7 +1295,9 @@ function HF:Init()
     -- visible hitch in a big guild
     local function share()
         for i, period in ipairs(HF.SHARE_PERIODS) do
-            C_Timer.After((i - 1) * 0.5, ns.Safe(function() HF:ShareBoards(nil, period) end, "HallOfFame"))
+            C_Timer.After((i - 1) * 0.5, function()
+                ns.Spread(function(pause) HF:ShareBoards(nil, period, pause) end, "HallOfFame")
+            end)
         end
     end
     C_Timer.After(90 + math.random() * 20, share)

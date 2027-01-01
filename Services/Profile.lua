@@ -166,9 +166,14 @@ local function Encode(bits)
     return table.concat(out)
 end
 
+-- each saved schedule is decoded once: Play Together and the Overview ask for
+-- every member's on each redraw (callers only read the result)
+local decoded = {}
 local function Decode(hex)
+    if hex and decoded[hex] then return decoded[hex] end
     local bits = {}
     if not hex or #hex ~= HOURS / 4 then return bits end
+    decoded[hex] = bits
     for i = 0, HOURS / 4 - 1 do
         local n = tonumber(hex:sub(i + 1, i + 1), 16) or 0
         for j = 0, 3 do bits[i * 4 + j] = math.floor(n / 2 ^ (3 - j)) % 2 == 1 end

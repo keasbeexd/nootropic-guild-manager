@@ -34,6 +34,7 @@ ns.Roster = { byName = {
 C_Timer = { After = function() end }
 GetTime = function() return 100 end
 IsInGuild = function() return true end
+GetGuildInfo = function() return "Home" end
 assert(loadfile(ROOT .. "/Core/Records.lua"))("NGM", ns) assert(loadfile(ROOT .. "/Core/Sync.lua"))("NGM", ns)
 ns.Sync.Pump = function() end
 ns.Sync.officers["Mira Officer-R"] = 1

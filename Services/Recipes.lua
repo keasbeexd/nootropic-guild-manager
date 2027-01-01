@@ -38,7 +38,12 @@ local function Encode(name, ids)
     return (name or ""):gsub("[;,]", "") .. ";" .. table.concat(out, ",")
 end
 
+-- each list is decoded once: a search reads every member's (callers only read
+-- the ids, except Capture, which copies them)
+local decoded = {}
 local function Decode(v)
+    local hit = v and decoded[v]
+    if hit then return hit[1], hit[2] end
     local name, rest = (v or ""):match("^([^;]*);(.*)$")
     if not name then return nil end
     local ids = {}
@@ -46,6 +51,7 @@ local function Decode(v)
         local id = tonumber(code, 36)
         if id then ids[id] = true end
     end
+    decoded[v] = { name, ids }
     return name, ids
 end
 RCP.Encode, RCP.Decode = Encode, Decode
@@ -80,7 +86,9 @@ function RCP:Capture()
     local profID, profName, childID = self:OpenProfession()
     if not (profID and T and T.GetFilteredRecipeIDs and T.GetRecipeInfo) then return end
     local key = ("RP:%s:%d"):format(Me(), profID)
-    local _, ids = Decode(ns.Sync:Value(key) or "")
+    local _, shared = Decode(ns.Sync:Value(key) or "")
+    local ids = {} -- a copy: new recipes are added to it
+    for id in pairs(shared or {}) do ids[id] = true end
     ids = ids or {}
     local before = 0
     for _ in pairs(ids) do before = before + 1 end
@@ -177,14 +185,34 @@ end
 -- Recipes matching `query` (part of a recipe name, any case), or every
 -- recipe of `member`: { { id, name, prof, crafters = { full... } }, ... }
 -- sorted by name. Only guildmates still in the guild count as crafters.
-function RCP:Search(query, member)
+-- `pause` (optional) is called between crafters; true from it stops the search
+function RCP:Search(query, member, pause)
     query = ns.Trim(query or ""):lower()
     local byId, out = {}, {}
+    local function online(full) local e = ns.Roster.byName[full]; return e and e.online and true or false end
+    local lists = {}
     for _, list in ipairs(self:AllLists()) do
         if (not member or list.full == member) and (member or ns.Roster.byName[list.full]) then
+            list.online = online(list.full)
+            lists[#lists + 1] = list
+        end
+    end
+    -- the crafters in order once (online first, then by name), not once per recipe
+    table.sort(lists, function(a, b)
+        if a.online ~= b.online then return a.online end
+        return a.full < b.full
+    end)
+    local names = {} -- id -> its name if it matches, else false: asked once each
+    for _, list in ipairs(lists) do
+            if pause and pause() then return nil end
             for id in pairs(list.ids) do
-                local name = RCP.RecipeName(id)
-                if name and (query == "" or name:lower():find(query, 1, true)) then
+                local name = names[id]
+                if name == nil then
+                    name = RCP.RecipeName(id)
+                    name = (name and (query == "" or name:lower():find(query, 1, true))) and name or false
+                    names[id] = name
+                end
+                if name then
                     local r = byId[id]
                     if not r then
                         r = { id = id, name = name, prof = list.prof, crafters = {} }
@@ -194,15 +222,6 @@ function RCP:Search(query, member)
                     r.crafters[#r.crafters + 1] = list.full
                 end
             end
-        end
-    end
-    local function online(full) local e = ns.Roster.byName[full]; return e and e.online end
-    for _, r in ipairs(out) do
-        table.sort(r.crafters, function(a, b)
-            local oa, ob = online(a), online(b)
-            if oa ~= ob then return oa and true or false end
-            return a < b
-        end)
     end
     table.sort(out, function(a, b) return a.name < b.name end)
     return out
@@ -210,9 +229,12 @@ end
 
 -- How many recipes `member` shares (all professions).
 function RCP:Count(member)
-    local n = 0
-    for _, list in ipairs(self:AllLists()) do
-        if list.full == member then for _ in pairs(list.ids) do n = n + 1 end end
+    local n, prefix = 0, "RP:" .. member .. ":"
+    for key, rec in pairs(ns.Sync:Store("guild") or {}) do
+        if key:sub(1, #prefix) == prefix and rec.v ~= "" then
+            local prof, ids = Decode(rec.v)
+            if prof then for _ in pairs(ids) do n = n + 1 end end
+        end
     end
     return n
 end
